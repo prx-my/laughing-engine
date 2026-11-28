@@ -10,6 +10,7 @@ Small files, one topic each. **Resuming work? Start with [resume.md](resume.md).
 | [architecture.md](architecture.md) | How it runs now, who shares what, what changes when it goes live |
 | [flagsmith.md](flagsmith.md) | Flagsmith IDs and the exact API calls that work (from the spike) |
 | [setup.md](setup.md) | Run it on your laptop, or open the shared one |
+| [connectors.md](connectors.md) | Chat channels (WhatsApp live) and Shopify/WordPress: the plan and what is built |
 | [on-hold.md](on-hold.md) | Everything from the vision that is parked, so nothing gets lost |
 
 The long-term vision stays in the repo root: [`README.md`](../README.md) (product flow) and [`opencode.md`](../opencode.md) (runtime).
