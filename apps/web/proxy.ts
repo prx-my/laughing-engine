@@ -1,15 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Cheap gate: no session cookie → /login. The API verifies the cookie's
-// signature on every call, so this only decides which page to show.
+// The API still verifies the session signature on authenticated requests.
+const publicPages = new Set(["/", "/how-it-works", "/login", "/twig-cormorant.woff2"]);
+
 export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has("le_session");
-  const onLogin = request.nextUrl.pathname === "/login";
+  const pathname = request.nextUrl.pathname;
 
-  if (!signedIn && !onLogin) {
+  if (!signedIn && !publicPages.has(pathname)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
-  if (signedIn && onLogin) {
+  if (signedIn && pathname === "/login") {
     return NextResponse.redirect(new URL("/", request.url));
   }
   return NextResponse.next();
