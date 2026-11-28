@@ -31,18 +31,18 @@ It stops for a person at **Gate 1** (before anything gets traffic) and **Gate 2*
 | 2 | Chat | ✅ real: live tool steps, streamed replies, history per project |
 | 3 | Connect GitHub, pick a repo | ✅ built: Connect GitHub (OAuth App), repo picker, project per repo, private repos cloned as the user. Not yet tried with a real GitHub account |
 | 4–5 | Ask, converse | ✅ real |
-| 6 | Implement | ⚠️ the agent can edit files, but only in the local clone; nothing pushed. It reads "test" as unit tests, not an A/B test |
-| 7 | Preview link | ❌ |
-| 8 | Gate 1 | ⚠️ "change it" works (it's chat); no Approve button |
+| 6 | Implement | ✅ each chat has its own folder and branch; the agent edits there |
+| 7 | Preview | ✅ before/after screenshots in the chat (`show_preview`); live link after approval (`publish`) |
+| 8 | Gate 1 | ✅ "Looks good, publish it" / "Change something" on the newest preview |
 | 9 | Flagsmith | ❌ from chat. ✅ proven by hand ([flagsmith.md](flagsmith.md)) |
 | 10 | Results, Gate 2 | ❌ from chat. ✅ simulator and `complete/` proven by hand |
 
 ## Next, in order
 
-**In progress: the preview flow** — see [resume.md](resume.md) for the exact state.
+Where we are: [resume.md](resume.md).
 
 1. ~~Connect GitHub (OAuth App)~~ — built, see [architecture.md](architecture.md#github).
-2. **Preview flow (in progress).** Many chats per project with slug URLs; each chat gets its own folder and branch; the agent calls our tools: `show_preview` (before/after screenshots) and `publish` (push the branch, return the live link). Approve is just a message. Agent-driven, repo-agnostic.
+2. ~~Preview flow.~~ Built: chats with slug URLs, a folder and branch each, `show_preview` and `publish`.
 3. **Flagsmith.** Our instructions teach "test" = A/B experiment behind a flag; tools to create the experiment and show results; "ship it" ends it with the winner. Flagsmith project per repo.
 4. **Status rail** fed by what the tools report.
 5. **Previews for repos without a Vercel/Netlify GitHub integration** (screenshots already work for them).

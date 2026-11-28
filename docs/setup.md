@@ -60,4 +60,6 @@ Google sign-in needs `http://localhost:3000/auth/google/callback` listed in the 
 - **Live chat progress needs `compress: false`** in `apps/web/next.config.ts` (gzip holds back the event stream).
 - **Old styles through the tunnel:** Cloudflare caches files for 4 hours unless told `no-store`; the dev server now sends that for `/_next/*`. If a page still looks unstyled, hard-refresh once (Ctrl+Shift+R).
 - **opencode not found:** set `OPENCODE_BIN` in `.env` to the binary's path.
+- **Changes to the API don't show:** uvicorn's reload misses edits inside OneDrive; restart the API.
+- **Screenshots** use the installed Microsoft Edge (or Chrome) through Playwright; no browser download.
 - **Port 4097 busy:** another `opencode serve` is running; stop it or change `OPENCODE_URL`.

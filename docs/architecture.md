@@ -16,7 +16,7 @@ Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each pe
 ```
 
 - **Nobody installs opencode to use the app.** Everyone signed in shares the one opencode server and its model key.
-- **Different email = different chat, and your own repos.** Each person has their own opencode session per project, and repos they connect are theirs alone. The seeded project is shared, so its `.workspaces/<project>` folder is still shared until runs get their own worktrees.
+- **Different email = your own chats and repos.** Each chat has its own session, folder and branch. Anyone signed in can view a chat by its link; only its owner can write in it.
 - **State:** SQLite at `apps/api/data/app.db` (projects, user → session, `project_state`). Conversations are in opencode's own store.
 - **Live progress:** one event stream per open chat, filtered to that user's session.
 
@@ -28,7 +28,7 @@ Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each pe
 - **Projects:** "New project" lists the user's repos (push access required) and makes one project per repo. You see the seeded projects plus your own.
 - **Git as the user:** the token goes to git as an `Authorization` header through `GIT_CONFIG_*` environment variables — never in a URL, `.git/config` or a command line.
 
-## Next: chats, folders and tools (in progress)
+## Chats, folders and tools
 
 ```text
 .workspaces/<project>/               the project's clone, at origin's default branch  → "before"
@@ -37,10 +37,10 @@ Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each pe
 opencode session (location = the chat folder)
    └─ MCP "laughing-engine" registered for that folder, header x-le-chat=<chat>
         ├─ show_preview → dev servers → screenshots → preview card
-        └─ publish      → commit as the user → push → deployment URL → live card
+        └─ publish      → commit as the user → push le/<chat> → host's preview URL → live card
 ```
 
-Each chat has its own folder and branch, so chats never share files. Details and exact next actions: [resume.md](resume.md).
+Each chat has its own folder and branch, so chats never share files. The live link comes from what the repo's host reports to GitHub (deployments, or commit statuses for Vercel). Details: [resume.md](resume.md).
 
 ## When it goes live
 

@@ -4,7 +4,7 @@ Small files, one topic each. **Resuming work? Start with [resume.md](resume.md).
 
 | File | What's in it |
 |---|---|
-| [resume.md](resume.md) | Where work paused, what's proven, uncommitted files, exact next actions |
+| [resume.md](resume.md) | Where we are, how the pieces fit, things learned the hard way |
 | [plan.md](plan.md) | The hackathon goal, the 10-step flow, what's real today, what's next |
 | [decisions.md](decisions.md) | Choices we made and why (stack, Flagsmith via CLI, storage, design) |
 | [architecture.md](architecture.md) | How it runs now, who shares what, what changes when it goes live |
