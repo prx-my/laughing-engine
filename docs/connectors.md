@@ -68,6 +68,21 @@ local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes t
 4. Unknown sender who sends anything else → "open <PUBLIC_URL>/connect and tap Connect WhatsApp".
 5. `/connect` polls `GET /api/whatsapp` until linked; **Disconnect** calls `POST /api/whatsapp/disconnect`.
 
+## WhatsApp ↔ the agent — built
+
+A linked number is another window onto the same chats as the web (`apps/api/conversation.py`):
+
+- A message continues the number's current chat, or starts one in the user's latest project
+  (`chat.Chats.start`, the same code as the web) and replies with a link to follow it in the app.
+- When the agent's turn ends, its text comes back. A `show_preview` card becomes Before/After phone
+  screenshots (uploaded to WhatsApp, never a public link) plus **[Looks good, publish] [Change something]**.
+  A `publish` card becomes the live link plus **[New change]**; a failed publish is plain text.
+- "Looks good, publish" sends exactly what the web's approve button sends; the agent decides to publish.
+- opencode permission requests become **[Allow] [Reject]** buttons.
+- opencode's built-in `question` tool is denied in `apps/opencode/config/opencode/opencode.json`: it waits
+  for an answer in opencode's own UI, which neither WhatsApp nor the web can give, so the turn hung forever.
+- Open: picking the project when a user has several (today: the project of their latest chat).
+
 ## WhatsApp specifics
 
 - Webhook: `GET /api/webhooks/whatsapp` answers Meta's verify challenge (`WHATSAPP_VERIFY_TOKEN`).
