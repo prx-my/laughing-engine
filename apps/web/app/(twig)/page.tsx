@@ -24,14 +24,21 @@ export default async function Home() {
 
   return (
     <main className="twig-hero" aria-labelledby="twig-title">
-      <TwigTitle className="twig-wordmark" id="twig-title" text="TWIG" label="Twig" />
+      <header className="twig-landing-header">
+        <TwigLink href="/" className="twig-brand">Twig</TwigLink>
+        <TwigLink href="/login" className="twig-text-link twig-header-action">Sign in</TwigLink>
+      </header>
+      <TwigTitle
+        className="twig-hero-title"
+        id="twig-title"
+        text={"Quiet tools for\nthoughtful growth."}
+        tone="ivory"
+      />
       <div className="twig-hero-copy twig-arrive">
-        <p>A/B testing for your website.</p>
+        <p>Design experiments, refine decisions, and shape better outcomes with a calm, premium workflow.</p>
         <div className="twig-actions">
-          <TwigLink href="/how-it-works" className="twig-action">
-            How it works <span aria-hidden="true">→</span>
-          </TwigLink>
-          <TwigLink href="/login" className="twig-home-link">Sign in</TwigLink>
+          <TwigLink href="/login" className="twig-action">Get started</TwigLink>
+          <TwigLink href="/how-it-works" className="twig-text-link">How it works</TwigLink>
         </div>
       </div>
     </main>
