@@ -1,0 +1,26 @@
+# Run from the repo root:  docker compose --env-file .env -f deploy/compose.yaml up -d --build
+# No host ports are opened: cloudflared reaches the web app over the compose network.
+name: twigs
+
+services:
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    volumes:
+      - ../.env:/app/.env:ro                     # the app reads the repo-root .env itself
+      - data:/app/apps/api/data                  # SQLite, screenshots, dev-server logs
+      - workspaces:/app/.workspaces              # clones and one folder per chat
+      - opencode:/root/.local/share/opencode     # opencode's login and sessions
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}              # only this one value, not the whole .env
+    depends_on: [app]
+
+volumes:
+  data:
+  workspaces:
+  opencode:
