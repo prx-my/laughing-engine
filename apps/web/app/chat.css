@@ -119,6 +119,7 @@
 .connect-actions-row { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
 .connect-state { font: 400 var(--text-xs) var(--font-mono), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .connect-state.on { color: var(--fresh); }
+.connect-code { font: 600 var(--text-md) var(--font-mono), monospace; letter-spacing: 0.2em; color: var(--ink); }
 
 /* repo picker */
 .picker { display: grid; gap: var(--space-3); }

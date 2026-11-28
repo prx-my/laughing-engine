@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, type GitHubStatus, type Me, type Project } from "@/lib/api";
+import { api, type GitHubStatus, type Me, type Project, type WhatsAppStatus } from "@/lib/api";
 import { ChevronLeft, Plus } from "./icons";
 
 // The left rail: each project (one per repo) with its chats nested under it, newest first,
@@ -48,6 +48,7 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
   const [projects, setProjects] = useState<Project[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [gh, setGh] = useState<GitHubStatus | null>(null);
+  const [wa, setWa] = useState<WhatsAppStatus | null>(null);
   const [folded, setFolded] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -59,8 +60,14 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
     loadProjects();
     api<Me>("/api/me").then(setMe).catch(() => {});
     api<GitHubStatus>("/api/github").then(setGh).catch(() => {});
+    const loadWa = () => api<WhatsAppStatus>("/api/whatsapp").then(setWa).catch(() => {});
+    loadWa();
     window.addEventListener("le:chats", loadProjects);
-    return () => window.removeEventListener("le:chats", loadProjects);
+    window.addEventListener("le:whatsapp", loadWa); // /connect links or unlinks the number
+    return () => {
+      window.removeEventListener("le:chats", loadProjects);
+      window.removeEventListener("le:whatsapp", loadWa);
+    };
   }, [loadProjects]);
 
   return (
@@ -84,6 +91,9 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
           <Link href="/connect" className="rail-link" title={folded ? "Connections" : undefined}>
             {folded ? "⌁" : gh?.connected ? `GitHub · @${gh.login}` : "Connect GitHub"}
           </Link>
+          {!folded && wa?.configured && (
+            <Link href="/connect" className="rail-link">{wa.connected ? `WhatsApp · ${wa.phone}` : "Connect WhatsApp"}</Link>
+          )}
           {!folded && me && <span className="rail-who" title={me.email}>{me.email}</span>}
           <a href="/auth/logout" className="rail-link" title={folded ? "Sign out" : undefined}>
             {folded ? "↩" : "Sign out"}

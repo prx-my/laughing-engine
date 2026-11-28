@@ -63,6 +63,21 @@ create table if not exists project_state (
   updated_at text not null default (datetime('now')),
   primary key (user_email, slug, key)
 );
+-- a chat account (a WhatsApp number, later a Telegram id, ...) linked to one user
+create table if not exists chat_links (
+  channel text not null,
+  handle text not null,
+  user_email text not null,
+  linked_at text not null default (datetime('now')),
+  primary key (channel, handle),
+  unique (channel, user_email)
+);
+-- short codes shown on /connect and sent to the bot to link; single use
+create table if not exists link_codes (
+  code text primary key,
+  user_email text not null,
+  expires_at text not null
+);
 """
 
 
@@ -198,3 +213,44 @@ class DB:
                 "on conflict (user_email, slug, key) do update set data = excluded.data, updated_at = datetime('now')",
                 (user, slug, key, json.dumps(data)),
             )
+
+    # chat links: which user a WhatsApp number (or other chat account) belongs to
+    def add_link_code(self, user: str, code: str, minutes: int) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from link_codes where user_email = ? or expires_at <= datetime('now')", (user,))
+            conn.execute(
+                "insert into link_codes (code, user_email, expires_at) values (?, ?, datetime('now', ?))",
+                (code, user, f"+{minutes} minutes"),
+            )
+
+    def claim_link_code(self, code: str, channel: str, handle: str) -> str | None:
+        """Use up a live code and link this chat account to its user; the user's email, or None."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "delete from link_codes where code = ? and expires_at > datetime('now') returning user_email", (code,)
+            ).fetchone()
+            if not row:
+                return None
+            # one account per user per channel, one user per account: replace both sides
+            conn.execute(
+                "delete from chat_links where channel = ? and (handle = ? or user_email = ?)",
+                (channel, handle, row["user_email"]),
+            )
+            conn.execute(
+                "insert into chat_links (channel, handle, user_email) values (?, ?, ?)", (channel, handle, row["user_email"])
+            )
+            return row["user_email"]
+
+    def chat_user(self, channel: str, handle: str) -> str | None:
+        with self.connect() as conn:
+            row = conn.execute("select user_email from chat_links where channel = ? and handle = ?", (channel, handle)).fetchone()
+        return row["user_email"] if row else None
+
+    def chat_link(self, channel: str, user: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from chat_links where channel = ? and user_email = ?", (channel, user)).fetchone()
+        return dict(row) if row else None
+
+    def delete_chat_link(self, channel: str, user: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from chat_links where channel = ? and user_email = ?", (channel, user))
