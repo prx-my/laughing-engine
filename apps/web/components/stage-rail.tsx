@@ -24,6 +24,10 @@ export function stagesOf(chat: Chat): Stage[] {
   const liveUrl = chat.chat?.live_url ?? lives.findLast((c) => c.live_url)?.live_url ?? null;
   const asked = chat.messages.find((m) => m.who === "you")?.text ?? "";
   const n = previews.length;
+  const running = chat.experiment?.status === "running" || cards.some((c) => c.kind === "experiment" && c.state === "running");
+  const results = chat.experiment?.results ?? cards.filter((c): c is Extract<Card, { kind: "results" }> => c.kind === "results" && !c.error).at(-1);
+  const shipped = cards.filter((c): c is Extract<Card, { kind: "shipped" }> => c.kind === "shipped" && !c.error).at(-1);
+  const test: State = shipped ? "done" : running ? "current" : "todo";
 
   const building: State = n ? "done" : chat.messages.length ? "current" : "todo";
   const preview: State = lives.length ? "done" : n ? "current" : "todo";
@@ -40,8 +44,12 @@ export function stagesOf(chat: Chat): Stage[] {
       key: "live", label: "Live preview link", state: live,
       detail: liveUrl ? host(liveUrl) : live === "current" ? "Building the link" : "After you approve",
     },
-    { key: "experiment", label: "Test with visitors", state: "todo", detail: "Half your visitors see the new version" },
-    { key: "winner", label: "Pick the winner", state: "todo", detail: "Keep the version that does better" },
+    {
+      key: "experiment", label: "Test with visitors", state: test,
+      detail: results?.chance_to_win != null ? `New version ${Math.round(results.chance_to_win * 100)}% likely better` : running ? "Running · half your visitors see the new version" : "Half your visitors see the new version",
+    },
+    { key: "winner", label: "Pick the winner", state: shipped ? "done" : results?.badge === "winner" || results?.badge === "loser" ? "current" : "todo",
+      detail: shipped ? (shipped.winner === "new" ? "New version kept for everyone" : "Current version kept") : "Keep the version that does better" },
   ];
 }
 

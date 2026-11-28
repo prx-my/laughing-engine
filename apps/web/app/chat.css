@@ -1,6 +1,7 @@
 /* The signed-in frame, after recruit: a left rail and a right side exactly one viewport tall.
    Below 48rem the rail becomes a slim top bar. */
-.app { display: flex; height: 100dvh; }
+.app { display: flex; height: 100dvh; overflow: hidden; } /* nothing (like the closed status panel) may widen the page */
+body:has(.app) { overflow: hidden; }
 .main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* empty chat: the page bar stays on top, the greeting and input sit in the middle of what is left */
 .center { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding-bottom: var(--bar); }
@@ -215,3 +216,44 @@
 .stage-detail { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 63.99rem) { .stages { display: none; } } /* small screens: the chat and its cards carry the story */
 @media (prefers-reduced-motion: reduce) { .stage-dot.current { animation: none; } .stage-panel { transition: none; } }
+
+/* test cards: two series everywhere — Current = slot 1 blue, New version = slot 2 orange (validated) */
+.card.test { --s1: #2a78d6; --s2: #eb6834; }
+.results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.results-sentence { font: 400 var(--text-xl)/1.25 var(--font-serif), Georgia, serif; }
+.badge { font: 500 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px var(--space-2);
+  border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--ink); white-space: nowrap; }
+.badge::before { content: "● "; color: var(--muted); }
+.badge.b-winner::before { color: var(--fresh); }
+.badge.b-untrusted::before, .badge.b-loser::before { color: var(--danger); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
+.tiles > div { display: grid; gap: var(--space-0); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.tiles dt { font-size: var(--text-xs); color: var(--muted); }
+.tiles dd { margin: 0; font: 400 var(--text-xl) var(--font-serif), Georgia, serif; font-variant-numeric: tabular-nums; }
+.tile-note { font-size: var(--text-xs); color: var(--muted); }
+.bars { display: grid; gap: var(--space-2); }
+.bar-row { display: grid; grid-template-columns: 6.5rem 1fr 3.5rem; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.bar-track { height: 0.75rem; background: var(--surface-hover); border-radius: 4px; overflow: hidden; }
+.bar { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar.s1 { background: var(--s1); }
+.bar.s2 { background: var(--s2); }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.results-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.results-table th, .results-table td { text-align: right; padding: var(--space-1) var(--space-2); border-top: 1px solid var(--hairline); }
+.results-table th:first-child { text-align: left; font-weight: 500; }
+.results-table thead th { color: var(--muted); font-weight: 400; border-top: 0; }
+
+/* the agent's questions: one button per option */
+.question { gap: var(--space-4); }
+.q-field { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-3); min-width: 0; }
+.q-title { font-weight: 600; padding: 0; }
+.q-options { display: grid; gap: var(--space-2); }
+.q-option { display: grid; gap: var(--space-0); text-align: left; font: inherit; color: var(--ink); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--ground); cursor: pointer; transition: border-color 0.2s; }
+.q-option:hover:not(:disabled), .q-option.on { border-color: var(--ink); }
+.q-option:disabled { cursor: default; opacity: 0.6; }
+.q-label { font-weight: 500; }
+.q-desc { font-size: var(--text-sm); color: var(--muted); }
+.q-own { display: flex; gap: var(--space-2); }
+.q-own input { flex: 1; min-width: 0; font: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
+.q-own input:focus { outline: none; border-color: var(--ink); }

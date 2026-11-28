@@ -7,6 +7,8 @@ import { Live, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
 import { StageRail } from "./stage-rail";
+import { Experiment, Results, Shipped, Visitors } from "./test-cards";
+import { Question } from "./question";
 
 // A chat is one change request. The conversation lives in its opencode session (the API reads
 // it back); live progress arrives over one event stream and the thread is re-read whenever a
@@ -227,6 +229,11 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     refresh();
   }
 
+  async function reply(formId: string, answer: Record<string, string>) {
+    await api(`${base}/answer/${formId}`, { method: "POST", body: JSON.stringify({ answer }) }).catch((e) => setErr(e.message));
+    refresh();
+  }
+
   async function answer(id: string, decision: "once" | "reject") {
     await api(`${base}/permission/${id}`, { method: "POST", body: JSON.stringify({ decision }) }).catch((e) => setErr(e.message));
     refresh();
@@ -240,13 +247,24 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const newest = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "live" || (c.kind === "preview" && c.shots)));
   const lastPreview = newest?.cards?.some((c) => c.kind === "live") ? undefined : newest?.id;
 
+  const lastResults = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "results"))?.id;
+
   const card = (m: Message, c: Card, i: number) =>
     c.kind === "preview" ? (
       <Preview key={i} card={c} latest={m.id === lastPreview && !chat.busy} canAct={canWrite}
         onApprove={() => void send("Looks good. Please publish it.")}
         onChange={() => { input.current?.focus(); setText("Can you change "); }} />
+    ) : c.kind === "live" ? (
+      <Live key={i} card={c} liveUrl={meta?.live_url ?? null} />
+    ) : c.kind === "experiment" ? (
+      <Experiment key={i} card={c} />
+    ) : c.kind === "visitors" ? (
+      <Visitors key={i} card={c} />
+    ) : c.kind === "results" ? (
+      // the newest results card follows the server's latest numbers; older ones stay as they were said
+      <Results key={i} card={m.id === lastResults && chat.experiment?.results ? { ...c, ...chat.experiment.results } : c} />
     ) : (
-      <Live key={i} card={c} chatId={chatId} />
+      <Shipped key={i} card={c} />
     );
 
   return (
@@ -288,7 +306,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
               )}
             </div>
           ))}
-          {chat.busy && streaming.length === 0 && !chat.permissions.length && <p className="thinking">Working on it</p>}
+          {chat.questions?.map((q) => <Question key={q.id} q={q} canAct={canWrite} onAnswer={(a) => reply(q.id, a)} />)}
+          {chat.busy && streaming.length === 0 && !chat.permissions.length && !chat.questions?.length && <p className="thinking">Working on it</p>}
         </div>
       </div>
       <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}

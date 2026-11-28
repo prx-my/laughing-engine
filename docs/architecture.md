@@ -20,7 +20,8 @@ One laptop runs all three and shares them at https://opencode.medhanshk.me throu
 workspace (your email)
   ├─ connections: GitHub (encrypted tokens) · Vercel (next)
   └─ projects (one per repo)
-       └─ chats: opencode session · folder · branch le/<id> · status · live link
+       ├─ Flagsmith environment (inside the team's one Flagsmith project)
+       └─ chats: opencode session · folder · branch le/<id> · status · live link · its test
 ```
 
 SQLite at `apps/api/data/app.db`. Conversations stay in opencode's own store; screenshots in `apps/api/data/shots/`, dev server logs in `apps/api/data/devlogs/`.
@@ -28,18 +29,22 @@ SQLite at `apps/api/data/app.db`. Conversations stay in opencode's own store; sc
 ## Chats, folders and tools
 
 ```text
-.workspaces/<project>/               the project's clone at its default branch  → "before"
-.workspaces/chats/<project>/<chat>/  a git worktree on le/<chat>                → "after"
+<WORKSPACES_DIR>/<project>/               the project's clone at its default branch  → "before"
+<WORKSPACES_DIR>/chats/<project>/<chat>/  a git worktree on le/<chat>                → "after"
+(WORKSPACES_DIR defaults to %LOCALAPPDATA%\laughing-engine\workspaces — outside this repo)
 
 opencode session (location = the chat folder)
    └─ MCP "laughing-engine" registered for that folder, header x-le-chat=<chat>
         ├─ show_preview → both dev servers → screenshots → preview card
-        └─ publish      → commit as you → push le/<chat> → preview link → live card
+        ├─ publish      → commit as you → push le/<chat> → preview link → live card
+        └─ setup / start / simulate / results / ship → Flagsmith → test cards
 ```
 
 - A new chat fetches the latest code, adds a worktree and branch, starts a session there, registers our tools for that folder, sets our instructions and sends your first message.
 - The registration lives in opencode's memory, so it's repeated before every message; so are the instructions.
-- The live link today comes from what the repo's host reports to GitHub (deployments, or Vercel's commit status → its branch address, checked before use). With Connect Vercel it comes from Vercel's API.
+- **Watcher** (`apps/api/watcher.py`): every 15 s it refreshes running tests' numbers (once Flagsmith allows) and published branches' live links, saves them, and pushes `le.results` / `le.live` down each chat's event stream, merged with opencode's events.
+- **Questions:** opencode's question tool shows up as forms; the chat answers them with buttons.
+- The live link comes from what the repo's host reports to GitHub (deployments, or Vercel's commit status → its branch address, checked before use). With Connect Vercel it comes from Vercel's API.
 
 ## GitHub
 

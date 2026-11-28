@@ -12,19 +12,25 @@
 
 **Vercel: Integration popup.** Vercel has no plain OAuth login, so "Connect Vercel" is a Vercel Integration. With it we create each repo's Vercel project in your account and read preview addresses from Vercel's API.
 
-**Flagsmith: the team's account, one Flagsmith project per app project.** Created for you with our organisation key, so beginners need no Flagsmith account. Writes go through the Flagsmith CLI and Admin API (the MCP server can't start experiments); `complete/` ends an experiment with the winner.
+**Flagsmith: the team's account, one environment per app project.** The free plan allows one Flagsmith project, so each app project gets its own environment inside it (its own key, flag values and experiments), created for you; flags carry the project's name because they're shared across environments. Beginners need no Flagsmith account. Writes go through the Admin API with the team key (the MCP server can't start experiments); `complete/` ends a test with the winner. Details: [flagsmith.md](flagsmith.md).
 
 **Agent: opencode does the work; we wrap it.** Pinned to opencode v2.3.0 (its HTTP API is marked experimental). The app's opencode uses its own config folder, not the host's personal one.
 
-**Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode drives one natural conversation; we give it tools (`show_preview`, `publish`, later Flagsmith ones) through our own MCP endpoint, registered per chat folder, plus short instructions. The UI draws cards from the tool calls; Approve just sends a message. This is also what keeps it repo-agnostic.
+**Tests are the agent's tools too.** `setup_experiment`, `start_experiment`, `simulate_visitors`, `show_results`, `ship_winner` — the agent decides when; each draws a card. A preview of a test forces the new version with `?variant=<key>`.
 
-**A folder and branch per chat.** Each chat is a git worktree on `le/<chat id>`. Branch names stay short because hosts build preview addresses from them (Vercel's whole label must fit 63 characters).
+**The server watches; the browser is told.** Flagsmith can't push results and allows one recalculation per 5 minutes, so the server's watcher recalculates at the first allowed moment and pushes changes (results, live links) down the chat's event stream. No polling in the browser.
+
+**The agent's questions are buttons.** When the agent asks with choices (opencode's question tool), the chat shows one button per option and a text box when a custom answer is allowed.
+
+**Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode drives one natural conversation; we give it tools (`show_preview`, `publish` and the test tools) through our own MCP endpoint, registered per chat folder, plus short instructions. The UI draws cards from the tool calls; Approve just sends a message. This is also what keeps it repo-agnostic.
+
+**A folder and branch per chat, outside this repo.** Each chat is a git worktree on `le/<chat id>` under `%LOCALAPPDATA%\laughing-engine\workspaces` (`WORKSPACES_DIR`), so the agent can't wander into the app's own code or `.env`, and pnpm doesn't mistake a clone for part of this workspace. Branch names stay short because hosts build preview addresses from them (Vercel's whole label must fit 63 characters).
 
 **Screenshots before links.** Before/after screenshots (phone and desktop) from the project's dev server, taken with the installed Edge via Playwright. They're fast and work for any repo; the live link follows after approval.
 
 **Conversation lives in opencode.** We read history back from the session; SQLite stores projects, chats (session, folder, branch, status, live link) and connections.
 
-**Simulated traffic.** Allowed by the rules. `tools/simulate.py` uses the public client key; use close rates (e.g. 10% vs 13%) so the confidence climbs believably.
+**Simulated traffic.** Allowed by the rules. The `simulate_visitors` tool sends identities through Flagsmith's SDK with the public client key, at rates the agent picks (default 10% vs 13%) so the confidence climbs believably. `tools/simulate.py` does the same from the command line.
 
 **Model.** `OPENCODE_MODEL` in `.env`; DeepSeek Flash (Go plan) for everyday use, the strongest model we have for the recorded demo.
 

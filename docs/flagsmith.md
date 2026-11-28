@@ -1,67 +1,71 @@
-# Flagsmith (and Vercel) — what's set up and what works
+# Flagsmith
 
-Everything here was done by CLI and API during the spike, without the dashboard.
+How the app uses Flagsmith, and the API details that matter.
 
-## IDs
+## Layout
 
-| Thing | Value |
-|---|---|
-| Organisation | `qwerty` (42406) |
-| Project | `signup-demo` (56986) |
-| Environment | `Production`, client key `9vYGwPin8QkJ4osy8JrMbm` (public by design) |
-| Warehouse | managed Flagsmith warehouse, already connected |
-| Flag | `signup_form` (308335), default `control` |
-| Variation | `short`, key `short` (38718) |
-| Metric | `Signups completed` (1787) = occurrence of `signup_completed` |
-| Spike experiment | `Shorter signup form` (1738) — **completed**, `short` now serves 100% |
-| Team API key | `laughing-engine-team` (admin) in the git-ignored `.env` as `FLAGSMITH_API_KEY`. Revoke in Organisation settings → API keys |
+The team's Flagsmith organisation `qwerty` (42406) is on the **free plan: one project, one seat**. So:
 
-Before the demo: create a fresh experiment (the flag serves `short` to everyone right now).
+- **One Flagsmith project** for the whole app: `signup-demo` (56986), set as `FLAGSMITH_PROJECT_ID`.
+- **One environment per app project**, created by the app the first time a project runs a test. If the repo has a `flagsmith.json` (the Flagsmith CLI's binding file) pointing at an environment of our project, that one is used — `signup-demo` uses `Production` (client key `9vYGwPin8QkJ4osy8JrMbm`). Each environment comes with Flagsmith's managed warehouse.
+- **Flags are shared by all environments**, so the app prefixes them with the app project: `signup_demo__short_form`.
+- **The team key** (`laughing-engine-team`, admin) is `FLAGSMITH_API_KEY` in the git-ignored `.env`. Revoke it in Organisation settings → API keys.
+
+## The agent's tools
+
+| Tool | Does | Card |
+|---|---|---|
+| `setup_experiment(flag, variant, event)` | environment (if needed), flag with `control` + the new version's key, metric for the success event | Test ready — and returns how to wire the code |
+| `start_experiment(hypothesis)` | experiment, 50/50, started (locks the flag) | Test running |
+| `simulate_visitors(visitors, current_rate, new_rate)` | simulated identities through the Python SDK: exposure, then the event at each version's rate | Visitors |
+| `show_results()` | latest numbers (recalculated when allowed) | Results |
+| `ship_winner(winner)` | `complete/` with the winner (or control) | Winner picked |
+
+The wiring the tool asks for: `@flagsmith/flagsmith`, `environmentID` = the environment's client key, a stable visitor identity, `enableEvents: true`, `getExperimentFlag(flag).variant` to choose the version, `trackEvent(event)` on success, and `?variant=<key>` to force the new version for preview screenshots.
+
+## Results, without anyone polling
+
+Flagsmith has **no webhook or stream for results**, and recalculates them **at most once every 5 minutes** (it returns `429 … available in N seconds` otherwise). So:
+
+- **The server's watcher** (`apps/api/watcher.py`) looks every 15 s at each running test, recalculates at the first allowed moment — judged from Flagsmith's own `refresh_requested_at`, so restarts don't matter — and saves the numbers.
+- It waits **45 s after simulated visitors** before spending a recalculation: events need time to land, and one used too early comes back empty.
+- When numbers change it **pushes `le.results` down the chat's event stream**; the newest results card and the status rail update themselves. The same watcher pushes `le.live` when a published branch's preview link is ready.
+- The agent's `show_results` reads the same saved numbers.
+
+Shape we read: `results.payload.metrics[0].variants.<key>.{n,sum}`, `.inference.<key>.{lift, ci_low, ci_high, chance_to_win}`, `srm_p_value` (below 0.01 = lopsided split, don't trust), hourly `conversions_timeseries` / `exposures_timeseries`, `as_of`, `refresh_requested_at`. "Collecting" until each version has ≥ 50 visitors and ≥ 5 conversions.
+
+Measured run (`signup-demo`, "Signup form A/B test"): 800 simulated visitors → current 34/376 (9.0%), short form 64/424 (15.1%) → 98% chance the new version is better, +67% (likely +1% to +132%).
 
 ## Calls that work
 
-CLI v2.0.0 at `%USERPROFILE%\.local\bin\flagsmith.exe` (not on PATH). `ENV` = the client key above.
-
 ```text
-flag        flagsmith feature create signup_form --value control --enabled
-variation   flagsmith feature variant add signup_form --value short --key short --weight 0
-metric      POST api/v1/environments/ENV/experiment-metrics/
-            {"name","aggregation":"occurrence","direction":"up","definition":{"version":1,"event":"signup_completed"}}
-experiment  POST api/v1/environments/ENV/experiments/
-            {"feature":ID,"name","hypothesis","metrics":[{"metric":ID,"expected_direction":"increase"}],
-             "experiment_rollout":{"enabled":true,"rollout_percentage":100,
-               "feature_state_value":{"type":"string","value":"control"},
-               "multivariate_feature_state_values":[{"multivariate_feature_option":VARIATION_ID,"percentage_allocation":50}]}}
-start       POST api/v1/environments/ENV/experiments/ID/start/          (locks the flag)
-results     POST …/experiments/ID/results/refresh/   (once per 5 min)   then GET …/results/
-end         POST …/experiments/ID/complete/  {"rollout_decision":"variant","rollout_variant":VARIATION_ID}
+environment POST /environments/                       {"name","project"}
+flag        POST /projects/P/features/                {"name","type":"MULTIVARIATE","initial_value":"control","default_enabled":true}
+variation   POST /projects/P/features/F/mv-options/   {"feature":F,"type":"unicode","string_value":KEY,"key":KEY,"default_percentage_allocation":0}
+metric      POST /environments/ENV/experiment-metrics/ {"name","aggregation":"occurrence","direction":"up","definition":{"version":1,"event":EVENT}}
+experiment  POST /environments/ENV/experiments/       {"feature":F,"name","hypothesis","metrics":[{"metric":M,"expected_direction":"increase"}],
+                                                        "experiment_rollout":{"enabled":true,"rollout_percentage":100,
+                                                          "feature_state_value":{"type":"string","value":"control"},
+                                                          "multivariate_feature_state_values":[{"multivariate_feature_option":V,"percentage_allocation":50}]}}
+start       POST /environments/ENV/experiments/X/start/
+refresh     POST /environments/ENV/experiments/X/results/refresh/    (once per 5 min)
+results     GET  /environments/ENV/experiments/X/results/
+end         POST /environments/ENV/experiments/X/complete/  {"rollout_decision":"variant","rollout_variant":V} | {"rollout_decision":"control"}
 ```
 
-Run API calls as `flagsmith api <path> --method POST --input -` with the JSON on stdin.
+All under `https://api.flagsmith.com/api/v1`, header `Authorization: Api-Key <FLAGSMITH_API_KEY>`.
 
 ## Where Flagsmith's docs are wrong or thin
 
-- **Experiment body:** `feature_state_value` must be `{"type":"string","value":...}`. The guide's `"unicode"` / `string_value` shape returns 400.
-- **JS package:** experiments need **`@flagsmith/flagsmith`** (12.6.0). The older `flagsmith` package has no `getExperimentFlag` / `trackEvent`.
-- **Ending by API:** not documented; `complete/` above works. Other `rollout_decision` values (control / nothing) untested.
-- **Every variation needs a `--key`**, or exposures aren't recorded.
+- **Projects:** the free plan allows one; creating a second returns 403 through the API (the CLI says why).
+- **Experiment body:** `feature_state_value` must be `{"type":"string","value":...}`; the guide's `"unicode"`/`string_value` shape returns 400.
+- **Variations:** the body needs `"feature"` too, and every variation needs a `key`, or exposures aren't recorded.
+- **JS package:** experiments need **`@flagsmith/flagsmith`** (12.6.0); the older `flagsmith` package has no `getExperimentFlag` / `trackEvent`.
+- **Ending by API** isn't documented; `complete/` above works.
 
-## Results
+## SDK notes
 
-Shape: `results.payload.metrics[].variants.<key>.{n,sum}` and `.inference.<key>.{lift, ci_low, ci_high, chance_to_win}`, plus `srm_p_value` and hourly timeseries. Events showed up within seconds.
-Spike run: 600 visitors → control 28/301 (9.3%), short 63/299 (21.1%) → `chance_to_win 0.996`. Too obvious for a demo; use closer rates.
-"Collecting data" until each variation has ≥ 50 identities and ≥ 5 conversions.
-
-## SDK gotchas
-
-- JS: `init({ environmentID, identity, enableEvents: true })`, `getExperimentFlag(name).variant`, `trackEvent(name)`, `flushEvents()`.
-- An exposure is only recorded while the experiment is **running**; otherwise the SDK skips silently. Start the experiment before sending traffic.
-- Events accept the client key, so the simulator needs no secret.
-- Never serve one identity two variations (it gets quarantined).
-
-## Vercel
-
-- Project `signup-demo`, repo https://github.com/Medhansh-741/signup-demo, live at https://signup-demo-phi.vercel.app.
-- Git connected: every pushed branch builds (~11 s). Preview protection is off for this project only.
-- Branch URL is predictable: `https://signup-demo-git-<branch with / as ->-medhansh541-4428s-projects.vercel.app` (`exp/run-1` → `…-git-exp-run-1-…`).
-- `NEXT_PUBLIC_FLAGSMITH_ENVIRONMENT_ID` is set for all environments.
+- An exposure is recorded only while the experiment is **running**; before that the SDK skips silently.
+- Events accept the client key, so simulated visitors need no secret.
+- Never serve one identity two versions (it gets quarantined).
+- The Python SDK buffers events; `close()` flushes them.
