@@ -19,16 +19,11 @@ Everything lives on one VPS behind a cloudflared tunnel.
 ```
 internet ──▶ cloudflared ──▶ twig.vertexfold.com ──▶ Next :3000 ──/api/*──▶ apps/api :8000
                                                      (sign-in, profile)     /api/webhooks/* = Meta, Telegram, Slack
-web app ──localhost + X-Twigs-Key──▶ apps/api :8000/internal/*      (no /internal rewrite in Next, so never public)
 OpenCode  ──  private, never exposed; runs on the owner's OpenCode token, one workspace per user
 ```
 
 Next already forwards `/api/*` to FastAPI and its sign-in gate skips `/api/`, so webhooks
 need no extra routing. Each webhook checks its own signature instead of a session.
-
-The web app ↔ API call carries a shared secret (`TWIGS_INTERNAL_KEY`) even though
-it is localhost: OpenCode runs agent-written code on the same box, so localhost is
-not a trust boundary.
 
 **Temporary setup (2026-11-29):** while the full app isn't on the VPS yet, a separate
 Cloudflare tunnel `twigs` sends only `twig.vertexfold.com/api/webhooks/*` straight to a
@@ -38,7 +33,7 @@ local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes t
 
 | Piece | Today | Status |
 |---|---|---|
-| WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com (2026-11-29); linking not yet |
+| WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com (2026-11-29); linking by code built |
 | Shopify | yes | planned |
 | WordPress | yes | planned |
 | Telegram | backup channel if time allows | planned |
@@ -64,12 +59,14 @@ local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes t
 - **Web:** every request is a thread (like a chat thread) holding the preview, diff, gates and results.
   *The web UI for threads is not being built now — this is the agreed shape for later.*
 
-## Account linking (chat → user)
+## Account linking (chat → user) — built
 
-1. Profile page → "Connect WhatsApp" → web app asks `POST /internal/link-codes` (with `X-Twigs-Key`, user email).
-2. API returns a 6-character code, single use, valid 10 minutes.
-3. User sends the code to the bot. API maps that phone number (or Telegram/Slack id) to the user.
-4. Unknown sender who sends anything else → "link your account first: twig.vertexfold.com/profile".
+1. `/connect` → **Connect WhatsApp** → `POST /api/whatsapp/link` (normal session cookie, through Next's `/api/*` rewrite).
+2. API returns a 6-character code (no 0/O/1/I), single use, valid 10 minutes, plus a `wa.me` link with the code prefilled.
+3. User sends the code to the bot. The bot claims it and stores `(channel, handle) → user` in `chat_links`
+   (one number per user per channel; linking a new number replaces the old one).
+4. Unknown sender who sends anything else → "open <PUBLIC_URL>/connect and tap Connect WhatsApp".
+5. `/connect` polls `GET /api/whatsapp` until linked; **Disconnect** calls `POST /api/whatsapp/disconnect`.
 
 ## WhatsApp specifics
 

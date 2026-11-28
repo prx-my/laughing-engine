@@ -48,7 +48,9 @@ app.include_router(auth.build_router(config))
 app.include_router(github.build_router(config, db, gh, current_user))
 app.include_router(chat.build_router(config, db, oc, gh, tools, current_user, config.opencode_model, MCP_URL, MCP_KEY))
 app.include_router(mcp_server.build_router(MCP_KEY, tools.mcp_tools()))
-app.include_router(whatsapp.router)  # Meta calls this; it checks its own signature, no session
+# Meta calls the webhook (it checks its own signature); /api/whatsapp/* uses the session.
+CONNECT_URL = next((u for u in config.public_urls if u.startswith("https://")), config.public_urls[0]) + "/connect"
+app.include_router(whatsapp.build_router(db, current_user, CONNECT_URL))
 
 
 @app.get("/health")

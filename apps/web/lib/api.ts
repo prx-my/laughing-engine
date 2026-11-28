@@ -44,6 +44,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type WhatsAppStatus = { configured: boolean; connected: boolean; phone?: string | null; since?: string | null };
+export type WhatsAppCode = { code: string; minutes: number; number: string | null; open_url: string | null };
 export type GitHubStatus = { configured: boolean; connected: boolean; expired?: boolean; login?: string; since?: string };
 export type Repo = {
   full_name: string;

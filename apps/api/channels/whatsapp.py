@@ -5,49 +5,103 @@ import hmac
 import json
 import logging
 import os
+import secrets
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 
 import channels
 import conversation
 from channels import Message
+from db import DB
 
-router = APIRouter()
 log = logging.getLogger(__name__)
 GRAPH = "https://graph.facebook.com/v23.0"
 WINDOW_CLOSED = 131047  # free-form message sent >24h after the user's last message
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
+CODE_MINUTES = 10
 # shortcut: in-memory dedupe of Meta's retries, lost on restart and not shared across workers; move to the DB before running >1 worker
 _seen: set[str] = set()
+_number: dict[str, str] = {}  # the bot's own number, fetched once from the Graph API
 
 
-@router.get("/api/webhooks/whatsapp")
-def verify(
-    mode: str = Query("", alias="hub.mode"),
-    token: str = Query("", alias="hub.verify_token"),
-    challenge: str = Query("", alias="hub.challenge"),
-):
-    expected = os.environ.get("WHATSAPP_VERIFY_TOKEN", "").encode()
-    if mode == "subscribe" and expected and hmac.compare_digest(token.encode(), expected):
-        return Response(challenge, media_type="text/plain")
-    raise HTTPException(403)
+def build_router(db: DB, current_user, connect_url: str) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/api/webhooks/whatsapp")
+    def verify(
+        mode: str = Query("", alias="hub.mode"),
+        token: str = Query("", alias="hub.verify_token"),
+        challenge: str = Query("", alias="hub.challenge"),
+    ):
+        expected = os.environ.get("WHATSAPP_VERIFY_TOKEN", "").encode()
+        if mode == "subscribe" and expected and hmac.compare_digest(token.encode(), expected):
+            return Response(challenge, media_type="text/plain")
+        raise HTTPException(403)
+
+    @router.post("/api/webhooks/whatsapp")
+    async def receive(request: Request, tasks: BackgroundTasks):
+        body = await request.body()
+        secret = os.environ.get("WHATSAPP_APP_SECRET", "").encode()
+        expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
+        if not secret or not hmac.compare_digest(request.headers.get("x-hub-signature-256", "").encode(), expected.encode()):
+            raise HTTPException(401)
+
+        payload = json.loads(body)
+        for msg in parse(payload):
+            if msg.id not in _seen:
+                _seen.add(msg.id)
+                tasks.add_task(conversation.handle, db, msg, connect_url)
+        for to in closed_windows(payload):
+            tasks.add_task(send_template, to)
+        return {"ok": True}  # answer fast; Meta retries anything slow or non-200
+
+    # the signed-in user's side: /connect shows a code, the user sends it to the bot
+    @router.get("/api/whatsapp")
+    async def status(user: dict = Depends(current_user)) -> dict:
+        link = db.chat_link("whatsapp", user["email"])
+        return {
+            "configured": bool(os.environ.get("WHATSAPP_PHONE_NUMBER_ID")),
+            "connected": bool(link),
+            "phone": _masked(link["handle"]) if link else None,
+            "since": link["linked_at"] if link else None,
+        }
+
+    @router.post("/api/whatsapp/link")
+    async def link_code(user: dict = Depends(current_user)) -> dict:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+        db.add_link_code(user["email"], code, CODE_MINUTES)
+        number = await bot_number()
+        return {
+            "code": code,
+            "minutes": CODE_MINUTES,
+            "number": number,
+            "open_url": f"https://wa.me/{number.lstrip('+')}?text={code}" if number else None,
+        }
+
+    @router.post("/api/whatsapp/disconnect")
+    def disconnect(user: dict = Depends(current_user)) -> dict:
+        db.delete_chat_link("whatsapp", user["email"])
+        return {"connected": False}
+
+    return router
 
 
-@router.post("/api/webhooks/whatsapp")
-async def receive(request: Request, tasks: BackgroundTasks):
-    body = await request.body()
-    secret = os.environ.get("WHATSAPP_APP_SECRET", "").encode()
-    expected = "sha256=" + hmac.new(secret, body, hashlib.sha256).hexdigest()
-    if not secret or not hmac.compare_digest(request.headers.get("x-hub-signature-256", "").encode(), expected.encode()):
-        raise HTTPException(401)
+def _masked(phone: str) -> str:
+    return f"+{phone[:2]} •••• {phone[-4:]}" if len(phone) > 6 else phone
 
-    payload = json.loads(body)
-    for msg in parse(payload):
-        if msg.id not in _seen:
-            _seen.add(msg.id)
-            tasks.add_task(conversation.handle, msg)
-    for to in closed_windows(payload):
-        tasks.add_task(send_template, to)
-    return {"ok": True}  # answer fast; Meta retries anything slow or non-200
+
+async def bot_number() -> str | None:
+    """The bot's number in international form, e.g. +918178465273; None if Meta can't be reached."""
+    phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+    if phone_id and phone_id not in _number:
+        r = await channels.http.get(
+            f"{GRAPH}/{phone_id}",
+            params={"fields": "display_phone_number"},
+            headers={"Authorization": f"Bearer {os.environ.get('WHATSAPP_TOKEN', '')}"},
+        )
+        if r.is_success:
+            _number[phone_id] = "+" + "".join(c for c in r.json().get("display_phone_number", "") if c.isdigit())
+    return _number.get(phone_id)
 
 
 def parse(payload: dict) -> list[Message]:
