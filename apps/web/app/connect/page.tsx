@@ -6,7 +6,7 @@ import { Rail } from "@/components/rail";
 export default function ConnectPage() {
   return (
     <div className="app">
-      <Rail current="" />
+      <Rail />
       <main className="main">
         <div className="pagebar"><span className="muted">Connections</span></div>
         <div className="scroll scroll-slim">

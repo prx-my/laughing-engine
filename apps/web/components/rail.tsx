@@ -1,40 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type GitHubStatus, type Me, type Project } from "@/lib/api";
 import { ChevronLeft, Plus } from "./icons";
 
-// The left rail (after recruit): projects, a fold arrow on its edge, and who is signed in.
-// Below 768px it is a slim top bar with the projects behind a toggle.
-function ProjectList({ projects, current }: { projects: Project[]; current: string }) {
+// The left rail: each project (one per repo) with its chats nested under it, newest first,
+// like a coding agent's sidebar. Below 768px it is a slim top bar with the list behind a toggle.
+
+const STATUS: Record<string, string> = { previewing: "preview ready", published: "live" };
+
+function ProjectList({ projects, project, chat }: { projects: Project[]; project: string; chat: string }) {
   if (!projects.length) return <p className="rail-who">No projects yet.</p>;
   return (
     <ul className="rail-list">
-      {projects.map((p) => (
-        <li key={p.slug}>
-          <Link href={`/p/${p.slug}`} className="rail-item" aria-current={p.slug === current ? "page" : undefined}>
-            <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
-            <span className="rail-meta">{p.repo.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "")}</span>
-          </Link>
-        </li>
-      ))}
+      {projects.map((p) => {
+        const open = p.slug === project;
+        return (
+          <li key={p.slug} className="proj">
+            <div className="proj-row">
+              <Link href={`/p/${p.slug}`} className="rail-item" aria-current={open && !chat ? "page" : undefined}>
+                <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
+              </Link>
+              <Link href={`/p/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
+            </div>
+            {(p.chats?.length ?? 0) > 0 && (
+              <ul className="rail-list chats">
+                {p.chats!.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/p/${p.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
+                      <span className="rail-title">{c.title}</span>
+                      {STATUS[c.status] && <span className={`chat-status ${c.status}`}>{STATUS[c.status]}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-export function Rail({ current }: { current: string }) {
+/** `project` / `chat` (chat id) mark where we are. */
+export function Rail({ project = "", chat = "" }: { project?: string; chat?: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [gh, setGh] = useState<GitHubStatus | null>(null);
   const [folded, setFolded] = useState(false);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
+  const loadProjects = useCallback(() => {
     api<Project[]>("/api/projects").then(setProjects).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadProjects();
     api<Me>("/api/me").then(setMe).catch(() => {});
     api<GitHubStatus>("/api/github").then(setGh).catch(() => {});
-  }, []);
+    window.addEventListener("le:chats", loadProjects);
+    return () => window.removeEventListener("le:chats", loadProjects);
+  }, [loadProjects]);
 
   return (
     <>
@@ -48,9 +75,9 @@ export function Rail({ current }: { current: string }) {
           {!folded && "New project"}
         </Link>
         {!folded && (
-          <nav aria-label="Projects" className="rail-scroll scroll-slim">
+          <nav aria-label="Projects and chats" className="rail-scroll scroll-slim">
             <p className="label">Projects</p>
-            <ProjectList projects={projects} current={current} />
+            <ProjectList projects={projects} project={project} chat={chat} />
           </nav>
         )}
         <div className="rail-foot">
@@ -72,11 +99,10 @@ export function Rail({ current }: { current: string }) {
           </button>
           <Link href="/new" className="rail-link">New</Link>
           <Link href="/connect" className="rail-link">Connections</Link>
-          <a href="/auth/logout" className="rail-link">Sign out</a>
         </nav>
         {open && (
           <div className="topbar-panel scroll-slim">
-            <ProjectList projects={projects} current={current} />
+            <ProjectList projects={projects} project={project} chat={chat} />
           </div>
         )}
       </header>

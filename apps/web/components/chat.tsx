@@ -1,23 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { api, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
+import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
+import { Live, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
 
-// The project chat. The conversation lives in the user's opencode session for this project
-// (the API reads it back); live progress arrives over one event stream and the thread is
-// re-read whenever a step finishes, so what's shown always matches what opencode stored.
+// A chat is one change request. The conversation lives in its opencode session (the API reads
+// it back); live progress arrives over one event stream and the thread is re-read whenever a
+// step finishes. Cards are drawn from the agent's calls to our tools; the app adds no script.
 
 const SUGGESTIONS = [
-  { title: "Test a shorter signup form", line: "Three fields instead of six, behind a flag", prompt: "The signup form has too many fields. Test a shorter version with only name, work email and password." },
-  { title: "Try a new headline", line: "A second headline to A/B test", prompt: "Test a different headline on the signup page that focuses on starting the free trial fast." },
-  { title: "Explain this project", line: "What the app does and where to change it", prompt: "In a few sentences: what does this app do, and which files would a signup-form test touch?" },
+  { title: "Make the signup form shorter", line: "Fewer fields, faster to finish", prompt: "The signup form asks for too much. Can you make it shorter?" },
+  { title: "Change the headline", line: "Say what people get, in fewer words", prompt: "Can you make the headline on the main page clearer about what people get?" },
+  { title: "Make the main button stand out", line: "Bigger, clearer call to action", prompt: "Can you make the main button stand out more?" },
 ];
 
 const EMPTY: ChatData = { messages: [], permissions: [], busy: false };
 
-// `code` spans only: the agent's replies are short, plain text with the odd file name.
 function Text({ text }: { text: string }) {
   return (
     <>
@@ -28,49 +29,148 @@ function Text({ text }: { text: string }) {
   );
 }
 
-// Paths come back absolute (…\.workspaces\<project>\app\page.tsx); show them from the repo root.
-const shortTarget = (t: string | null) => (t ? t.replace(/^.*?[\\/]\.workspaces[\\/][^\\/]+[\\/]/, "").replaceAll("\\", "/") : "");
+// Paths come back absolute (…\.workspaces\chats\<project>\<chat>\app\page.tsx); show them from the repo root.
+const shortTarget = (t: string | null) =>
+  t ? t.replace(/^.*?[\\/]\.workspaces[\\/](chats[\\/][^\\/]+[\\/])?[^\\/]+[\\/]/, "").replaceAll("\\", "/") : "";
 
 function Steps({ tools }: { tools: Tool[] }) {
   return (
-    <ul className="steps">
-      {tools.map((t, i) => (
-        <li key={i} className={`step ${t.status === "error" ? "failed" : t.status}`}>
-          <span className="dot" aria-hidden />
-          <b>{t.name}</b>
-          <span>{shortTarget(t.target)}</span>
-        </li>
-      ))}
-    </ul>
+    <details className="steps-box">
+      <summary>{tools.length === 1 ? "1 step" : `${tools.length} steps`}</summary>
+      <ul className="steps">
+        {tools.map((t, i) => (
+          <li key={i} className={`step ${t.status === "error" ? "failed" : t.status}`}>
+            <span className="dot" aria-hidden />
+            <b>{t.name}</b>
+            <span>{shortTarget(t.target)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
-export function Chat({ slug, title }: { slug: string; title: string }) {
+function Composer({ value, onChange, onSend, onStop, busy, sending, placeholder, err, disabled, inputRef }: {
+  value: string;
+  onChange: (v: string) => void;
+  onSend: () => void;
+  onStop?: () => void;
+  busy: boolean;
+  sending: boolean;
+  placeholder: string;
+  err: string;
+  disabled?: string;
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  if (disabled) return <div className="composer"><p className="hint">{disabled}</p></div>;
+  return (
+    <form className="composer" onSubmit={(e) => { e.preventDefault(); onSend(); }}>
+      <p className="composer-error" role="alert">{err}</p>
+      <div className="input-card">
+        <label htmlFor="prompt" className="sr-only">Message the agent</label>
+        <textarea
+          id="prompt"
+          ref={inputRef}
+          rows={1}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onSend();
+            }
+          }}
+        />
+        {busy && onStop ? (
+          <button type="button" className="send" onClick={onStop} aria-label="Stop the agent"><Square /></button>
+        ) : (
+          <button type="submit" className="send" disabled={!value.trim() || sending} aria-label="Send"><ArrowUp /></button>
+        )}
+      </div>
+      <p className="hint">Nothing reaches your real site until you approve it.</p>
+    </form>
+  );
+}
+
+/** /p/<project>: start a new change. */
+export function NewChat({ project, title }: { project: string; title: string }) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function start(over?: string) {
+    const t = (over ?? text).trim();
+    if (!t || sending) return;
+    setSending(true);
+    setErr("");
+    try {
+      const { slug } = await api<{ id: string; slug: string }>(`/api/projects/${project}/chats`, { method: "POST", body: JSON.stringify({ text: t }) });
+      chatsChanged();
+      router.push(`/p/${project}/${slug}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not start that. Try again.");
+      setSending(false);
+    }
+  }
+
+  return (
+    <main className="main">
+      <div className="pagebar"><span className="muted">{title}</span></div>
+      <div className="center">
+        <h1 className="greeting">What should we <em>change</em>?</h1>
+        <Composer value={text} onChange={setText} onSend={() => void start()} busy={false} sending={sending}
+          placeholder={sending ? "Getting a fresh copy of your site ready…" : "Describe a change in your own words…"} err={err} />
+        <ul className="suggestions">
+          {SUGGESTIONS.map((s) => (
+            <li key={s.title}>
+              <button type="button" disabled={sending} onClick={() => void start(s.prompt)}>
+                <span className="s-title">{s.title}</span>
+                <span className="s-line">{s.line}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
+  );
+}
+
+/** /p/<project>/<title-slug>-<id>: one change request. */
+export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const [chat, setChat] = useState<ChatData>(EMPTY);
   const [loaded, setLoaded] = useState(false);
-  const [live, setLive] = useState<Record<string, string>>({}); // streamed text per assistant message, until the thread is re-read
+  const [live, setLive] = useState<Record<string, string>>({}); // streamed text per assistant message, until re-read
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const base = `/api/projects/${slug}/chat`;
+  const lastSlug = useRef<string | null>(null);
+  const base = `/api/chats/${chatId}`;
 
   const load = useCallback(async () => {
     try {
       const data = await api<ChatData>(base);
       setChat(data);
-      // drop streamed text once the stored message carries it
       setLive((l) => Object.fromEntries(Object.entries(l).filter(([id]) => !data.messages.some((m) => m.id === id && m.text))));
-      setErr("");
+      // opencode names the chat after the first reply: keep the URL and sidebar in step
+      const mark = data.chat ? `${data.chat.slug}|${data.chat.status}` : null;
+      if (data.chat && mark !== lastSlug.current) {
+        if (lastSlug.current !== null) chatsChanged(); // new title or status: refresh the sidebar
+        lastSlug.current = mark;
+        const want = `/p/${project}/${data.chat.slug}`;
+        if (window.location.pathname !== want) window.history.replaceState(null, "", want);
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not load the chat.");
     } finally {
       setLoaded(true);
     }
-  }, [base]);
+  }, [base, project]);
 
-  // Re-read at most every 400ms while events pour in.
   const refresh = useCallback(() => {
     if (timer.current) return;
     timer.current = setTimeout(() => {
@@ -80,9 +180,6 @@ export function Chat({ slug, title }: { slug: string; title: string }) {
   }, [load]);
 
   useEffect(() => {
-    setChat(EMPTY);
-    setLive({});
-    setLoaded(false);
     void load();
     const es = new EventSource(`${base}/events`);
     es.onmessage = (e) => {
@@ -110,13 +207,13 @@ export function Chat({ slug, title }: { slug: string; title: string }) {
     if (!t || sending || chat.busy) return;
     setSending(true);
     setErr("");
-    setText("");
+    if (over === undefined) setText("");
     setChat((c) => ({ ...c, busy: true, messages: [...c.messages, { id: `local-${Date.now()}`, who: "you", text: t }] }));
     try {
-      await api(base, { method: "POST", body: JSON.stringify({ text: t }) });
+      await api(`${base}/messages`, { method: "POST", body: JSON.stringify({ text: t }) });
       refresh();
     } catch (e) {
-      setText(t);
+      if (over === undefined) setText(t);
       setErr(e instanceof Error ? e.message : "Could not send that. Try again.");
       void load();
     } finally {
@@ -129,112 +226,72 @@ export function Chat({ slug, title }: { slug: string; title: string }) {
     refresh();
   }
 
-  async function newChat() {
-    await api(`${base}/new`, { method: "POST" }).catch((e) => setErr(e.message));
-    setLive({});
-    void load();
-  }
-
   async function answer(id: string, decision: "once" | "reject") {
     await api(`${base}/permission/${id}`, { method: "POST", body: JSON.stringify({ decision }) }).catch((e) => setErr(e.message));
     refresh();
   }
 
+  const meta = chat.chat;
+  const canWrite = meta?.can_write ?? false;
   const shown = new Set(chat.messages.map((m) => m.id));
   const streaming = Object.entries(live).filter(([id, t]) => t && !shown.has(id));
-  const empty = loaded && chat.messages.length === 0 && !chat.busy;
-  const lastWithText = [...chat.messages].reverse().find((m) => m.who === "bot" && m.text);
+  // only the newest preview gets the Approve / Change buttons, and only until it's been published
+  const newest = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "live" || (c.kind === "preview" && c.shots)));
+  const lastPreview = newest?.cards?.some((c) => c.kind === "live") ? undefined : newest?.id;
 
-  const composer = (
-    <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      <p className="composer-error" role="alert">{err}</p>
-      <div className="input-card">
-        <label htmlFor="prompt" className="sr-only">Message the agent</label>
-        <textarea
-          id="prompt"
-          rows={1}
-          value={text}
-          placeholder={empty ? "Describe a change to test…" : "Reply, or ask for a change"}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-        />
-        {chat.busy ? (
-          <button type="button" className="send" onClick={stop} aria-label="Stop the agent"><Square /></button>
-        ) : (
-          <button type="submit" className="send" disabled={!text.trim() || sending} aria-label="Send"><ArrowUp /></button>
-        )}
-      </div>
-      <p className="hint">Nothing reaches visitors until you approve it.</p>
-    </form>
-  );
+  const card = (m: Message, c: Card, i: number) =>
+    c.kind === "preview" ? (
+      <Preview key={i} card={c} latest={m.id === lastPreview && !chat.busy} canAct={canWrite}
+        onApprove={() => void send("Looks good. Please publish it.")}
+        onChange={() => { input.current?.focus(); setText("Can you change "); }} />
+    ) : (
+      <Live key={i} card={c} chatId={chatId} />
+    );
 
   return (
     <main className="main">
       <div className="pagebar">
-        <span className="muted">{title}</span>
-        {chat.messages.length > 0 && (
-          <button type="button" className="rail-link" onClick={newChat} disabled={chat.busy}>New chat</button>
-        )}
+        <span className="muted crumbs">{meta ? <>{meta.project_title} <span aria-hidden>/</span> {meta.title}</> : " "}</span>
+        {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Live preview ↗</a>}
       </div>
-
-      {empty ? (
-        <div className="center">
-          <h1 className="greeting">What should we <em>test</em>?</h1>
-          {composer}
-          <ul className="suggestions">
-            {SUGGESTIONS.map((s) => (
-              <li key={s.title}>
-                <button type="button" onClick={() => void send(s.prompt)}>
-                  <span className="s-title">{s.title}</span>
-                  <span className="s-line">{s.line}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <>
-          <div className="scroll scroll-slim" ref={box}>
-            <div className="thread" aria-live="polite">
-              {!loaded && <p className="thinking">Loading</p>}
-              {chat.messages.map((m: Message) =>
-                m.who === "you" ? (
-                  <p key={m.id} className="you"><Text text={m.text} /></p>
-                ) : (
-                  <div key={m.id} className="bot">
-                    {m.tools && m.tools.length > 0 && <Steps tools={m.tools} />}
-                    {(m.text || live[m.id]) && <Markdown text={m.text || live[m.id]} />}
-                    {m.error && <p className="small" style={{ color: "var(--danger)" }}>{m.error}</p>}
-                  </div>
-                ),
-              )}
-              {streaming.map(([id, t]) => (
-                <div key={id} className="bot"><Markdown text={t} /></div>
-              ))}
-              {chat.permissions.map((p) => (
-                <div key={p.id} className="card">
-                  <p className="label">The agent is asking</p>
-                  <p>{p.message || `Allow ${p.action}?`}</p>
-                  {p.resources.length > 0 && <p className="small muted">{p.resources.map(shortTarget).join(", ")}</p>}
-                  <div className="chips">
-                    <button type="button" className="btn" onClick={() => void answer(p.id, "once")}>Allow</button>
-                    <button type="button" className="chip" onClick={() => void answer(p.id, "reject")}>Don&apos;t allow</button>
-                  </div>
+      <div className="scroll scroll-slim" ref={box}>
+        <div className="thread" aria-live="polite">
+          {!loaded && <p className="thinking">Loading</p>}
+          {meta && !canWrite && <p className="notice">You&apos;re viewing {meta.owner}&apos;s chat. Only they can reply.</p>}
+          {chat.messages.map((m) =>
+            m.who === "you" ? (
+              <p key={m.id} className="you"><Text text={m.text} /></p>
+            ) : (
+              <div key={m.id} className="bot">
+                {m.tools && m.tools.length > 0 && <Steps tools={m.tools} />}
+                {(m.text || live[m.id]) && <Markdown text={m.text || live[m.id]} />}
+                {m.cards?.map((c, i) => card(m, c, i))}
+                {m.error && <p className="small" style={{ color: "var(--danger)" }}>{m.error}</p>}
+              </div>
+            ),
+          )}
+          {streaming.map(([id, t]) => (
+            <div key={id} className="bot"><Markdown text={t} /></div>
+          ))}
+          {chat.permissions.map((p) => (
+            <div key={p.id} className="card">
+              <p className="label">The agent is asking</p>
+              <p>{p.message || `Allow ${p.action}?`}</p>
+              {p.resources.length > 0 && <p className="small muted">{p.resources.map(shortTarget).join(", ")}</p>}
+              {canWrite && (
+                <div className="chips">
+                  <button type="button" className="btn" onClick={() => void answer(p.id, "once")}>Allow</button>
+                  <button type="button" className="chip" onClick={() => void answer(p.id, "reject")}>Don&apos;t allow</button>
                 </div>
-              ))}
-              {chat.busy && streaming.length === 0 && !chat.permissions.length && (
-                <p className="thinking">{lastWithText ? "Working" : "Reading the repo"}</p>
               )}
             </div>
-          </div>
-          {composer}
-        </>
-      )}
+          ))}
+          {chat.busy && streaming.length === 0 && !chat.permissions.length && <p className="thinking">Working on it</p>}
+        </div>
+      </div>
+      <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}
+        placeholder="Reply, or ask for something different" err={err} inputRef={input}
+        disabled={meta && !canWrite ? "Viewing only" : undefined} />
     </main>
   );
 }

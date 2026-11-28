@@ -1,10 +1,31 @@
 // Shapes the API returns, and one fetch helper that sends signed-out users back to /login.
 
-export type Project = { slug: string; title: string; repo: string; private?: boolean };
+export type ChatSummary = { id: string; slug: string; title: string; status: string; updated_at: string };
+export type Project = { slug: string; title: string; repo: string; private?: boolean; chats?: ChatSummary[] };
 export type Tool = { name: string; status: "pending" | "running" | "completed" | "error" | string; target: string | null };
-export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; error?: string };
+type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desktop" | "mobile", string> };
+// Cards are drawn from the agent's calls to our tools (show_preview → preview, publish → live).
+export type Card =
+  | { kind: "preview"; status: string; n?: number; path?: string; summary?: string; shots?: Shots; error?: string }
+  | { kind: "live"; status: string; branch?: string; live_url?: string | null; github_url?: string; state?: string; error?: string };
+export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string };
 export type Permission = { id: string; action: string; resources: string[]; message?: string | null };
-export type Chat = { messages: Message[]; permissions: Permission[]; busy: boolean };
+export type ChatMeta = {
+  id: string;
+  slug: string;
+  title: string;
+  project: string;
+  project_title: string;
+  status: string;
+  live_url: string | null;
+  branch: string | null;
+  owner: string;
+  can_write: boolean;
+};
+export type Chat = { chat?: ChatMeta; messages: Message[]; permissions: Permission[]; busy: boolean };
+
+/** Tell the sidebar its chat list changed (new chat, new title). */
+export const chatsChanged = () => window.dispatchEvent(new Event("le:chats"));
 export type Me = { email: string; name?: string | null; picture?: string | null };
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {

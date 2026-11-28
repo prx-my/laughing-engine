@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { Chat } from "@/components/chat";
+import { NewChat } from "@/components/chat";
 import { Rail } from "@/components/rail";
 import { fetchProjects } from "@/lib/server";
 
 // Depends on who is signed in, so it renders per request.
 export const instant = false;
 
+/** A project: start a new change. Its chats are in the sidebar. */
 export default async function ProjectPage({ params }: PageProps<"/p/[slug]">) {
   const { slug } = await params;
   const projects = await fetchProjects((await cookies()).toString());
@@ -16,9 +17,8 @@ export default async function ProjectPage({ params }: PageProps<"/p/[slug]">) {
 
   return (
     <div className="app">
-      <Rail current={slug} />
-      {/* key: a fresh chat (and event stream) per project */}
-      <Chat key={slug} slug={slug} title={project.title} />
+      <Rail project={slug} />
+      <NewChat key={slug} project={slug} title={project.title} />
     </div>
   );
 }
