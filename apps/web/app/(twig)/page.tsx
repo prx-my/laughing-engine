@@ -37,7 +37,7 @@ export default async function Home() {
       <div className="twig-hero-copy twig-arrive">
         <p>Design experiments, refine decisions, and shape better outcomes with a calm, premium workflow.</p>
         <div className="twig-actions">
-          <TwigLink href="/login" className="twig-action">Get started</TwigLink>
+          <TwigLink href="/home" className="twig-action">Get started</TwigLink>
           <TwigLink href="/how-it-works" className="twig-text-link">How it works</TwigLink>
         </div>
       </div>

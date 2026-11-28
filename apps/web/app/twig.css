@@ -22,6 +22,34 @@
 
 .twig-atmosphere { position: fixed; inset: 0; z-index: -1; isolation: isolate; }
 
+.ivory-fog-home-fallback {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #261811, #513322 11%, #a98562 19%, #ead5b4 27%, #fbf1dd 40%, #faf0df);
+  transition: opacity 3.55s ease-in-out;
+}
+
+.twig-home-layout {
+  display: grid;
+  grid-template-columns: 20% minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.twig-home-sidebar { padding: clamp(20px, 3.5svh, 42px) clamp(10px, 3.6vw, 64px); }
+
+.twig-home-sidebar .twig-brand {
+  font-size: clamp(0.89rem, 2.2vw, 2.3rem);
+  letter-spacing: clamp(0.13em, 0.6vw, 0.37em);
+}
+
+.twig-home-content {
+  --arrival: 1050ms;
+  padding: clamp(92px, 16svh, 154px) clamp(25px, 7vw, 112px);
+  color: #382217;
+}
+
+.twig-home-content h1 { margin: 0; font: 400 clamp(3.15rem, 6.4vw, 7rem)/1 var(--twig-display); }
+
 .twig-landing-header {
   position: absolute;
   top: clamp(20px, 3.5svh, 42px);
@@ -218,6 +246,7 @@
 
 @media (max-width: 760px) {
   .twig-stage { --twig-hero-gutter: clamp(23px, 6.5vw, 50px); }
+  .twig-home-sidebar { padding-inline: 10px 0; }
   .twig-hero { padding-top: clamp(135px, 24svh, 190px); }
   .twig-hero::before {
     content: "";
@@ -237,5 +266,5 @@
   .twig-title-sweep, .twig-arrive, .twig-scene[data-leaving] :is(.twig-title-sweep, .twig-arrive) { animation: none; }
   .twig-title-ink { mask-image: none; }
   .twig-title-halo { display: none; }
-  .twig-action, .twig-header-action { transition: none; }
+  .twig-action, .twig-header-action, .ivory-fog-home-fallback { transition: none; }
 }

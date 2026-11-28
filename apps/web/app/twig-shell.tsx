@@ -26,8 +26,10 @@ export default function TwigShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const timer = useRef<number | null>(null);
   const scene = useRef<HTMLDivElement>(null);
-  const [leaving, setLeaving] = useState<string | null>(null);
+  const [navigation, setNavigation] = useState<{ from: string; to: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const leaving = navigation?.from === pathname;
+  const fogLayout = (leaving ? navigation.to : pathname) === "/home" ? "home" : "landing";
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -41,12 +43,12 @@ export default function TwigShell({ children }: { children: ReactNode }) {
     if (heading) {
       heading.style.setProperty("--twig-exit-edge", getComputedStyle(heading).getPropertyValue("--twig-reveal-edge"));
     }
-    setLeaving(pathname);
+    setNavigation({ from: pathname, to: href });
     timer.current = window.setTimeout(() => {
       timer.current = null;
       startTransition(() => {
         router.push(href);
-        setLeaving(null);
+        setNavigation(null);
       });
     }, EXIT_DURATION);
     return true;
@@ -56,14 +58,14 @@ export default function TwigShell({ children }: { children: ReactNode }) {
     <TwigNavigation.Provider value={{ navigate }}>
       <div className="twig-stage">
         <div className="twig-atmosphere" aria-hidden="true">
-          <IvoryFogBackground />
+          <IvoryFogBackground layout={fogLayout} />
         </div>
-        {pathname !== "/" && (
+        {pathname === "/how-it-works" && (
           <header className="twig-header">
             <TwigLink href="/" className="twig-home-link"><span aria-hidden="true">←</span> Twig</TwigLink>
           </header>
         )}
-        <div ref={scene} key={pathname} className="twig-scene" data-leaving={leaving === pathname ? "true" : undefined}>
+        <div ref={scene} key={pathname} className="twig-scene" data-leaving={leaving ? "true" : undefined}>
           {children}
         </div>
       </div>
