@@ -16,5 +16,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!auth/|api/|_next/|favicon.ico).*)"],
+  matcher: ["/((?!auth/|api/|_next/|favicon.ico|privacy|terms).*)"], // privacy/terms: public, Google links them
 };
