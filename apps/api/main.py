@@ -12,6 +12,7 @@ import github
 import mcp_server
 import settings
 import workspace
+from channels import whatsapp
 from db import DB
 from opencode_client import Opencode
 from tools import Tools
@@ -47,6 +48,7 @@ app.include_router(auth.build_router(config))
 app.include_router(github.build_router(config, db, gh, current_user))
 app.include_router(chat.build_router(config, db, oc, gh, tools, current_user, config.opencode_model, MCP_URL, MCP_KEY))
 app.include_router(mcp_server.build_router(MCP_KEY, tools.mcp_tools()))
+app.include_router(whatsapp.router)  # Meta calls this; it checks its own signature, no session
 
 
 @app.get("/health")

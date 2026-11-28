@@ -4,7 +4,7 @@ From the vision in [`README.md`](../README.md) and [`opencode.md`](../opencode.m
 
 - **Connect your own Flagsmith** as a workspace connection (today the team's account is used for everyone).
 - **Analytics connectors** (GA, PostHog…). Today: Flagsmith Experimentation only.
-- **Channels**: WhatsApp, Telegram, Discord, Slack, email, SMS, API/CLI. The API's three doors (send, read, watch) are what an adapter would call. Today: web chat.
+- **Channels**: Telegram, Discord, Slack, email, SMS, API/CLI (WhatsApp webhook is live, see [connectors.md](connectors.md)). The API's three doors (send, read, watch) are what an adapter would call. Today: web chat.
 - **One container per workspace** and **VPS hosting with Postgres**. Today: one laptop and SQLite.
 - **Proactive pings** ("day 3: how is it going?").
 - **Report export** (`report.pdf`) and data export.
