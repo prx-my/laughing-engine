@@ -3,13 +3,17 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+process.loadEnvFile(join(ROOT, ".env"));
 
-const { TUNNEL_NAME, TUNNEL_HOSTNAME, TUNNEL_CREDENTIALS } = process.env;
-const bin = process.env.CLOUDFLARED_BIN || "cloudflared";
+// Relative paths in .env (e.g. .local/…) are relative to the repo root.
+const fromRoot = (p) => (p && !isAbsolute(p) ? resolve(ROOT, p) : p);
+const { TUNNEL_NAME, TUNNEL_HOSTNAME } = process.env;
+const TUNNEL_CREDENTIALS = fromRoot(process.env.TUNNEL_CREDENTIALS);
+const bin = fromRoot(process.env.CLOUDFLARED_BIN) || "cloudflared";
 if (!TUNNEL_NAME || !TUNNEL_HOSTNAME || !TUNNEL_CREDENTIALS) {
   console.error("Set TUNNEL_NAME, TUNNEL_HOSTNAME and TUNNEL_CREDENTIALS in .env");
   process.exit(1);

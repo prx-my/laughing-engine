@@ -25,8 +25,10 @@ pnpm tunnel
 |---|---|
 | `PUBLIC_URL` | `http://localhost:3000,https://opencode.medhanshk.me` — sign-in returns to whichever address you came from |
 | `TUNNEL_NAME` / `TUNNEL_HOSTNAME` | `opencode` / `opencode.medhanshk.me` (the tunnel and DNS from opencode_mobile, reused) |
-| `TUNNEL_CREDENTIALS` | path to the tunnel's credentials JSON (secret, outside the repo) |
-| `CLOUDFLARED_BIN` | path to `cloudflared.exe` if it isn't on PATH |
+| `TUNNEL_CREDENTIALS` | `.local/tunnel-credentials.json` — the tunnel's secret |
+| `CLOUDFLARED_BIN` | `.local/cloudflared.exe` |
+
+`.local/` is git-ignored and holds the host's tunnel files (credentials, Cloudflare `cert.pem` for managing tunnels and DNS, `cloudflared.exe`), copied from opencode_mobile so this repo doesn't depend on another folder. Relative paths in `.env` are read from the repo root.
 
 Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Everyone shares the host's opencode, model key (Go plan caps) and project files — see [architecture.md](architecture.md).
 

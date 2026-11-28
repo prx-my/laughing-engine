@@ -16,3 +16,4 @@ __pycache__/
 
 .workspaces/
 apps/api/data/
+.local/
