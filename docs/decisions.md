@@ -8,6 +8,14 @@
 
 **Agent: opencode does the work, we wrap it.** We never reimplement the agent loop, tools or memory. Pinned to opencode v2.3.0 (its HTTP API is marked experimental).
 
+**Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode drives one natural conversation; we give it a few tools (`show_preview`, `publish`, later Flagsmith ones) through our own MCP server, registered per chat folder, plus a short set of instructions. The UI draws cards from those tool calls; Approve just sends a message. This is also what keeps it repo-agnostic.
+
+**A folder and branch per chat.** Each chat is a git worktree on `le/<chat>`, so chats never share files. Publishing pushes that branch; the live link comes from the repo's own Vercel/Netlify GitHub integration.
+
+**Screenshots before links.** Before/after screenshots (desktop + phone) from the project's dev server, taken with the installed Edge via Playwright. Faster than waiting for a deploy, and they work for any repo.
+
+**Isolated agent config.** The app's opencode uses `apps/opencode/config/` instead of the host's personal config.
+
 **Conversation lives in opencode, not in our DB.** Unlike recruit (which stores every message), we read history from the opencode session. Our SQLite stores only: projects, which session is each user's chat in a project, and a recruit-style `project_state` key/value per project. One source of truth.
 
 **Flagsmith: CLI and Admin API for writes, MCP optional for reads.** Flagsmith's own agent guide says the MCP server can't start experiments. The agent uses `flagsmith` CLI / `flagsmith api`. Packaged later as one Agent Skill (also eligible for Track 04).

@@ -39,10 +39,11 @@ It stops for a person at **Gate 1** (before anything gets traffic) and **Gate 2*
 
 ## Next, in order
 
-1. ~~**Connect GitHub (OAuth App).**~~ Built — see [architecture.md](architecture.md#github).
-2. **Branches and previews.** Each run gets its own branch `exp/run-N` in its own folder (git worktree), so people never share files. Push with the user's token, then post the preview link.
-3. **Approve button + status rail.** Gate 1 as a button. A thin strip of dots on the right shows the stage at a glance; hovering or clicking opens the full list (understood → built → preview → approved → live → collecting → winner → shipped), each with one line of detail. Stored in `project_state`.
-4. **Flagsmith from the chat.** Teach the agent that "test" means an A/B experiment behind a flag. A Flagsmith project is created per repo with our org key. The agent offers "Start the experiment?" after approval; `/flag` is the same as a shortcut.
-5. **Results + Gate 2.** Simulated visitors from the app, numbers in plain words, "Ship it" calls `complete/`, then a PR that deletes the losing code.
-6. **Previews for any repo.** "Connect Vercel" (or projects created in our Vercel team) so attached repos get previews, not just `signup-demo`.
-7. **Submission.** README setup + Flagsmith usage, demo video.
+**In progress: the preview flow** — see [resume.md](resume.md) for the exact state.
+
+1. ~~Connect GitHub (OAuth App)~~ — built, see [architecture.md](architecture.md#github).
+2. **Preview flow (in progress).** Many chats per project with slug URLs; each chat gets its own folder and branch; the agent calls our tools: `show_preview` (before/after screenshots) and `publish` (push the branch, return the live link). Approve is just a message. Agent-driven, repo-agnostic.
+3. **Flagsmith.** Our instructions teach "test" = A/B experiment behind a flag; tools to create the experiment and show results; "ship it" ends it with the winner. Flagsmith project per repo.
+4. **Status rail** fed by what the tools report.
+5. **Previews for repos without a Vercel/Netlify GitHub integration** (screenshots already work for them).
+6. **Submission.** README setup + Flagsmith usage, demo video.

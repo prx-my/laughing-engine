@@ -28,9 +28,19 @@ Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each pe
 - **Projects:** "New project" lists the user's repos (push access required) and makes one project per repo. You see the seeded projects plus your own.
 - **Git as the user:** the token goes to git as an `Authorization` header through `GIT_CONFIG_*` environment variables — never in a URL, `.git/config` or a command line.
 
-## Next: isolation per run
+## Next: chats, folders and tools (in progress)
 
-Each run gets its own branch `exp/run-N` in its own git worktree. Then two people (or two runs) never touch the same files. Part of the next build step ([plan.md](plan.md)).
+```text
+.workspaces/<project>/               the project's clone, at origin's default branch  → "before"
+.workspaces/chats/<project>/<chat>/  a worktree on branch le/<chat>                  → "after"
+
+opencode session (location = the chat folder)
+   └─ MCP "laughing-engine" registered for that folder, header x-le-chat=<chat>
+        ├─ show_preview → dev servers → screenshots → preview card
+        └─ publish      → commit as the user → push → deployment URL → live card
+```
+
+Each chat has its own folder and branch, so chats never share files. Details and exact next actions: [resume.md](resume.md).
 
 ## When it goes live
 

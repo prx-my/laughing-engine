@@ -1,9 +1,10 @@
 # Docs
 
-Small files, one topic each. Start with **plan**.
+Small files, one topic each. **Resuming work? Start with [resume.md](resume.md).** Otherwise start with **plan**.
 
 | File | What's in it |
 |---|---|
+| [resume.md](resume.md) | Where work paused, what's proven, uncommitted files, exact next actions |
 | [plan.md](plan.md) | The hackathon goal, the 10-step flow, what's real today, what's next |
 | [decisions.md](decisions.md) | Choices we made and why (stack, Flagsmith via CLI, storage, design) |
 | [architecture.md](architecture.md) | How it runs now, who shares what, what changes when it goes live |
