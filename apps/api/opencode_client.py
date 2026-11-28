@@ -24,6 +24,27 @@ class Opencode:
         resp.raise_for_status()
         return resp.json()["data"]["id"]
 
+    async def session(self, session_id: str) -> dict | None:
+        resp = await self.http.get(f"/api/session/{session_id}")
+        return resp.json()["data"] if resp.status_code == 200 else None
+
+    async def register_mcp(self, directory: str, name: str, url: str, headers: dict[str, str]) -> None:
+        """Add (or replace) an MCP server for one folder. Lives in memory: re-register after restarts."""
+        resp = await self.http.put(
+            f"/api/experimental/mcp/{name}",
+            params={"location[directory]": directory},
+            json={"config": {
+                "type": "remote", "url": url, "headers": headers, "oauth": False,
+                "codemode": False,  # show our tools as themselves, not wrapped in an `execute` runner
+                "timeout": {"execution": 300_000},  # screenshots and deploys take a while
+            }},
+        )
+        resp.raise_for_status()
+
+    async def set_instructions(self, session_id: str, key: str, text: str) -> None:
+        resp = await self.http.put(f"/api/experimental/session/{session_id}/instructions/entries/{key}", json={"value": text})
+        resp.raise_for_status()
+
     async def session_exists(self, session_id: str) -> bool:
         resp = await self.http.get(f"/api/session/{session_id}")
         return resp.status_code == 200

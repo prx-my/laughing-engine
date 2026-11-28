@@ -32,6 +32,22 @@ create table if not exists github_accounts (
   scope text,
   connected_at text not null default (datetime('now'))
 );
+create table if not exists chats (
+  id text primary key,
+  project text not null references projects(slug) on delete cascade,
+  user_email text not null,
+  session_id text not null,
+  title text,
+  branch text not null,
+  directory text not null,
+  status text not null default 'open',
+  live_url text,
+  pushed_branch text,
+  previews integer not null default 0,
+  created_at text not null default (datetime('now')),
+  updated_at text not null default (datetime('now'))
+);
+create index if not exists chats_by_project on chats (project, user_email, updated_at);
 create table if not exists project_sessions (
   user_email text not null,
   slug text not null references projects(slug) on delete cascade,
@@ -124,7 +140,34 @@ class DB:
         with self.connect() as conn:
             conn.execute("delete from github_accounts where user_email = ?", (user,))
 
-    # one opencode session per (user, project)
+    # chats: one opencode session, folder and branch each
+    def add_chat(self, **fields) -> None:
+        cols = list(fields)
+        with self.connect() as conn:
+            conn.execute(f"insert into chats ({', '.join(cols)}) values ({', '.join('?' for _ in cols)})", tuple(fields.values()))
+
+    def chat(self, chat_id: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from chats where id = ?", (chat_id,)).fetchone()
+        return dict(row) if row else None
+
+    def chats(self, project: str, user: str) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(
+                "select * from chats where project = ? and user_email = ? order by updated_at desc", (project, user)
+            )]
+
+    def update_chat(self, chat_id: str, **fields) -> None:
+        sets = "".join(f"{c} = ?, " for c in fields)  # no fields = just bump updated_at
+        with self.connect() as conn:
+            conn.execute(f"update chats set {sets}updated_at = datetime('now') where id = ?", (*fields.values(), chat_id))
+
+    def next_preview(self, chat_id: str) -> int:
+        with self.connect() as conn:
+            conn.execute("update chats set previews = previews + 1 where id = ?", (chat_id,))
+            return conn.execute("select previews from chats where id = ?", (chat_id,)).fetchone()["previews"]
+
+    # one opencode session per (user, project) — the first chat design, kept for old data
     def session_of(self, user: str, slug: str) -> str | None:
         with self.connect() as conn:
             row = conn.execute(

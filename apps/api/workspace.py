@@ -70,9 +70,13 @@ async def add_worktree(base: Path, directory: Path, branch: str, start: str) -> 
 class DevServers:
     """One running dev server per folder, started on demand and kept for later previews."""
 
-    def __init__(self):
+    def __init__(self, log_dir: Path):
         self.running: dict[str, tuple[subprocess.Popen, int]] = {}
         self.locks: dict[str, asyncio.Lock] = {}
+        self.log_dir = log_dir  # outside the repo folders, so publishing never commits a log
+
+    def log_path(self, directory: Path) -> Path:
+        return self.log_dir / f"{directory.parent.name}--{directory.name}.log"
 
     @staticmethod
     def _free_port() -> int:
@@ -99,9 +103,11 @@ class DevServers:
     def _start(self, directory: Path, port: int, command: str | None) -> subprocess.Popen:
         env = {**os.environ, "PORT": str(port), "BROWSER": "none"}
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        log = open(self.log_path(directory), "w", encoding="utf-8", errors="replace")
         if command:
             return subprocess.Popen(command.replace("{port}", str(port)), cwd=directory, env=env, shell=True,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
         pm = self._package_manager(directory)
         scripts = json.loads((directory / "package.json").read_text(encoding="utf-8")).get("scripts", {})
         script = "dev" if "dev" in scripts else "start"
@@ -112,15 +118,15 @@ class DevServers:
             args = [exe, "--ignore-workspace", "run", script, "--port", str(port)]
         else:
             args = [exe, "run", script, "--port", str(port)]
-        return subprocess.Popen(args, cwd=directory, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+        return subprocess.Popen(args, cwd=directory, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
 
-    @staticmethod
-    async def _wait(port: int, proc: subprocess.Popen, timeout: float = 180) -> None:
+    async def _wait(self, directory: Path, port: int, proc: subprocess.Popen, timeout: float = 180) -> None:
         deadline = time.monotonic() + timeout
         async with httpx.AsyncClient(timeout=10) as http:
             while time.monotonic() < deadline:
                 if proc.poll() is not None:
-                    raise WorkspaceError("the dev server stopped while starting; check the project's dev command")
+                    tail = self.log_path(directory).read_text(encoding="utf-8", errors="replace")[-600:]
+                    raise WorkspaceError("the dev server stopped while starting: " + tail)
                 try:
                     if (await http.get(f"http://127.0.0.1:{port}/")).status_code < 500:
                         return
@@ -138,7 +144,7 @@ class DevServers:
             port = self._free_port()
             proc = await asyncio.to_thread(self._start, directory, port, command)
             self.running[key] = (proc, port)
-            await self._wait(port, proc)
+            await self._wait(directory, port, proc)
             return f"http://127.0.0.1:{port}"
 
     def stop(self, directory: Path) -> None:
@@ -146,6 +152,7 @@ class DevServers:
         if proc and proc.poll() is None:
             if sys.platform == "win32":
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+                time.sleep(1)  # Windows releases the killed server's file handles a moment later
             else:
                 proc.kill()
 
