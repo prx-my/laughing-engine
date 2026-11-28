@@ -156,3 +156,7 @@
   one channel, one backbone, one record —
   the web app is the same run in a bigger window.
 ```
+
+## Docs
+
+What we are building now, decisions, setup and status: [`docs/`](docs/README.md). This file and [`opencode.md`](opencode.md) are the long-term vision.

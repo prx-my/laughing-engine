@@ -1,0 +1,58 @@
+# Setup
+
+## Use the shared app (no install)
+
+Open **https://opencode.medhanshk.me** and sign in with Google. It works while the host laptop is on and running it.
+
+To get in, your Google email must be in **both** places:
+1. `ALLOWED_EMAILS` in the host's `.env` (our app's list), then restart the API.
+2. Google Cloud → Google Auth Platform → Audience → **Test users**, while the consent screen is in Testing mode (otherwise Google blocks you before you reach the app).
+
+## Host the shared app (one laptop)
+
+Two terminals in the repo root:
+
+```powershell
+pnpm dev
+```
+```powershell
+pnpm tunnel
+```
+
+`pnpm tunnel` runs Cloudflare's tunnel: an outbound connection only, no ports opened, and it fails closed when stopped. It reads from `.env`:
+
+| Key | Value |
+|---|---|
+| `PUBLIC_URL` | `http://localhost:3000,https://opencode.medhanshk.me` — sign-in returns to whichever address you came from |
+| `TUNNEL_NAME` / `TUNNEL_HOSTNAME` | `opencode` / `opencode.medhanshk.me` (the tunnel and DNS from opencode_mobile, reused) |
+| `TUNNEL_CREDENTIALS` | path to the tunnel's credentials JSON (secret, outside the repo) |
+| `CLOUDFLARED_BIN` | path to `cloudflared.exe` if it isn't on PATH |
+
+Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Everyone shares the host's opencode, model key (Go plan caps) and project files — see [architecture.md](architecture.md).
+
+## Run it on your laptop (developers)
+
+**Once:**
+1. Install Node 24, pnpm 10, [uv](https://docs.astral.sh/uv/), git.
+2. Install opencode v2.3.0 and log in to its model provider (the Go plan by default).
+3. Get the team `.env` from a teammate and put it in the repo root. It's git-ignored; never commit it. (`.env.example` lists every key.)
+4. `pnpm install`
+
+**Every time:** `pnpm dev` from the repo root. It starts three things:
+
+| App | Port | What |
+|---|---|---|
+| `apps/web` | 3000 | the site — open http://localhost:3000 |
+| `apps/api` | 8000 | FastAPI: sign-in, projects, chat |
+| `apps/opencode` | 4097 | `opencode serve`, localhost only, password from `.env` |
+
+Google sign-in needs `http://localhost:3000/auth/google/callback` listed in the OAuth client's redirect URIs (already done for the team client).
+
+**Tests:** `cd apps/api && uv run pytest`
+
+## Gotchas
+
+- **Edits inside OneDrive** sometimes don't trigger hot reload. Restart the dev server if a change doesn't show.
+- **Live chat progress needs `compress: false`** in `apps/web/next.config.ts` (gzip holds back the event stream).
+- **opencode not found:** set `OPENCODE_BIN` in `.env` to the binary's path.
+- **Port 4097 busy:** another `opencode serve` is running; stop it or change `OPENCODE_URL`.
