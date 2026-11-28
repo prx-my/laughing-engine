@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createFogLightMap } from "./fog-light-map";
 import { createFogRenderer } from "./ivory-fog-renderer";
 
 const FRAME_INTERVAL = 1000 / 30;
@@ -13,6 +14,8 @@ export default function IvoryFogBackground() {
     if (!canvas) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const scene = canvas.closest<HTMLElement>("[data-fog-scene]");
+    const lights = scene ? createFogLightMap(scene) : null;
     let renderer: ReturnType<typeof createFogRenderer>;
     let frame = 0;
     let lastDraw: number | undefined;
@@ -24,7 +27,7 @@ export default function IvoryFogBackground() {
       const height = canvas.clientHeight;
       if (!width || !height) return;
 
-      renderer.draw(width, height, elapsed);
+      renderer.draw(width, height, elapsed, lights?.sample(canvas.getBoundingClientRect()));
       canvas.style.visibility = "visible";
     };
 
@@ -66,21 +69,35 @@ export default function IvoryFogBackground() {
       syncMotion();
     };
 
-    const resize = new ResizeObserver(paint);
+    const refreshLights = () => {
+      lights?.invalidate();
+      paint();
+    };
+
+    const resize = new ResizeObserver(refreshLights);
     resize.observe(canvas);
+    const changes = scene && lights ? new MutationObserver(refreshLights) : null;
+    if (scene) changes?.observe(scene, { subtree: true, childList: true, characterData: true, attributeFilter: ["data-fog-light"] });
     canvas.addEventListener("webglcontextlost", loseContext);
     canvas.addEventListener("webglcontextrestored", connect);
     document.addEventListener("visibilitychange", syncMotion);
     motion.addEventListener("change", syncMotion);
+    if (lights) {
+      document.fonts.addEventListener("loadingdone", refreshLights);
+      window.addEventListener("scroll", paint, { passive: true });
+    }
     connect();
 
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      changes?.disconnect();
       canvas.removeEventListener("webglcontextlost", loseContext);
       canvas.removeEventListener("webglcontextrestored", connect);
       document.removeEventListener("visibilitychange", syncMotion);
       motion.removeEventListener("change", syncMotion);
+      document.fonts.removeEventListener("loadingdone", refreshLights);
+      window.removeEventListener("scroll", paint);
       renderer?.dispose();
     };
   }, []);

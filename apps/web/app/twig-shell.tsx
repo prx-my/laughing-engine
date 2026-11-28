@@ -54,7 +54,7 @@ export default function TwigShell({ children }: { children: ReactNode }) {
 
   return (
     <TwigNavigation.Provider value={{ navigate }}>
-      <div className="twig-stage">
+      <div className="twig-stage" data-fog-scene>
         <div className="twig-atmosphere" aria-hidden="true">
           <IvoryFogBackground />
         </div>

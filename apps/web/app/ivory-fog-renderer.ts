@@ -1,3 +1,5 @@
+import type { FogLightMap } from "./fog-light-map";
+
 const vertexSource = `
   attribute vec2 position;
   varying vec2 uv;
@@ -13,6 +15,8 @@ const fragmentSource = `
   varying vec2 uv;
   uniform vec2 viewport;
   uniform float seconds;
+  uniform sampler2D textLightMap;
+  uniform bool hasTextLight;
 
   float hash(vec2 p) {
     vec3 n = fract(vec3(p.xyx) * 0.1031);
@@ -60,6 +64,28 @@ const fragmentSource = `
     return (1.0 - smoothstep(radius * 0.20, radius * 1.85, distance)) * intensity;
   }
 
+  float textScattering(vec2 at, float aspect, vec2 curl) {
+    vec2 metric = vec2(1.0 / aspect, 1.0);
+    vec2 wind = (vec2(0.90, -0.37) + curl * 0.90) * metric;
+    vec2 crosswind = vec2(0.38, 0.92) * metric;
+    vec2 air = at + curl * metric * 0.017;
+    float sum = 0.0;
+
+    // The widening samples carry the glyph light into successive folds of fog.
+    for (int sampleIndex = 0; sampleIndex < 6; sampleIndex++) {
+      float step = float(sampleIndex) / 5.0;
+      float distance = 0.004 + 0.147 * step * step;
+      vec2 origin = air - wind * distance;
+      vec2 spread = crosswind * (0.006 + step * 0.029);
+      float density = texture2D(textLightMap, origin).a * 0.40;
+      density += texture2D(textLightMap, origin + spread).a * 0.30;
+      density += texture2D(textLightMap, origin - spread).a * 0.30;
+      sum += density * (1.0 - step * 0.70);
+    }
+
+    return pow(sum / 3.9, 0.81);
+  }
+
   void main() {
     float aspect = viewport.x / viewport.y;
     vec2 drift = vec2(-0.023, 0.010) * seconds;
@@ -87,11 +113,17 @@ const fragmentSource = `
     light = clamp(light, 0.0, 0.975);
 
     vec3 color = ivoryPalette(light);
+    float lettering = 0.0;
+    if (hasTextLight) {
+      float scattering = textScattering(uv, aspect, curl);
+      lettering = scattering * (0.53 + body * 0.75 + silk * 0.37) * (1.0 - light * 0.28);
+      color += vec3(1.0, 0.83, 0.61) * lettering * 0.48;
+    }
     vec2 dustPosition = uv * vec2(aspect, 1.0);
     float dust = motes(dustPosition, 16.0, vec2(-0.064, 0.026), 13.7);
     dust += 0.52 * motes(dustPosition, 28.0, vec2(-0.097, 0.037), 84.2);
     float dustLight = 0.016 + 0.105 * smoothstep(0.13, 0.72, light) * (1.0 - 0.5 * light);
-    color += vec3(1.0, 0.90, 0.71) * dust * dustLight;
+    color += vec3(1.0, 0.90, 0.71) * dust * (dustLight + lettering * 0.14);
 
     // Mostly stationary film grain with a small changing component.
     vec2 pixel = floor(gl_FragCoord.xy);
@@ -132,6 +164,7 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const triangle = gl.createBuffer();
+  const lightTexture = gl.createTexture();
 
   if (program && vertex && fragment) {
     gl.attachShader(program, vertex);
@@ -141,9 +174,10 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
 
-  if (!program || !triangle || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!program || !triangle || !lightTexture || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
     gl.deleteProgram(program);
     gl.deleteBuffer(triangle);
+    gl.deleteTexture(lightTexture);
     return null;
   }
 
@@ -156,9 +190,22 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
 
   const viewport = gl.getUniformLocation(program, "viewport");
   const time = gl.getUniformLocation(program, "seconds");
+  const hasTextLight = gl.getUniformLocation(program, "hasTextLight");
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, lightTexture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.uniform1i(gl.getUniformLocation(program, "textLightMap"), 0);
+  let uploadedRevision = -1;
+  let textureWidth = 1;
+  let textureHeight = 1;
 
   return {
-    draw(width: number, height: number, seconds: number) {
+    draw(width: number, height: number, seconds: number, lightMap?: FogLightMap) {
       const scale = Math.min(window.devicePixelRatio || 1, 1.15, Math.sqrt(MAX_PIXELS / (width * height)));
       const pixelWidth = Math.max(1, Math.round(width * scale));
       const pixelHeight = Math.max(1, Math.round(height * scale));
@@ -171,11 +218,24 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, pixelWidth, pixelHeight);
       gl.uniform2f(viewport, width, height);
       gl.uniform1f(time, seconds);
+      gl.uniform1i(hasTextLight, lightMap ? 1 : 0);
+      if (lightMap && lightMap.revision !== uploadedRevision) {
+        const source = lightMap.canvas;
+        if (source.width === textureWidth && source.height === textureHeight) {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          textureWidth = source.width;
+          textureHeight = source.height;
+        }
+        uploadedRevision = lightMap.revision;
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
       gl.deleteProgram(program);
       gl.deleteBuffer(triangle);
+      gl.deleteTexture(lightTexture);
     },
   };
 }
