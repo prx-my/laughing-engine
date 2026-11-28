@@ -36,8 +36,15 @@ const bin = findOpencode();
 console.log(`opencode: ${bin} on ${url.host}`);
 
 const child = spawn(bin, ["serve", "--hostname", url.hostname, "--port", url.port || "4097"], {
-  // opencode v2: Basic auth user is always "opencode".
-  env: { ...process.env, OPENCODE_SERVER_PASSWORD: password },
+  env: {
+    ...process.env,
+    // opencode v2: Basic auth user is always "opencode".
+    OPENCODE_SERVER_PASSWORD: password,
+    // Our own config folder (apps/opencode/config/opencode/opencode.json), so the app's agent
+    // doesn't pick up the host's personal MCP servers and settings. Logins and model keys
+    // live in the data folder, which stays shared.
+    XDG_CONFIG_HOME: join(import.meta.dirname, "config"),
+  },
   stdio: "inherit",
 });
 
