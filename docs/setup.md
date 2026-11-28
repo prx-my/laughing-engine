@@ -50,6 +50,8 @@ Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Ever
 
 Google sign-in needs `http://localhost:3000/auth/google/callback` listed in the OAuth client's redirect URIs (already done for the team client).
 
+**GitHub:** the team OAuth App's keys are in the shared `.env` (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`), with `TOKEN_ENCRYPTION_KEY` for stored tokens. Its redirect URIs already include `http://localhost:3000/auth/github/callback` and the shared address.
+
 **Tests:** `cd apps/api && uv run pytest`
 
 ## Gotchas

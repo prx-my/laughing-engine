@@ -17,7 +17,20 @@ create table if not exists projects (
   repo_url text not null,
   directory text not null,
   created_by text not null,
-  created_at text not null default (datetime('now'))
+  created_at text not null default (datetime('now')),
+  full_name text,
+  private integer not null default 0
+);
+create table if not exists github_accounts (
+  user_email text primary key,
+  github_id integer not null,
+  login text not null,
+  access_token text not null,
+  access_expires_at text,
+  refresh_token text,
+  refresh_expires_at text,
+  scope text,
+  connected_at text not null default (datetime('now'))
 );
 create table if not exists project_sessions (
   user_email text not null,
@@ -43,6 +56,12 @@ class DB:
         self.path = path
         with self.connect() as conn:
             conn.executescript(SCHEMA)
+            # databases made before GitHub projects existed
+            cols = {r["name"] for r in conn.execute("pragma table_info(projects)")}
+            if "full_name" not in cols:
+                conn.execute("alter table projects add column full_name text")
+            if "private" not in cols:
+                conn.execute("alter table projects add column private integer not null default 0")
 
     @contextmanager
     def connect(self):
@@ -56,21 +75,54 @@ class DB:
             conn.close()
 
     # projects
-    def projects(self) -> list[dict]:
+    def projects(self, user: str | None = None) -> list[dict]:
+        """All projects, or the ones this user can see: the seeded ones plus their own."""
         with self.connect() as conn:
-            return [dict(r) for r in conn.execute("select * from projects order by created_at")]
+            if user is None:
+                return [dict(r) for r in conn.execute("select * from projects order by created_at")]
+            return [dict(r) for r in conn.execute(
+                "select * from projects where created_by in ('seed', ?) order by created_at", (user,)
+            )]
 
     def project(self, slug: str) -> dict | None:
         with self.connect() as conn:
             row = conn.execute("select * from projects where slug = ?", (slug,)).fetchone()
         return dict(row) if row else None
 
-    def add_project(self, slug: str, title: str, repo_url: str, directory: str, created_by: str) -> None:
+    def add_project(self, slug: str, title: str, repo_url: str, directory: str, created_by: str,
+                    full_name: str | None = None, private: bool = False) -> None:
         with self.connect() as conn:
             conn.execute(
-                "insert or ignore into projects (slug, title, repo_url, directory, created_by) values (?, ?, ?, ?, ?)",
-                (slug, title, repo_url, directory, created_by),
+                "insert or ignore into projects (slug, title, repo_url, directory, created_by, full_name, private) "
+                "values (?, ?, ?, ?, ?, ?, ?)",
+                (slug, title, repo_url, directory, created_by, full_name, int(private)),
             )
+
+    def project_for_repo(self, user: str, full_name: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "select * from projects where created_by = ? and lower(full_name) = lower(?)", (user, full_name)
+            ).fetchone()
+        return dict(row) if row else None
+
+    # GitHub connection (tokens arrive here already encrypted)
+    def github_account(self, user: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from github_accounts where user_email = ?", (user,)).fetchone()
+        return dict(row) if row else None
+
+    def save_github_account(self, user: str, **fields) -> None:
+        cols = ["user_email", *fields]
+        with self.connect() as conn:
+            conn.execute(
+                f"insert into github_accounts ({', '.join(cols)}) values ({', '.join('?' for _ in cols)}) "
+                f"on conflict (user_email) do update set {', '.join(f'{c} = excluded.{c}' for c in fields)}",
+                (user, *fields.values()),
+            )
+
+    def delete_github_account(self, user: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from github_accounts where user_email = ?", (user,))
 
     # one opencode session per (user, project)
     def session_of(self, user: str, slug: str) -> str | None:

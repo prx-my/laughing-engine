@@ -29,7 +29,7 @@ It stops for a person at **Gate 1** (before anything gets traffic) and **Gate 2*
 |---|---|---|
 | 1 | Sign in | ✅ built (Google + allowlist). Real Google login not yet confirmed end to end |
 | 2 | Chat | ✅ real: live tool steps, streamed replies, history per project |
-| 3 | Connect GitHub, pick a repo | ❌ one seeded repo (`signup-demo`), cloned with the host's git |
+| 3 | Connect GitHub, pick a repo | ✅ built: Connect GitHub (OAuth App), repo picker, project per repo, private repos cloned as the user. Not yet tried with a real GitHub account |
 | 4–5 | Ask, converse | ✅ real |
 | 6 | Implement | ⚠️ the agent can edit files, but only in the local clone; nothing pushed. It reads "test" as unit tests, not an A/B test |
 | 7 | Preview link | ❌ |
@@ -39,7 +39,7 @@ It stops for a person at **Gate 1** (before anything gets traffic) and **Gate 2*
 
 ## Next, in order
 
-1. **Connect GitHub (OAuth App).** "Connect GitHub" popup → user approves → picks a repo from their list → it becomes a project. Their token is stored on our side, encrypted; the agent clones and pushes as them, so every commit is theirs. Disconnect in one click.
+1. ~~**Connect GitHub (OAuth App).**~~ Built — see [architecture.md](architecture.md#github).
 2. **Branches and previews.** Each run gets its own branch `exp/run-N` in its own folder (git worktree), so people never share files. Push with the user's token, then post the preview link.
 3. **Approve button + status rail.** Gate 1 as a button. A thin strip of dots on the right shows the stage at a glance; hovering or clicking opens the full list (understood → built → preview → approved → live → collecting → winner → shipped), each with one line of detail. Stored in `project_state`.
 4. **Flagsmith from the chat.** Teach the agent that "test" means an A/B experiment behind a flag. A Flagsmith project is created per repo with our org key. The agent offers "Start the experiment?" after approval; `/flag` is the same as a shortcut.

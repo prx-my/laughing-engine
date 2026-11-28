@@ -16,9 +16,17 @@ Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each pe
 ```
 
 - **Nobody installs opencode to use the app.** Everyone signed in shares the one opencode server and its model key.
-- **Different email = different chat, same files.** Each person has their own opencode session (history) per project, but all of them edit the same `.workspaces/<project>` folder. Two people asking for changes at once would collide.
+- **Different email = different chat, and your own repos.** Each person has their own opencode session per project, and repos they connect are theirs alone. The seeded project is shared, so its `.workspaces/<project>` folder is still shared until runs get their own worktrees.
 - **State:** SQLite at `apps/api/data/app.db` (projects, user → session, `project_state`). Conversations are in opencode's own store.
 - **Live progress:** one event stream per open chat, filtered to that user's session.
+
+## GitHub
+
+- **Connect:** `/auth/github` → GitHub consent (scopes `repo read:user`) → `/auth/github/callback`. One OAuth App; its redirect URIs list `<each PUBLIC_URL>/auth/github/callback`.
+- **Tokens:** stored in SQLite encrypted with `TOKEN_ENCRYPTION_KEY` (Fernet). The app issues 8-hour tokens plus a refresh token; we refresh before expiry. Changing the key disconnects everyone.
+- **Disconnect:** deletes the tokens and revokes the app's grant on GitHub.
+- **Projects:** "New project" lists the user's repos (push access required) and makes one project per repo. You see the seeded projects plus your own.
+- **Git as the user:** the token goes to git as an `Authorization` header through `GIT_CONFIG_*` environment variables — never in a URL, `.git/config` or a command line.
 
 ## Next: isolation per run
 

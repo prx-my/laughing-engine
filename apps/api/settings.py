@@ -27,6 +27,9 @@ class Settings:
     session_secret: str
     allowed_emails: frozenset[str]
     session_hours: int
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    token_encryption_key: str = ""
     opencode_url: str = "http://127.0.0.1:4097"
     opencode_password: str = ""
     opencode_model: str | None = None
@@ -53,6 +56,9 @@ def load() -> Settings:
         session_secret=_required("SESSION_SECRET"),
         allowed_emails=frozenset(e.strip().lower() for e in emails.split(",") if e.strip()),
         session_hours=int(os.environ.get("SESSION_HOURS", "168")),
+        github_client_id=os.environ.get("GITHUB_CLIENT_ID", "").strip(),
+        github_client_secret=os.environ.get("GITHUB_CLIENT_SECRET", "").strip(),
+        token_encryption_key=os.environ.get("TOKEN_ENCRYPTION_KEY", "").strip(),
         opencode_url=os.environ.get("OPENCODE_URL", "http://127.0.0.1:4097"),
         opencode_password=_required("OPENCODE_PASSWORD"),
         opencode_model=os.environ.get("OPENCODE_MODEL") or None,

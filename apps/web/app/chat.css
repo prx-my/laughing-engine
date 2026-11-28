@@ -17,8 +17,8 @@
 .rail.folded .rail-fold svg { transform: rotate(180deg); }
 .rail-new { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md);
   background: var(--ground); color: var(--ink); font: 500 var(--text-base) var(--font-sans), sans-serif; cursor: pointer; transition: border-color 0.2s; }
-.rail-new:hover:not(:disabled) { border-color: var(--ink); }
-.rail-new:disabled { opacity: 0.5; cursor: not-allowed; }
+.rail-new { text-decoration: none; }
+.rail-new:hover { border-color: var(--ink); }
 .rail-scroll { min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: var(--space-2); }
 .rail-scroll .label { padding: 0 var(--space-3); }
 .rail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-0); }
@@ -100,6 +100,38 @@
 .send:disabled { opacity: 0.4; cursor: not-allowed; }
 .hint { margin-top: var(--space-2); text-align: center; font-size: var(--text-xs); color: var(--muted); }
 
+/* plain pages (new project, connections): the same reading column as the chat */
+.page { width: 100%; max-width: var(--measure); margin-inline: auto; padding: var(--space-10) var(--gutter); display: grid; gap: var(--space-5); align-content: start; }
+.page > * { animation: rise 0.3s var(--ease) both; }
+.page .greeting { margin: 0; padding-inline: 0; text-align: left; }
+.notice { font-size: var(--text-md); color: var(--danger); }
+.notice.ok { color: var(--ink); }
+.notice.ok::before { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: var(--space-2); border-radius: 50%; background: var(--fresh); }
+.tag { display: inline-block; white-space: nowrap; margin-left: var(--space-2); padding: 1px var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-pill);
+  font: 400 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: middle; }
+
+/* connections (after recruit) */
+.connect-lede { color: var(--muted); max-width: var(--measure-text); }
+.connect-note { display: block; color: var(--muted); font-size: var(--text-sm); max-width: var(--measure-text); }
+.connect-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.connect-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--hairline); }
+.connect-item strong { display: block; font-weight: 600; }
+.connect-actions-row { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
+.connect-state { font: 400 var(--text-xs) var(--font-mono), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.connect-state.on { color: var(--fresh); }
+
+/* repo picker */
+.picker { display: grid; gap: var(--space-3); }
+.picker input { flex: 1; min-width: 0; padding: var(--space-2) var(--space-1); border: 0; outline: none; background: none; font: inherit; color: var(--ink); }
+.repo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.repo { width: 100%; display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); text-align: left; font: inherit; color: var(--ink);
+  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--ground); cursor: pointer; transition: border-color 0.2s; }
+.repo:hover:not(:disabled) { border-color: var(--ink); }
+.repo:disabled { cursor: not-allowed; opacity: 0.55; }
+.repo-name { font-weight: 500; overflow-wrap: anywhere; }
+.repo-line { font-size: var(--text-sm); color: var(--muted); }
+.repo-meta { font: 400 var(--text-xs) var(--font-mono), monospace; color: var(--muted); }
+
 /* below 48rem (768px): the rail becomes a slim top bar */
 @media (max-width: 47.99rem) {
   .app { flex-direction: column; }
@@ -112,7 +144,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thread > * { animation: none; }
+  .thread > *, .page > * { animation: none; }
   .rail { transition: none; }
   .step.running .dot, .thinking::after { animation: none; }
 }

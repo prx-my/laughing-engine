@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from db import DB
+from github import GitHub, NotConnected
 from opencode_client import Opencode
 
 STATE_KEYS = {"run"}  # what the UI may store per project; grows with the flow (preview, experiment…)
@@ -61,19 +62,20 @@ def _target(inp: dict) -> str | None:
     return None
 
 
-def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRouter:
+def build_router(db: DB, oc: Opencode, gh: GitHub, current_user, model: str | None) -> APIRouter:
     router = APIRouter(prefix="/api/projects")
     clone_locks: dict[str, asyncio.Lock] = {}
 
-    def project_or_404(slug: str) -> dict:
+    def project_or_404(slug: str, user: dict) -> dict:
         if not SLUG.match(slug):
             raise HTTPException(400, "bad project")
         p = db.project(slug)
-        if not p:
+        # seeded projects are everyone's; a connected repo belongs to the person who added it
+        if not p or p["created_by"] not in ("seed", user["email"]):
             raise HTTPException(404, "no such project")
         return p
 
-    async def ensure_clone(p: dict) -> None:
+    async def ensure_clone(p: dict, user: dict) -> None:
         directory = Path(p["directory"])
         if (directory / ".git").exists():
             return
@@ -81,10 +83,16 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
             if (directory / ".git").exists():
                 return
             directory.parent.mkdir(parents=True, exist_ok=True)
+            env = None
+            if p["created_by"] != "seed":  # the user's own repo, possibly private: clone as them
+                try:
+                    env = await gh.git_env(user["email"])
+                except NotConnected:
+                    raise HTTPException(409, "Connect GitHub again to open this project")
             # A thread, not asyncio subprocesses: uvicorn --reload on Windows runs a loop that has none.
             proc = await asyncio.to_thread(
                 subprocess.run, ["git", "clone", "--quiet", p["repo_url"], str(directory)],
-                capture_output=True, text=True, timeout=120,
+                capture_output=True, text=True, timeout=300, env=env,
             )
             if proc.returncode != 0:
                 raise HTTPException(502, f"could not clone {p['repo_url']}: {proc.stderr[:300]}")
@@ -95,7 +103,7 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
             return sid
         if not create:
             return None
-        await ensure_clone(p)
+        await ensure_clone(p, user)
         sid = await oc.create_session(p["directory"], model)
         db.set_session(user["email"], p["slug"], sid)
         return sid
@@ -105,11 +113,12 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.get("")
     def projects(user: dict = Depends(current_user)) -> list[dict]:
-        return [{"slug": p["slug"], "title": p["title"], "repo": p["repo_url"]} for p in db.projects()]
+        return [{"slug": p["slug"], "title": p["title"], "repo": p["repo_url"], "private": bool(p["private"])}
+                for p in db.projects(user["email"])]
 
     @router.get("/{slug}/chat")
     async def history(slug: str, user: dict = Depends(current_user)) -> dict:
-        p = project_or_404(slug)
+        p = project_or_404(slug, user)
         try:
             sid = await session_for(user, p, create=False)
             if not sid:
@@ -128,7 +137,7 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.post("/{slug}/chat", status_code=202)
     async def send(slug: str, body: Prompt, user: dict = Depends(current_user)) -> dict:
-        p = project_or_404(slug)
+        p = project_or_404(slug, user)
         try:
             sid = await session_for(user, p, create=True)
             await oc.prompt(sid, body.text)
@@ -138,7 +147,7 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.post("/{slug}/chat/stop")
     async def stop(slug: str, user: dict = Depends(current_user)) -> dict:
-        p = project_or_404(slug)
+        p = project_or_404(slug, user)
         sid = await session_for(user, p, create=False)
         if sid:
             await oc.interrupt(sid)
@@ -146,14 +155,14 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.post("/{slug}/chat/new")
     async def new_chat(slug: str, user: dict = Depends(current_user)) -> dict:
-        p = project_or_404(slug)
-        await ensure_clone(p)
+        p = project_or_404(slug, user)
+        await ensure_clone(p, user)
         db.set_session(user["email"], slug, await oc.create_session(p["directory"], model))
         return {"ok": True}
 
     @router.post("/{slug}/chat/permission/{request_id}")
     async def permission(slug: str, request_id: str, body: PermissionReply, user: dict = Depends(current_user)) -> dict:
-        p = project_or_404(slug)
+        p = project_or_404(slug, user)
         sid = await session_for(user, p, create=False)
         if not sid:
             raise HTTPException(404, "no chat")
@@ -162,7 +171,7 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.get("/{slug}/chat/events")
     async def events(slug: str, user: dict = Depends(current_user)) -> StreamingResponse:
-        p = project_or_404(slug)
+        p = project_or_404(slug, user)
         sid = await session_for(user, p, create=False)
 
         async def stream():
@@ -188,14 +197,14 @@ def build_router(db: DB, oc: Opencode, current_user, model: str | None) -> APIRo
 
     @router.get("/{slug}/state/{key}")
     def get_state(slug: str, key: str, user: dict = Depends(current_user)) -> dict:
-        project_or_404(slug)
+        project_or_404(slug, user)
         if key not in STATE_KEYS:
             raise HTTPException(400, "bad state key")
         return {"data": db.get_state(user["email"], slug, key)}
 
     @router.put("/{slug}/state/{key}")
     def put_state(slug: str, key: str, body: StatePut, user: dict = Depends(current_user)) -> dict:
-        project_or_404(slug)
+        project_or_404(slug, user)
         if key not in STATE_KEYS:
             raise HTTPException(400, "bad state key")
         db.put_state(user["email"], slug, key, body.data)
