@@ -79,8 +79,6 @@
   mask-image: linear-gradient(147deg, #000 calc(var(--twig-reveal-edge) - 13%), transparent calc(var(--twig-reveal-edge) + 6%));
 }
 
-.twig-title-ink[data-fog-light] { --fog-light-reveal: var(--twig-reveal-edge); }
-
 .twig-title-halo {
   display: block;
   padding-block: 0.15em;
