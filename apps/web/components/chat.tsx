@@ -6,6 +6,7 @@ import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type
 import { Live, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
+import { StageRail } from "./stage-rail";
 
 // A chat is one change request. The conversation lives in its opencode session (the API reads
 // it back); live progress arrives over one event stream and the thread is re-read whenever a
@@ -249,6 +250,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     );
 
   return (
+    <>
     <main className="main">
       <div className="pagebar">
         <span className="muted crumbs">{meta ? <>{meta.project_title} <span aria-hidden>/</span> {meta.title}</> : " "}</span>
@@ -293,5 +295,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
         placeholder="Reply, or ask for something different" err={err} inputRef={input}
         disabled={meta && !canWrite ? "Viewing only" : undefined} />
     </main>
+    {loaded && <StageRail chat={chat} />}
+    </>
   );
 }

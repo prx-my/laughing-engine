@@ -190,3 +190,28 @@
 
 /* live card */
 .live .live-url { font: 400 var(--text-xs) var(--font-mono), monospace; color: var(--muted); overflow-wrap: anywhere; }
+
+/* status rail: a strip of dots on the right; hover or focus opens the full journey */
+.stages { position: relative; width: 2.75rem; flex-shrink: 0; border-left: 1px solid var(--hairline); background: var(--ground); outline: none; z-index: 15; }
+.stage-dots { list-style: none; margin: 0; padding: calc(var(--bar) + var(--space-5)) 0 0; display: grid; justify-items: center; gap: var(--space-5); position: relative; }
+.stage-dots::before { content: ""; position: absolute; top: calc(var(--bar) + var(--space-5)); bottom: 0.4rem; left: 50%; width: 1px; background: var(--hairline); }
+.stage-dot { position: relative; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1px solid var(--border); background: var(--ground); }
+.stage-dot.done { background: var(--ink); border-color: var(--ink); }
+.stage-dot.current { border-color: var(--ink); box-shadow: 0 0 0 0.2rem var(--surface-active); animation: pulse 1.2s var(--ease) infinite alternate; }
+.stage-panel { position: absolute; top: 0; right: 0; width: 18rem; height: 100%; padding: calc(var(--bar) + var(--space-3)) var(--space-5) var(--space-5); background: var(--ground);
+  border-left: 1px solid var(--hairline); box-shadow: var(--shadow-pop); display: grid; align-content: start; gap: var(--space-3);
+  opacity: 0; transform: translateX(var(--space-2)); pointer-events: none; transition: opacity 0.2s var(--ease), transform 0.2s var(--ease); }
+.stages:hover .stage-panel, .stages:focus-within .stage-panel { opacity: 1; transform: none; pointer-events: auto; }
+.stages:focus-visible .stage-panel { outline: 2px solid var(--ink); outline-offset: -2px; }
+.stage-now { font: 400 var(--text-xl)/1.2 var(--font-serif), Georgia, serif; }
+.stage-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-4); }
+.stage { display: flex; gap: var(--space-3); align-items: flex-start; }
+.stage-mark { flex-shrink: 0; width: 0.6rem; height: 0.6rem; margin-top: 0.35rem; border-radius: 50%; border: 1px solid var(--border); }
+.stage.done .stage-mark { background: var(--ink); border-color: var(--ink); }
+.stage.current .stage-mark { border-color: var(--ink); box-shadow: 0 0 0 0.2rem var(--surface-active); }
+.stage-text { display: grid; gap: var(--space-0); min-width: 0; }
+.stage-label { font-size: var(--text-md); font-weight: 500; }
+.stage.todo .stage-label { color: var(--muted); font-weight: 400; }
+.stage-detail { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 63.99rem) { .stages { display: none; } } /* small screens: the chat and its cards carry the story */
+@media (prefers-reduced-motion: reduce) { .stage-dot.current { animation: none; } .stage-panel { transition: none; } }
