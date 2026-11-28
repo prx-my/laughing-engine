@@ -10,7 +10,6 @@ import secrets
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 
 import channels
-import conversation
 from channels import Message
 from db import DB
 
@@ -24,7 +23,8 @@ _seen: set[str] = set()
 _number: dict[str, str] = {}  # the bot's own number, fetched once from the Graph API
 
 
-def build_router(db: DB, current_user, connect_url: str) -> APIRouter:
+def build_router(db: DB, current_user, conversation) -> APIRouter:
+    """conversation.handle(msg) gets every new message (see conversation.py)."""
     router = APIRouter()
 
     @router.get("/api/webhooks/whatsapp")
@@ -50,7 +50,7 @@ def build_router(db: DB, current_user, connect_url: str) -> APIRouter:
         for msg in parse(payload):
             if msg.id not in _seen:
                 _seen.add(msg.id)
-                tasks.add_task(conversation.handle, db, msg, connect_url)
+                tasks.add_task(conversation.handle, msg)
         for to in closed_windows(payload):
             tasks.add_task(send_template, to)
         return {"ok": True}  # answer fast; Meta retries anything slow or non-200
@@ -164,6 +164,21 @@ async def send(
     else:
         msg = {"type": "text", "text": {"body": text}}
     return await _post({"to": to, **msg})
+
+
+async def send_image_file(to: str, path, caption: str = ""):
+    """Upload a local image to WhatsApp and send it: no public URL needed, so screenshots stay private."""
+    phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+    r = await channels.http.post(
+        f"{GRAPH}/{phone_id}/media",
+        headers={"Authorization": f"Bearer {os.environ.get('WHATSAPP_TOKEN', '')}"},
+        data={"messaging_product": "whatsapp", "type": "image/png"},
+        files={"file": (path.name, path.read_bytes(), "image/png")},
+    )
+    if r.is_error:
+        log.error("whatsapp media upload failed: %s %s", r.status_code, r.text)
+        return r
+    return await _post({"to": to, "type": "image", "image": {"id": r.json()["id"], "caption": caption}})
 
 
 async def send_template(to: str):
