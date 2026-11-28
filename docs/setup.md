@@ -30,7 +30,7 @@ pnpm tunnel
 
 `.local/` is git-ignored and holds the host's tunnel files (credentials, Cloudflare `cert.pem` for managing tunnels and DNS, `cloudflared.exe`), copied from opencode_mobile so this repo doesn't depend on another folder. Relative paths in `.env` are read from the repo root.
 
-Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Everyone shares the host's opencode, model key (Go plan caps) and project files — see [architecture.md](architecture.md).
+Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Everyone shares the host's opencode and its model key (Go plan caps); each person's projects and chats are their own — see [architecture.md](architecture.md).
 
 ## Run it on your laptop (developers)
 

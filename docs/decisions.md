@@ -1,39 +1,35 @@
 # Decisions
 
-**Stack: Next.js + FastAPI + opencode.** `apps/web` is UI only. `apps/api` (FastAPI) does sign-in, projects and the chat, and talks to opencode. `apps/opencode` starts `opencode serve`. The browser only talks to Next, which forwards `/auth/*` and `/api/*` to FastAPI, so cookies stay on one origin.
+**Workspace per email.** Each signed-in email has its own workspace: its projects (one repo = one project) and each project's chats. No organisations, teams or shared projects. Anyone signed in can *view* a chat by its link; only its owner writes in it.
 
-**Sign-in: Google + allowlist.** Ported from opencode_mobile's gateway: Google OAuth, signed state and session cookies, `ALLOWED_EMAILS`.
+**Connections belong to the workspace.** GitHub and Vercel are connected once per workspace, one popup each; tokens are stored encrypted on our side and can be disconnected in one click.
 
-**Repos: GitHub OAuth App.** Users connect GitHub in one popup and pick a repo; we keep their token (encrypted, on our side) and the agent clones and pushes as them. Chosen over a GitHub App for its simpler setup, accepting that the `repo` scope reaches all of a user's repos. Replaces the earlier "one token in `.env`" shortcut.
+**Stack: Next.js + FastAPI + opencode.** `apps/web` is UI only. `apps/api` (FastAPI) does sign-in, projects, chats and our agent tools. `apps/opencode` starts `opencode serve`. The browser only talks to Next, which forwards `/auth/*` and `/api/*` to FastAPI, so cookies stay on one origin.
 
-**Agent: opencode does the work, we wrap it.** We never reimplement the agent loop, tools or memory. Pinned to opencode v2.3.0 (its HTTP API is marked experimental).
+**Sign-in: Google + allowlist** (`ALLOWED_EMAILS`), signed session cookies.
 
-**Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode drives one natural conversation; we give it a few tools (`show_preview`, `publish`, later Flagsmith ones) through our own MCP server, registered per chat folder, plus a short set of instructions. The UI draws cards from those tool calls; Approve just sends a message. This is also what keeps it repo-agnostic.
+**GitHub: OAuth App.** One popup; the agent clones and pushes as you, so every commit is yours. Chosen for its simple setup, accepting that the `repo` scope reaches all of your repos.
 
-**A folder and branch per chat.** Each chat is a git worktree on `le/<chat>`, so chats never share files. Publishing pushes that branch; the live link comes from the repo's own Vercel/Netlify GitHub integration.
+**Vercel: Integration popup.** Vercel has no plain OAuth login, so "Connect Vercel" is a Vercel Integration. With it we create each repo's Vercel project in your account and read preview addresses from Vercel's API.
 
-**Screenshots before links.** Before/after screenshots (desktop + phone) from the project's dev server, taken with the installed Edge via Playwright. Faster than waiting for a deploy, and they work for any repo.
+**Flagsmith: the team's account, one Flagsmith project per app project.** Created for you with our organisation key, so beginners need no Flagsmith account. Writes go through the Flagsmith CLI and Admin API (the MCP server can't start experiments); `complete/` ends an experiment with the winner.
 
-**Isolated agent config.** The app's opencode uses `apps/opencode/config/` instead of the host's personal config.
+**Agent: opencode does the work; we wrap it.** Pinned to opencode v2.3.0 (its HTTP API is marked experimental). The app's opencode uses its own config folder, not the host's personal one.
 
-**Conversation lives in opencode, not in our DB.** Unlike recruit (which stores every message), we read history from the opencode session. Our SQLite stores only: projects, which session is each user's chat in a project, and a recruit-style `project_state` key/value per project. One source of truth.
+**Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode drives one natural conversation; we give it tools (`show_preview`, `publish`, later Flagsmith ones) through our own MCP endpoint, registered per chat folder, plus short instructions. The UI draws cards from the tool calls; Approve just sends a message. This is also what keeps it repo-agnostic.
 
-**Flagsmith: CLI and Admin API for writes, MCP optional for reads.** Flagsmith's own agent guide says the MCP server can't start experiments. The agent uses `flagsmith` CLI / `flagsmith api`. Packaged later as one Agent Skill (also eligible for Track 04).
+**A folder and branch per chat.** Each chat is a git worktree on `le/<chat id>`. Branch names stay short because hosts build preview addresses from them (Vercel's whole label must fit 63 characters).
 
-**Gate 2 by API.** `complete/` ends the experiment and sends the winner to 100% — no dashboard click needed.
+**Screenshots before links.** Before/after screenshots (phone and desktop) from the project's dev server, taken with the installed Edge via Playwright. They're fast and work for any repo; the live link follows after approval.
 
-**Target app: our own tiny `signup-demo`.** Its `AGENTS.md` holds the house rules (variants behind one flag, `@flagsmith/flagsmith`, `signup_completed`, commit to `exp/run-N`). Vercel builds every pushed branch.
+**Conversation lives in opencode.** We read history back from the session; SQLite stores projects, chats (session, folder, branch, status, live link) and connections.
 
-**Flagsmith per repo.** Our org API key creates a Flagsmith project for each attached repo, so users don't have to connect Flagsmith themselves (connecting their own Flagsmith stays in [on-hold.md](on-hold.md)).
+**Simulated traffic.** Allowed by the rules. `tools/simulate.py` uses the public client key; use close rates (e.g. 10% vs 13%) so the confidence climbs believably.
 
-**Simulated traffic.** Allowed by the rules. `tools/simulate.py` uses the public client key; version B converts a bit more often. Use close rates (e.g. 10% vs 13%) so the confidence climbs believably.
+**Model.** `OPENCODE_MODEL` in `.env`; DeepSeek Flash (Go plan) for everyday use, the strongest model we have for the recorded demo.
 
-**Model.** `OPENCODE_MODEL` in `.env`. DeepSeek Flash (Go plan) for everyday testing; the strongest model we have for the recorded demo. The Go plan has 5-hour and weekly caps shared by everyone.
+**Storage: SQLite.** Hosting: one laptop shared through a Cloudflare tunnel.
 
-**Storage: SQLite.** Until there is a VPS.
-
-**Design: from recruit.** White ground, ink text, hairlines; Geist + Geist Mono labels + Newsreader serif headings; folding project rail; `rise` animation; reduced-motion respected.
+**Design: from recruit.** White ground, ink text, hairlines; Geist, Geist Mono labels, Newsreader serif headings; folding project rail; `rise` animation; reduced motion respected. Plain words for a non-technical audience; technical steps fold away.
 
 **No time pressure.** Plans follow the ideal flow; deadlines never cut scope.
-
-**Beginner audience.** Buttons for the gates (with `/flag`-style shortcuts for power users), a visible status rail, plain-number results.

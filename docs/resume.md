@@ -17,10 +17,11 @@ user asks for a change (plain words, from /p/<project>)
 
 Measured on `signup-demo`: first preview in ~32 s, a tweak in ~30 s, live link ~24 s after approval. The live page showed the change; the commit was authored by the user (GitHub noreply email), no co-author.
 
-**Next:** Flagsmith (see [plan.md](plan.md)).
+**Next:** Connect Vercel, then Flagsmith (see [plan.md](plan.md)).
 
 ## Rules we agreed (also in memory)
 
+- **One workspace per email**: projects (one repo each), chats inside projects. No organisations or teams.
 - **Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode decides; we give it tools and draw their results.
 - **Repo-agnostic.** Nothing tied to `signup-demo`; the agent works out each repo.
 - **No time pressure, no production-safety detours** (it's a hackathon project).
@@ -41,7 +42,7 @@ Measured on `signup-demo`: first preview in ~32 s, a tweak in ~30 s, live link ~
 - opencode must use its **own config** (`XDG_CONFIG_HOME` → `apps/opencode/config/`), or it loads the host's personal MCP servers.
 - MCP registration is per folder: `?location[directory]=…`; set `codemode:false` or tools get wrapped in `execute`.
 - Clones live inside this pnpm workspace → pnpm needs `--ignore-workspace`.
-- **Vercel reports through commit statuses, not GitHub deployments**, and links its dashboard. We build its branch address `<project>-git-<branch>-<team>.vercel.app` and check it loads. That label must fit 63 characters, so branches stay short: `le/<id>`. (The first test chat used a long branch name; its link can't be found.)
+- **Vercel reports through commit statuses, not GitHub deployments**, and links its dashboard. We build its branch address `<project>-git-<branch>-<team>.vercel.app` and check it loads. That label must fit 63 characters, so branches stay short: `le/<id>`.
 - Windows releases a killed dev server's files a moment later; uvicorn `--reload` misses edits in OneDrive — restart the API after changes.
 
 ## Running

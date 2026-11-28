@@ -1,55 +1,54 @@
 # Architecture
 
-## Now
+## Runtime
 
 ```text
 Browser (anyone on ALLOWED_EMAILS)
    │  Google sign-in
    ▼
-Next.js :3000  ──/auth, /api──►  FastAPI :8000          one of each per machine
+Next.js :3000  ──/auth, /api──►  FastAPI :8000 ──/mcp◄── opencode calls our tools
                                    │  Basic auth, localhost only
                                    ▼
-                                 opencode serve :4097   one per machine, one model key
-                                   │
-                                   ▼
-                                 .workspaces/<project>  one clone per project
+                                 opencode serve :4097   one server, one model key
 ```
 
-- **Nobody installs opencode to use the app.** Everyone signed in shares the one opencode server and its model key.
-- **Different email = your own chats and repos.** Each chat has its own session, folder and branch. Anyone signed in can view a chat by its link; only its owner can write in it.
-- **State:** SQLite at `apps/api/data/app.db` (projects, user → session, `project_state`). Conversations are in opencode's own store.
-- **Live progress:** one event stream per open chat, filtered to that user's session.
+One laptop runs all three and shares them at https://opencode.medhanshk.me through a Cloudflare tunnel. Nobody installs anything to use the app.
 
-## GitHub
+## Data
 
-- **Connect:** `/auth/github` → GitHub consent (scopes `repo read:user`) → `/auth/github/callback`. One OAuth App; its redirect URIs list `<each PUBLIC_URL>/auth/github/callback`.
-- **Tokens:** stored in SQLite encrypted with `TOKEN_ENCRYPTION_KEY` (Fernet). The app issues 8-hour tokens plus a refresh token; we refresh before expiry. Changing the key disconnects everyone.
-- **Disconnect:** deletes the tokens and revokes the app's grant on GitHub.
-- **Projects:** "New project" lists the user's repos (push access required) and makes one project per repo. You see the seeded projects plus your own.
-- **Git as the user:** the token goes to git as an `Authorization` header through `GIT_CONFIG_*` environment variables — never in a URL, `.git/config` or a command line.
+```text
+workspace (your email)
+  ├─ connections: GitHub (encrypted tokens) · Vercel (next)
+  └─ projects (one per repo)
+       └─ chats: opencode session · folder · branch le/<id> · status · live link
+```
+
+SQLite at `apps/api/data/app.db`. Conversations stay in opencode's own store; screenshots in `apps/api/data/shots/`, dev server logs in `apps/api/data/devlogs/`.
 
 ## Chats, folders and tools
 
 ```text
-.workspaces/<project>/               the project's clone, at origin's default branch  → "before"
-.workspaces/chats/<project>/<chat>/  a worktree on branch le/<chat>                  → "after"
+.workspaces/<project>/               the project's clone at its default branch  → "before"
+.workspaces/chats/<project>/<chat>/  a git worktree on le/<chat>                → "after"
 
 opencode session (location = the chat folder)
    └─ MCP "laughing-engine" registered for that folder, header x-le-chat=<chat>
-        ├─ show_preview → dev servers → screenshots → preview card
-        └─ publish      → commit as the user → push le/<chat> → host's preview URL → live card
+        ├─ show_preview → both dev servers → screenshots → preview card
+        └─ publish      → commit as you → push le/<chat> → preview link → live card
 ```
 
-Each chat has its own folder and branch, so chats never share files. The live link comes from what the repo's host reports to GitHub (deployments, or commit statuses for Vercel). Details: [resume.md](resume.md).
+- A new chat fetches the latest code, adds a worktree and branch, starts a session there, registers our tools for that folder, sets our instructions and sends your first message.
+- The registration lives in opencode's memory, so it's repeated before every message; so are the instructions.
+- The live link today comes from what the repo's host reports to GitHub (deployments, or Vercel's commit status → its branch address, checked before use). With Connect Vercel it comes from Vercel's API.
 
-## When it goes live
+## GitHub
 
-Same shape on a server: one app, one opencode, users install nothing. Two things must change first:
-
-- **Model key.** The Go plan's caps are shared by everyone — fine for a demo, not for real users. Use a paid API key.
-- **Safety.** opencode can run shell commands. On a shared server a prompt could make it read another user's folder or our `.env` (Google secret, Flagsmith admin key). Fine while only teammates are on the allowlist; before strangers, each workspace needs its own container that sees only its repo ([opencode.md](../opencode.md), parked in [on-hold.md](on-hold.md)).
+- **Connect:** `/auth/github` → GitHub consent (`repo read:user`) → `/auth/github/callback`. One OAuth App; its redirect URIs list `<each PUBLIC_URL>/auth/github/callback`.
+- **Tokens:** encrypted with `TOKEN_ENCRYPTION_KEY` (Fernet) and refreshed when they expire. Changing the key disconnects everyone.
+- **Disconnect:** deletes the tokens and revokes the app's grant on GitHub.
+- **Git as you:** the token reaches git as an `Authorization` header through `GIT_CONFIG_*` environment variables — never in a URL, `.git/config` or a command line.
 
 ## Teammates
 
-- **Developers** run everything locally: install opencode, log in to its provider, copy the shared `.env`, `pnpm dev` ([setup.md](setup.md)). A `.env` line can't point at someone else's opencode: the app hands opencode a folder path that only exists on the machine running the app.
-- **Everyone else** opens https://opencode.medhanshk.me — one laptop runs the app and exposes it through a Cloudflare tunnel (`pnpm tunnel`). Same projects, history and experiments for all.
+- **Developers** run everything locally ([setup.md](setup.md)): install opencode, log in to its provider, copy the shared `.env`, `pnpm dev`.
+- **Everyone else** opens https://opencode.medhanshk.me while the host laptop runs `pnpm dev` and `pnpm tunnel`.

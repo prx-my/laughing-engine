@@ -1,7 +1,7 @@
 ```text
       ┌──────────────────────────────────────────────────────────────┐
       │ SIGN UP                                                      │
-      │ organisation → project                                       │
+      │ workspace (one per email) → projects (one per repo)          │
       │ one login · many projects · every action attributed          │
       └──────────────────────────────┬───────────────────────────────┘
                                      ▼
