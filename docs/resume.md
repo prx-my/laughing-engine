@@ -41,7 +41,7 @@ Also part of this step:
 | Screenshots | Playwright (Python) with the installed **Microsoft Edge** (`channel="msedge"`) — no browser download. Run as a separate process (`apps/api/shoot.py`) so it gets a normal event loop. |
 | pnpm inside clones | Clones live inside this repo, which is a pnpm workspace; pnpm must get `--ignore-workspace` or it installs laughing-engine instead. |
 
-## Files written, not committed yet
+## Groundwork files (committed in `28b2f4a`, not wired into the API yet)
 
 | File | State |
 |---|---|
