@@ -13,3 +13,6 @@ __pycache__/
 .env.*.local
 
 .DS_Store
+
+.workspaces/
+apps/api/data/
