@@ -69,6 +69,7 @@ create table if not exists chat_links (
   handle text not null,
   user_email text not null,
   linked_at text not null default (datetime('now')),
+  current_chat text,  -- the chat this account's messages go to; empty = the next message starts one
   primary key (channel, handle),
   unique (channel, user_email)
 );
@@ -93,6 +94,8 @@ class DB:
                 conn.execute("alter table projects add column full_name text")
             if "private" not in cols:
                 conn.execute("alter table projects add column private integer not null default 0")
+            if "current_chat" not in {r["name"] for r in conn.execute("pragma table_info(chat_links)")}:
+                conn.execute("alter table chat_links add column current_chat text")
 
     @contextmanager
     def connect(self):
@@ -254,3 +257,15 @@ class DB:
     def delete_chat_link(self, channel: str, user: str) -> None:
         with self.connect() as conn:
             conn.execute("delete from chat_links where channel = ? and user_email = ?", (channel, user))
+
+    def set_current_chat(self, channel: str, handle: str, chat_id: str | None) -> None:
+        with self.connect() as conn:
+            conn.execute("update chat_links set current_chat = ? where channel = ? and handle = ?", (chat_id, channel, handle))
+
+    def current_chat(self, channel: str, handle: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "select chats.* from chat_links join chats on chats.id = chat_links.current_chat "
+                "where chat_links.channel = ? and chat_links.handle = ?", (channel, handle)
+            ).fetchone()
+        return dict(row) if row else None

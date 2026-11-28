@@ -88,10 +88,72 @@ def _target(inp: dict) -> str | None:
     return None
 
 
-def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: Tools, current_user, model: str | None,
-                 mcp_url: str, mcp_key: str) -> APIRouter:
+def upstream(err: Exception) -> HTTPException:
+    if isinstance(err, ws.WorkspaceError):
+        return HTTPException(502, str(err))
+    return HTTPException(502, f"the agent is not reachable ({type(err).__name__}); is opencode running?")
+
+
+class Chats:
+    """Start a chat and send it messages. Shared by the web routes and the chat channels (WhatsApp)."""
+
+    def __init__(self, settings: Settings, db: DB, oc: Opencode, gh: GitHub, model: str | None, mcp_url: str, mcp_key: str):
+        self.settings, self.db, self.oc, self.gh = settings, db, oc, gh
+        self.model, self.mcp_url, self.mcp_key = model, mcp_url, mcp_key
+        self.clone_locks: dict[str, asyncio.Lock] = {}
+
+    async def git_env(self, p: dict, user_email: str) -> dict | None:
+        try:
+            return await self.gh.git_env(user_email)
+        except NotConnected:
+            if p["created_by"] == "seed":
+                return None  # public seed repo: reading works without a token
+            raise HTTPException(409, "Connect GitHub again to work on this project")
+
+    async def ensure_clone(self, p: dict, env: dict | None) -> None:
+        directory = Path(p["directory"])
+        async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
+            if not (directory / ".git").exists():
+                directory.parent.mkdir(parents=True, exist_ok=True)
+                await ws.run(["git", "clone", "--quiet", p["repo_url"], str(directory)], env=env)
+
+    async def wire_agent(self, chat: dict) -> None:
+        """Give the chat's folder our tools. opencode keeps these in memory, so do it before every prompt."""
+        await self.oc.register_mcp(chat["directory"], "laughing-engine", self.mcp_url, {"x-le-key": self.mcp_key, "x-le-chat": chat["id"]})
+
+    async def start(self, p: dict, user_email: str, text: str) -> dict:
+        """Start a change: fresh folder and branch from the latest code, a session there, then the first message."""
+        env = await self.git_env(p, user_email)
+        chat_id = secrets.token_hex(4)
+        directory = self.settings.workspaces_dir / "chats" / p["slug"] / chat_id
+        try:
+            await self.ensure_clone(p, env)
+            async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
+                default = await ws.refresh_base(Path(p["directory"]), env)
+                await ws.add_worktree(Path(p["directory"]), directory, f"le/{chat_id}", f"origin/{default}")
+            session_id = await self.oc.create_session(str(directory), self.model)
+            chat = {"id": chat_id, "project": p["slug"], "user_email": user_email, "session_id": session_id,
+                    "title": text.strip().splitlines()[0][:60], "branch": f"le/{chat_id}", "directory": str(directory)}
+            self.db.add_chat(**chat)
+            await self.wire_agent(chat)
+            await self.oc.set_instructions(session_id, "laughing-engine", INSTRUCTIONS)
+            await self.oc.prompt(session_id, text)
+        except (httpx.HTTPError, ws.WorkspaceError) as err:
+            raise upstream(err)
+        return self.db.chat(chat_id)
+
+    async def say(self, chat: dict, text: str) -> None:
+        try:
+            await self.wire_agent(chat)
+            await self.oc.set_instructions(chat["session_id"], "laughing-engine", INSTRUCTIONS)  # keep older chats current
+            await self.oc.prompt(chat["session_id"], text)
+        except httpx.HTTPError as err:
+            raise upstream(err)
+        self.db.update_chat(chat["id"])  # bump updated_at so the chat rises in the sidebar
+
+
+def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current_user, chats: Chats) -> APIRouter:
     router = APIRouter(prefix="/api")
-    clone_locks: dict[str, asyncio.Lock] = {}
 
     # ------------------------------------------------------------ helpers
 
@@ -114,25 +176,6 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
         if chat["user_email"] != user["email"]:
             raise HTTPException(403, "Only the person who started this chat can write in it")
 
-    async def git_env(p: dict, user: dict) -> dict | None:
-        try:
-            return await gh.git_env(user["email"])
-        except NotConnected:
-            if p["created_by"] == "seed":
-                return None  # public seed repo: reading works without a token
-            raise HTTPException(409, "Connect GitHub again to work on this project")
-
-    async def ensure_clone(p: dict, env: dict | None) -> None:
-        directory = Path(p["directory"])
-        async with clone_locks.setdefault(p["slug"], asyncio.Lock()):
-            if not (directory / ".git").exists():
-                directory.parent.mkdir(parents=True, exist_ok=True)
-                await ws.run(["git", "clone", "--quiet", p["repo_url"], str(directory)], env=env)
-
-    async def wire_agent(chat: dict) -> None:
-        """Give the chat's folder our tools. opencode keeps these in memory, so do it before every prompt."""
-        await oc.register_mcp(chat["directory"], "laughing-engine", mcp_url, {"x-le-key": mcp_key, "x-le-chat": chat["id"]})
-
     async def sync_title(chat: dict) -> dict:
         info = await oc.session(chat["session_id"])
         title = (info or {}).get("title")
@@ -150,11 +193,6 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
             "updated_at": chat["updated_at"],
         }
 
-    def upstream(err: Exception) -> HTTPException:
-        if isinstance(err, ws.WorkspaceError):
-            return HTTPException(502, str(err))
-        return HTTPException(502, f"the agent is not reachable ({type(err).__name__}); is opencode running?")
-
     # ------------------------------------------------------------ projects
 
     @router.get("/projects")
@@ -171,25 +209,8 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
     @router.post("/projects/{slug}/chats", status_code=201)
     async def new_chat(slug: str, body: Prompt, user: dict = Depends(current_user)) -> dict:
         """Start a change: fresh folder and branch from the latest code, a session there, then the first message."""
-        p = project_or_404(slug, user)
-        env = await git_env(p, user)
-        chat_id = secrets.token_hex(4)
-        directory = settings.workspaces_dir / "chats" / p["slug"] / chat_id
-        try:
-            await ensure_clone(p, env)
-            async with clone_locks.setdefault(p["slug"], asyncio.Lock()):
-                default = await ws.refresh_base(Path(p["directory"]), env)
-                await ws.add_worktree(Path(p["directory"]), directory, f"le/{chat_id}", f"origin/{default}")
-            session_id = await oc.create_session(str(directory), model)
-            chat = {"id": chat_id, "project": p["slug"], "user_email": user["email"], "session_id": session_id,
-                    "title": body.text.strip().splitlines()[0][:60], "branch": f"le/{chat_id}", "directory": str(directory)}
-            db.add_chat(**chat)
-            await wire_agent(chat)
-            await oc.set_instructions(session_id, "laughing-engine", INSTRUCTIONS)
-            await oc.prompt(session_id, body.text)
-        except (httpx.HTTPError, ws.WorkspaceError) as err:
-            raise upstream(err)
-        return {"id": chat_id, "slug": chat_slug(db.chat(chat_id))}
+        chat = await chats.start(project_or_404(slug, user), user["email"], body.text)
+        return {"id": chat["id"], "slug": chat_slug(chat)}
 
     # ------------------------------------------------------------ one chat
 
@@ -216,13 +237,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
     async def send(chat_id: str, body: Prompt, user: dict = Depends(current_user)) -> dict:
         chat = chat_or_404(chat_id)
         owner_only(chat, user)
-        try:
-            await wire_agent(chat)
-            await oc.set_instructions(chat["session_id"], "laughing-engine", INSTRUCTIONS)  # keep older chats current
-            await oc.prompt(chat["session_id"], body.text)
-        except httpx.HTTPError as err:
-            raise upstream(err)
-        db.update_chat(chat_id)  # bump updated_at so the chat rises in the sidebar
+        await chats.say(chat, body.text)
         return {"ok": True}
 
     @router.post("/chats/{chat_id}/stop")
