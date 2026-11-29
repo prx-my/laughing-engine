@@ -115,7 +115,7 @@ _SIDE = ("visitors", "conversions", "rate", "total", "per_visitor")
 _side = lambda v: _pick(v, _SIDE)  # noqa: E731
 NESTED = {
     "now": _side, "new": _side,
-    "metrics": _list_of(("label", "kind", "role", "better", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "state"),
+    "metrics": _list_of(("label", "kind", "role", "better", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "state", "reading"),
                         {"now": _side, "new": _side}),
     "rounds": lambda r: _pick(r, ("sent", "total", "next_in_minutes")),
     "conversions_over_time": _list_of(("at", "now", "new")),
@@ -155,3 +155,70 @@ def experiment(exp: dict | None) -> dict | None:
         if exp.get(key) is not None:
             shown[key] = NESTED[key](exp[key])
     return shown
+
+
+# ------------------------------------------------------------------ the number check (results Q&A)
+
+NUMBERS_CHECK = "Some numbers in this answer aren't in the test's results. Check the numbers on the card."
+# a number as people write it: 13.8, 1,200, −25, +67 (a % or "per visitor" after it doesn't matter)
+_NUMBER = re.compile(r"(?<![\w.])[-+−]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w])|(?<![\w.])[-+−]?\d+(?:\.\d+)?(?![\w])")
+# Flagsmith's own thresholds and the test's fixed facts, which the agent may quote when explaining
+_ALWAYS = {50.0, 5.0, 95.0, 100.0, 0.0}
+
+
+def _values(obj, out: set[float]) -> None:
+    """Every number in a card, and the same number as a percentage (0.138 → 13.8)."""
+    if isinstance(obj, bool) or obj is None:
+        return
+    if isinstance(obj, (int, float)):
+        out.add(abs(float(obj)))
+        if abs(obj) <= 10:
+            out.add(abs(float(obj)) * 100)
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _values(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _values(v, out)
+
+
+def _numbers_in(text: str) -> list[tuple[float, int]]:
+    """Numbers written in a text, with how many decimals each was written with."""
+    found = []
+    for raw in _NUMBER.findall(text or ""):
+        clean = raw.replace(",", "").replace("−", "-").lstrip("+-")
+        decimals = len(clean.split(".")[1]) if "." in clean else 0
+        found.append((float(clean), decimals))
+    return found
+
+
+def _on_sheet(x: float, decimals: int, allowed: set[float]) -> bool:
+    """Whether x is one of the allowed numbers, as rounded to the decimals it was written with."""
+    tolerance = 0.5 * 10 ** -decimals + 1e-9
+    return any(abs(x - v) <= tolerance for v in allowed)
+
+
+def check_numbers(messages: list[dict]) -> None:
+    """Flag replies about results that quote a number the results don't contain.
+
+    Deterministic: every number in a reply is compared with the numbers on the results cards of the
+    same turn (the fact sheet the agent was given), the person's own message, and Flagsmith's fixed
+    thresholds, allowing for rounding. Only turns where the agent fetched results are checked, so
+    other replies ("I removed 2 fields") are left alone. Marks a flagged message with "check"."""
+    allowed: set[float] = set()
+    results_seen = False
+    for m in messages:
+        if m.get("who") == "you":
+            allowed = set(_ALWAYS)
+            results_seen = False
+            for x, _ in _numbers_in(m.get("text", "")):
+                allowed.add(x)
+            continue
+        for c in m.get("cards") or []:
+            if c.get("kind") in ("results", "visitors") and not c.get("error"):
+                results_seen = results_seen or c.get("kind") == "results"
+                _values(c, allowed)
+        if results_seen and m.get("text"):
+            stray = [x for x, d in _numbers_in(m["text"]) if not _on_sheet(x, d, allowed)]
+            if stray:
+                m["check"] = NUMBERS_CHECK

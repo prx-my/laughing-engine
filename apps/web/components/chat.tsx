@@ -317,7 +317,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
                 {m.tools && m.tools.length > 0 && <Steps tools={m.tools} />}
                 {(m.text || live[m.id]) && <Markdown text={m.text || live[m.id]} />}
                 {m.cards?.map((c, i) => card(m, c, i))}
-                {m.error && <p className="small" style={{ color: "var(--danger)" }}>{m.error}</p>}
+                {m.error && <p className="msg-error" role="alert">{m.error}</p>}
+                {m.check && <p className="msg-check" role="note">{m.check}</p>}
               </div>
             ),
           )}

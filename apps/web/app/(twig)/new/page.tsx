@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { GitHubNotice } from "@/components/github-notice";
 import { Rail } from "@/components/rail";
@@ -14,6 +15,7 @@ export default function NewProjectPage() {
             <h1 className="greeting">Pick a repo</h1>
             <Suspense><GitHubNotice /></Suspense>
             <RepoPicker />
+            <p className="new-other muted small">Working on a Shopify store or a WordPress site? <Link href="/connect">Connect it on Connections</Link>, and it becomes a project.</p>
           </div>
         </div>
       </main>

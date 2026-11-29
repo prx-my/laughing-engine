@@ -128,3 +128,62 @@ def test_visitors_arrive_in_rounds(monkeypatch):
     db.exp["rounds"] = {**db.exp["rounds"], "next_at": 0}
     assert asyncio.run(tools.send_due_rounds("c1")) is True and sent == [100, 100]
     assert tools.rounds_state(db.exp)["sent"] == 2
+
+
+# ---------------------------------------------------------------- grounded results Q&A
+
+from experiment_tools import fact_sheet, state_of  # noqa: E402
+from chat import to_message  # noqa: E402
+
+
+def test_too_early_follows_flagsmith_exactly():
+    # Flagsmith: 50+ visitors per version, and 5+ conversions for yes/no metrics; nothing stricter of ours
+    assert state_of("occurrence", "more", {"n": 49, "sum": 9}, {"n": 300, "sum": 30}, 0.1, 0.5) == "too early"
+    assert state_of("occurrence", "more", {"n": 60, "sum": 4}, {"n": 60, "sum": 9}, 0.1, 0.5) == "too early"
+    assert state_of("occurrence", "more", {"n": 50, "sum": 5}, {"n": 50, "sum": 9}, 0.1, 0.5) == "clearly better"
+    assert state_of("sum", "more", {"n": 50, "sum": 0}, {"n": 50, "sum": 0}, -0.4, -0.1) == "clearly worse"  # no conversion bar for amounts
+
+
+def test_no_clear_difference_is_not_too_early_and_keeps_its_numbers():
+    s = summarize(two_metrics(-0.4, 0.2), "short", METRICS)
+    sheet = fact_sheet(s, "running")
+    watch = sheet["metrics"][1]
+    assert watch["state"] == "no clear difference yet"
+    assert watch["change"] == "-25%" and watch["likely_range"] == ["-40%", "+20%"]
+    assert sheet["metrics"][0]["state"] == "clearly better" and sheet["metrics"][0]["current_version"] == "10.0%"
+    assert any("device" in c for c in sheet["cannot_tell"])
+
+
+def test_the_fact_sheet_is_for_the_agent_only():
+    s = summarize(two_metrics(-0.4, 0.2), "short", METRICS)
+    card = present.card("results", "completed", {**s, "facts": fact_sheet(s, "running")})
+    assert "facts" not in card and "cannot_tell" not in json.dumps(card)
+
+
+def _turn(text: str, results: dict):
+    return [{"who": "you", "text": "how much did signups go up?"},
+            {"who": "bot", "text": "", "cards": [present.card("results", "completed", results)]},
+            {"who": "bot", "text": text, "cards": []}]
+
+
+def test_numbers_in_a_results_reply_are_checked_against_the_results():
+    s = summarize(two_metrics(-0.4, 0.2), "short", METRICS)
+    good = _turn("Signups went from 10% to 20%, up 100% (likely +40% to +160%), a 99% chance the new version is better.", s)
+    present.check_numbers(good)
+    assert "check" not in good[-1]
+    bad = _turn("Signups went up 37%, and about 1,500 more people joined.", s)
+    present.check_numbers(bad)
+    assert bad[-1]["check"] == present.NUMBERS_CHECK
+
+
+def test_replies_without_results_are_not_checked():
+    turn = [{"who": "you", "text": "remove two fields"}, {"who": "bot", "text": "I removed 2 fields, so the form has 4 now.", "cards": []}]
+    present.check_numbers(turn)
+    assert "check" not in turn[-1]
+
+
+def test_explain_results_draws_a_results_card():
+    m = to_message({"id": "m1", "type": "assistant", "content": [
+        {"type": "tool", "name": "laughing-engine_explain_results", "state": {"status": "completed", "content": [
+            {"type": "text", "text": json.dumps({"badge": "winner", "facts": {"cannot_tell": ["x"]}})}]}}]})
+    assert m["cards"] == [{"kind": "results", "status": "completed", "badge": "winner"}]

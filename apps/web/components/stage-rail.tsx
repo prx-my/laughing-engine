@@ -73,7 +73,6 @@ export function StageRail({ chat }: { chat: Chat }) {
         <span className="stage-compact" aria-hidden="true">Progress</span>
       </button>
       <div className="stage-panel" id={panel} hidden={!open}>
-        <p className="label">Progress</p>
         <p className="stage-now">{heading}</p>
         <ol className="stage-list">
           {stages.map((s) => (

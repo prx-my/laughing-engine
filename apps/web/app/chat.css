@@ -138,7 +138,9 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .repo:disabled { cursor: not-allowed; opacity: 0.55; }
 .repo-name { font-weight: 500; overflow-wrap: anywhere; }
 .repo-line { font-size: var(--text-sm); color: var(--muted); }
-.repo-meta { font: 400 var(--text-xs) var(--font-mono), monospace; color: var(--muted); }
+.repo-meta { font: 400 var(--text-sm) var(--font-sans), sans-serif; color: var(--muted); }
+.new-other { margin-top: var(--space-4); }
+.new-other a { color: var(--ink); text-underline-offset: 3px; }
 
 /* below 48rem (768px): the rail becomes a slim top bar */
 @media (max-width: 47.99rem) {
@@ -379,3 +381,8 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .watch-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .watch { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); font-size: var(--text-sm); }
 .watch-values { font-variant-numeric: lining-nums tabular-nums; color: var(--muted); }
+
+/* a reply's own notes: something failed, or its numbers didn't match the results card */
+.msg-error { font-size: var(--text-sm); color: var(--danger); }
+.msg-check { display: flex; gap: var(--space-2); align-items: baseline; font-size: var(--text-sm); color: var(--muted);
+  padding: var(--space-2) var(--space-3); border-left: 2px solid #d9a21b; background: var(--surface-hover); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }

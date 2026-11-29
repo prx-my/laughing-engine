@@ -39,9 +39,32 @@ def _when(stamp: str | None) -> datetime | None:
         return None
 
 
-def _verdict(n_new: int, n_now: int, chance: float | None) -> tuple[str, str]:
-    """A badge and one plain sentence from the numbers (Flagsmith needs ≥50 visitors and ≥5 conversions per version)."""
-    if chance is None or min(n_new, n_now) < 50:
+MIN_VISITORS, MIN_CONVERSIONS = 50, 5  # Flagsmith's own bar for showing results; we add none of our own
+
+
+def ready(kind: str | None, now: dict, new: dict) -> bool:
+    """Whether Flagsmith has enough data for this metric: 50+ visitors per version, and 5+ conversions
+    per version for yes/no (occurrence) metrics (Flagsmith docs, experimentation/statistics)."""
+    if min(int(now.get("n", 0)), int(new.get("n", 0))) < MIN_VISITORS:
+        return False
+    if (kind or "occurrence") == "occurrence":
+        return min(float(now.get("sum", 0)), float(new.get("sum", 0))) >= MIN_CONVERSIONS
+    return True
+
+
+def state_of(kind: str | None, better: str | None, now: dict, new: dict, low: float | None, high: float | None) -> str:
+    """One metric's state. "too early": Flagsmith hasn't enough data. "no clear difference yet": the likely
+    range includes no change (the numbers still stand). Otherwise clearly better or worse for the new version."""
+    if not ready(kind, now, new) or low is None or high is None:
+        return "too early"
+    if low <= 0 <= high:
+        return "no clear difference yet"
+    return "clearly better" if (low > 0) == (better != "less") else "clearly worse"
+
+
+def _verdict(n_new: int, n_now: int, chance: float | None, enough: bool = True) -> tuple[str, str]:
+    """A badge and one plain sentence from the numbers (readiness is Flagsmith's: see ready())."""
+    if chance is None or not enough:
         return "collecting", "Still collecting visitors before the numbers mean anything."
     if chance >= 0.95:
         return "winner", "The new version is the clear winner."
@@ -59,14 +82,10 @@ def _side(v: dict) -> dict:
     return {"visitors": n, "total": total, "per_visitor": total / n if n else None}
 
 
-def _watch(metric: dict, inf: dict, n_min: int) -> str:
+def _watch(metric: dict, inf: dict, now: dict, new: dict) -> str:
     """A watch-out's state: fine, worse (clearly moved the wrong way) or collecting."""
-    low, high = inf.get("ci_low"), inf.get("ci_high")
-    if low is None or high is None or n_min < 50:
-        return "collecting"
-    if metric.get("better") == "less":
-        return "worse" if low > 0 else "fine"
-    return "worse" if high < 0 else "fine"
+    st = state_of(metric.get("kind"), metric.get("better"), now, new, inf.get("ci_low"), inf.get("ci_high"))
+    return {"too early": "collecting", "clearly worse": "worse"}.get(st, "fine")
 
 
 def _num(x: float) -> float | int:
@@ -116,18 +135,21 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
     c_now, c_new = float(now.get("sum", 0)), float(new.get("sum", 0))
     chance = inf.get("chance_to_win")
     # "fewer is better" goals: Flagsmith's chance is for "more", so flip it for the verdict
-    badge, sentence = _verdict(n_new, n_now, (1 - chance) if chance is not None and metrics[0].get("better") == "less" else chance)
+    enough = ready(metrics[0].get("kind"), now, new)
+    badge, sentence = _verdict(n_new, n_now, (1 - chance) if chance is not None and metrics[0].get("better") == "less" else chance, enough)
 
     every = []
     for i, m in enumerate(metrics):
         x = of(i, m)
         v = x.get("variants") or {}
         mi = (x.get("inference") or {}).get(variant_key) or {}
-        a, b = _side(v.get("control", {})), _side(v.get(variant_key, {}))
+        raw_now, raw_new = v.get("control", {}), v.get(variant_key, {})
+        a, b = _side(raw_now), _side(raw_new)
         every.append({"label": m.get("label"), "kind": m.get("kind"), "role": m.get("role"), "better": m.get("better"),
                       "now": a, "new": b, "chance_to_win": mi.get("chance_to_win"), "lift": mi.get("lift"),
                       "lift_low": mi.get("ci_low"), "lift_high": mi.get("ci_high"),
-                      "state": _watch(m, mi, min(a["visitors"], b["visitors"])) if m.get("role") == "watch" else badge})
+                      "reading": state_of(m.get("kind"), m.get("better"), raw_now, raw_new, mi.get("ci_low"), mi.get("ci_high")),
+                      "state": _watch(m, mi, raw_now, raw_new) if m.get("role") == "watch" else badge})
     worse = [w["label"] for w in every if w["role"] == "watch" and w["state"] == "worse"]
     if worse and badge in ("winner", "leaning"):
         badge, sentence = "careful", f"The new version is ahead, but {' and '.join(worse)} got worse."
@@ -154,6 +176,64 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
         "split_ok": split_ok, "final": bool((raw.get("results") or {}).get("is_final")),
         "as_of": (raw.get("results") or {}).get("as_of"), "metrics": every,
         "conversions_over_time": timeline, "visitors_over_time": exposures,
+    }
+
+
+CANNOT_TELL = [
+    "why visitors behaved as they did (the test counts what happened, not the reasons)",
+    "results for groups of visitors, such as by device, country or traffic source (Flagsmith doesn't split results)",
+    "anything the site doesn't send as an event (the test only counts the metrics listed here)",
+    "what will happen later or with other visitors (it describes the visitors so far)",
+]
+STATES_MEAN = {
+    "too early": "Flagsmith hasn't enough data yet (it needs 50+ visitors per version, and 5+ conversions for yes/no "
+                 "metrics). Quote the numbers, and say it's too early to call.",
+    "no clear difference yet": "the likely range includes no change. Quote the numbers, and say it isn't clear yet.",
+    "clearly better / clearly worse": "the whole likely range is on one side of no change.",
+}
+
+
+def _pct(x: float | None, digits: int = 1) -> str | None:
+    return None if x is None else f"{x * 100:.{digits}f}%"
+
+
+def _signed(x: float | None) -> str | None:
+    return None if x is None else f"{'+' if x >= 0 else '-'}{abs(x) * 100:.0f}%"
+
+
+def fact_sheet(numbers: dict, test_status: str, rounds: dict | None = None) -> dict:
+    """Everything the agent may say about the results, computed here from Flagsmith's numbers.
+
+    The agent writes sentences from this and never computes numbers itself; the server checks the
+    numbers in its reply against the same results (present.check_numbers)."""
+    def per(m: dict, side: dict) -> str | None:
+        v = side.get("per_visitor")
+        if v is None:
+            return None
+        return _pct(v) if m.get("kind") == "occurrence" else f"{v:.2f} per visitor"
+
+    metrics = [{
+        "name": m["label"], "role": "main goal" if m["role"] == "goal" else "watch-out",
+        "counted_as": {"occurrence": "share of visitors who did it", "count": "times per visitor",
+                       "sum": "total per visitor", "mean": "average per visitor"}.get(m.get("kind"), m.get("kind")),
+        "better_is": m.get("better", "more"),
+        "current_version": per(m, m["now"]), "new_version": per(m, m["new"]),
+        "totals": {"current_version": _num(m["now"]["total"]), "new_version": _num(m["new"]["total"])},
+        "change": _signed(m.get("lift")),
+        "likely_range": None if m.get("lift_low") is None else [_signed(m["lift_low"]), _signed(m["lift_high"])],
+        "chance_new_is_better": _pct(m.get("chance_to_win"), 0),
+        "state": m.get("reading"),
+    } for m in numbers.get("metrics", [])]
+    arriving = rounds and rounds.get("sent", 0) < rounds.get("total", 0)
+    return {
+        "test": {"ready": "not started", "running": "running", "shipped": "finished"}.get(test_status, test_status),
+        "verdict": numbers.get("sentence"),
+        "visitors": {"current_version": numbers["now"]["visitors"], "new_version": numbers["new"]["visitors"]},
+        "split": "even" if numbers.get("split_ok", True) else "uneven, so don't trust the numbers yet",
+        "visitors_still_arriving": f"{rounds['sent']} of {rounds['total']} rounds in" if arriving else None,
+        "metrics": metrics,
+        "states_mean": STATES_MEAN,
+        "cannot_tell": CANNOT_TELL,
     }
 
 
@@ -363,11 +443,21 @@ class ExperimentTools:
         next_minutes = max(1, math.ceil((REFRESH_EVERY - (since or 0)) / 60))
         self.db.save_experiment(chat_id, results={**numbers, "next_update_minutes": next_minutes}, history=history)
         # "test" (not "status"): a card's own status is its tool call's state
+        rounds = self.rounds_state(exp)
         return {"kind": "results", "flag": exp["flag"], "event": exp["event"], "test": exp["status"],
-                "updated_now": can_refresh, "next_update_minutes": next_minutes, "rounds": self.rounds_state(exp), **numbers}
+                "updated_now": can_refresh, "next_update_minutes": next_minutes, "rounds": rounds, **numbers,
+                "facts": fact_sheet(numbers, exp["status"], rounds)}  # for the agent; the person sees the card
 
     async def show_results(self, chat_id: str, args: dict) -> dict:
         return await self.latest(chat_id, wait_to_settle=True)
+
+    async def explain_results(self, chat_id: str, args: dict) -> dict:
+        """The fact sheet, for questions about the results ("how much did X move?", "why did Y drop?")."""
+        exp = self.db.experiment(chat_id)
+        if not exp or not exp.get("experiment_id"):
+            raise ValueError("there's no test with results in this chat yet")
+        # the latest numbers without waiting; if a recalculation is due but events are still settling, wait for it
+        return await self.latest(chat_id, wait_to_settle=False) or await self.latest(chat_id, wait_to_settle=True)
 
     async def ship_winner(self, chat_id: str, args: dict) -> dict:
         chat, project = self._chat(chat_id)
@@ -434,6 +524,13 @@ class ExperimentTools:
               "Get the test's latest numbers from Flagsmith. The app shows them; you sum them up in a sentence.",
               {"type": "object", "properties": {}},
               self.show_results),
+            T("explain_results",
+              "Answer a question about the test's results (how much something moved, which version is ahead, why something "
+              "did badly). Returns a fact sheet computed from Flagsmith: every metric per version, the change and its likely "
+              "range, the chance the new version is better, each metric's state, visitors and the split, and what the test "
+              "can't tell. Quote only numbers from it, as written; never work numbers out yourself.",
+              {"type": "object", "properties": {"question": {"type": "string", "description": "What they asked, in their words."}}},
+              self.explain_results),
             T("ship_winner",
               "Finish the test and send the winning version to every visitor. Only when the person clearly says to.",
               {"type": "object", "properties": {"winner": {"type": "string", "enum": ["new", "current"]}}, "required": ["winner"]},

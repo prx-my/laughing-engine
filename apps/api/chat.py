@@ -32,7 +32,7 @@ CHAT_ID = re.compile(r"^[0-9a-f]{8}$")
 OUR_TOOLS = {
     "show_preview": "preview", "publish": "live",
     "setup_experiment": "experiment", "start_experiment": "experiment",
-    "simulate_visitors": "visitors", "show_results": "results", "ship_winner": "shipped",
+    "simulate_visitors": "visitors", "show_results": "results", "explain_results": "results", "ship_winner": "shipped",
 }
 
 
@@ -275,9 +275,11 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         except httpx.HTTPError as err:
             raise upstream(err)
         last = next((m for m in reversed(raw) if m.get("type") in ("user", "idle")), None)
+        messages = [x for x in (to_message(m) for m in raw) if x]
+        present.check_numbers(messages)  # replies about results may only quote numbers the results contain
         return {
             "chat": chat_card(chat, project, user),
-            "messages": [x for x in (to_message(m) for m in raw) if x],
+            "messages": messages,
             "permissions": [present.permission(r) for r in perms],
             # the agent asking the person something, with choices (opencode's question tool)
             "questions": [{"id": f["id"], "fields": [{

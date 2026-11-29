@@ -51,7 +51,7 @@ export function RepoPicker() {
   if (!gh.connected) {
     return (
       <div className="card">
-        <p className="label">Step 1</p>
+        <p className="label">Connect GitHub first</p>
         <p>Connect GitHub so you can pick a repo. The agent works in its own copy of it, and nothing reaches your visitors until you approve it.</p>
         <div className="chips">
           <a className="btn" href="/auth/github?next=/new">Connect GitHub</a>
@@ -82,7 +82,7 @@ export function RepoPicker() {
                 </span>
                 {r.description && <span className="repo-line">{r.description}</span>}
                 <span className="repo-meta">
-                  {adding === r.full_name ? "Adding…" : r.project ? "Already a project — open it" : r.can_push ? `Updated ${ago(r.pushed_at)}` : "Read-only: you can't push here"}
+                  {adding === r.full_name ? "Adding…" : r.project ? "Already a project. Open it" : r.can_push ? `Updated ${ago(r.pushed_at)}` : "Read-only for you, so the agent can't save changes here"}
                 </span>
               </button>
             </li>

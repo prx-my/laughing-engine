@@ -58,7 +58,7 @@ export type TestRow = {
   updated_at: string;
 };
 export type ProjectResults = { project: { slug: string; title: string }; tests: TestRow[]; has_data: boolean };
-export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string };
+export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string; check?: string };
 export type Permission = { id: string; message: string };
 export type ChatMeta = {
   id: string;
