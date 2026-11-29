@@ -622,6 +622,11 @@ class ExperimentTools:
                 "metrics": [{"label": m["label"], "kind": m["kind"], "role": m["role"], "better": m["better"]} for m in self.metrics_of(exp)],
                 "history": exp.get("history") or [], "rounds": self.rounds_state(exp)}
 
+    def project_dashboard_url(self, project: str) -> str | None:
+        """A project's tests on Flagsmith's own dashboard (read-only, anyone); None before its first test."""
+        env = self.db.flagsmith_env(project) if self.fs else None
+        return experiment_url(self.fs.project_id, env["environment_key"], None) if env else None
+
     def status(self, chat_id: str) -> dict | None:
         """The live Flagsmith panel: where the test stands, what happens next and when, how long until it's
         done, and everything that happened so far (newest first)."""

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type GitHubStatus, type Me, type Project, type WhatsAppStatus } from "@/lib/api";
+import { BrandMark } from "./activity";
 import { ChevronLeft, Plus } from "./icons";
 
 // The left rail: each project (one per repo) with its chats nested under it, newest first,
@@ -10,7 +11,7 @@ import { ChevronLeft, Plus } from "./icons";
 
 const STATUS: Record<string, string> = { previewing: "preview ready", published: "live", merged: "on the real site" };
 
-function ProjectList({ projects, project, chat, results = false }: { projects: Project[] | null | undefined; project: string; chat: string; results?: boolean }) {
+function ProjectList({ projects, project, chat }: { projects: Project[] | null | undefined; project: string; chat: string }) {
   if (projects === undefined) return <p className="rail-who" role="status">Loading projects…</p>;
   if (projects === null) return <p className="rail-who" role="status">Couldn’t load projects.</p>;
   if (!projects.length) return <p className="rail-who">No projects yet.</p>;
@@ -21,18 +22,18 @@ function ProjectList({ projects, project, chat, results = false }: { projects: P
         return (
           <li key={p.slug} className="proj">
             <div className="proj-row">
-              <Link href={`/home/${p.slug}`} className="rail-item" aria-current={open && !chat && !results ? "page" : undefined}>
+              <Link href={`/home/${p.slug}`} className="rail-item" aria-current={open && !chat ? "page" : undefined}>
                 <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
               </Link>
               <Link href={`/home/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
             </div>
             {(open || (p.chats?.length ?? 0) > 0) && (
               <ul className="rail-list chats">
-                {open && (
+                {open && p.flagsmith_url && (
                   <li>
-                    <Link href={`/home/${p.slug}/results`} className="rail-item chat-item rail-results" aria-current={results ? "page" : undefined}>
-                      <span className="rail-title">Results</span>
-                    </Link>
+                    <a href={p.flagsmith_url} target="_blank" rel="noreferrer" className="rail-item chat-item rail-results">
+                      <span className="rail-title rail-flagsmith"><BrandMark source="flagsmith" size={14} />Flagsmith dashboard</span>
+                    </a>
                   </li>
                 )}
                 {(p.chats ?? []).map((c) => (
@@ -67,13 +68,12 @@ function WorkspaceBrand({ folded = false }: { folded?: boolean }) {
 type RailProps = {
   project?: string;
   chat?: string;
-  results?: boolean;
   initialProjects?: Project[];
   initialAccount?: { email?: string; whatsapp?: WhatsAppStatus };
 };
 
 /** `project` / `chat` (chat id) mark where we are. */
-export function Rail({ project = "", chat = "", results = false, initialProjects, initialAccount }: RailProps) {
+export function Rail({ project = "", chat = "", initialProjects, initialAccount }: RailProps) {
   const [projects, setProjects] = useState<Project[] | null | undefined>(initialProjects);
   const [email, setEmail] = useState(initialAccount?.email);
   const [gh, setGh] = useState<GitHubStatus | null>(null);
@@ -114,7 +114,7 @@ export function Rail({ project = "", chat = "", results = false, initialProjects
         {!folded && (
           <nav aria-label="Projects and chats" className="rail-scroll scroll-slim">
             <p className="label">Projects</p>
-            <ProjectList projects={projects} project={project} chat={chat} results={results} />
+            <ProjectList projects={projects} project={project} chat={chat} />
           </nav>
         )}
         <div className="rail-foot">
@@ -142,7 +142,7 @@ export function Rail({ project = "", chat = "", results = false, initialProjects
         </nav>
         {open && (
           <div className="topbar-panel scroll-slim">
-            <ProjectList projects={projects} project={project} chat={chat} results={results} />
+            <ProjectList projects={projects} project={project} chat={chat} />
             <div className="rail-foot">
               {email && <span className="rail-who" title={email}>{email}</span>}
               <a href="/auth/logout" className="rail-link">Sign out</a>

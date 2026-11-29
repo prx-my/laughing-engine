@@ -2,8 +2,9 @@
 
 export type ChatSummary = { id: string; slug: string; title: string; status: string; updated_at: string };
 // A project as anyone with its link sees it (no sign-in needed).
-export type PublicProject = { slug: string; title: string; repo: string; can_write: boolean; signed_in: boolean; chats: ChatSummary[] };
-export type Project = { slug: string; title: string; repo: string; private?: boolean; chats?: ChatSummary[] };
+export type PublicProject = { slug: string; title: string; repo: string; can_write: boolean; signed_in: boolean; chats: ChatSummary[]; flagsmith_url?: string | null };
+// flagsmith_url: the project's tests on Flagsmith's own dashboard (read-only, anyone), once it has one
+export type Project = { slug: string; title: string; repo: string; private?: boolean; chats?: ChatSummary[]; flagsmith_url?: string | null };
 // A step of the agent's work, as the server describes it: a plain label, never a path or command.
 export type Tool = { label: string; status: "pending" | "running" | "completed" | "error" | null };
 type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desktop" | "mobile", string> };
@@ -49,21 +50,6 @@ export type Results = {
   outlook?: { text: string; towards: "new" | "current" | null; visitors?: number; minutes?: number } | null;
 };
 export type Over = { at: string; now: number; new: number };
-export type TestRow = {
-  chat_id: string;
-  chat_slug: string;
-  title: string;
-  goal: string | null;
-  metrics?: MetricName[];
-  history?: Snapshot[];
-  rounds?: Rounds | null;
-  status: "ready" | "running" | "shipped";
-  results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[]; next_update_minutes?: number }) | null;
-  live_url: string | null;
-  started_at: string;
-  updated_at: string;
-};
-export type ProjectResults = { project: { slug: string; title: string }; tests: TestRow[]; has_data: boolean };
 export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string; check?: string };
 export type Permission = { id: string; message: string };
 export type ChatMeta = {

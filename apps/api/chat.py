@@ -260,6 +260,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         for p in db.projects(user["email"]):
             out.append({
                 "slug": p["slug"], "title": p["title"], "repo": p["repo_url"], "private": bool(p["private"]),
+                "flagsmith_url": experiments.project_dashboard_url(p["slug"]) if experiments else None,
                 "chats": [{"id": c["id"], "slug": chat_slug(c), "title": c.get("title") or "New change",
                            "status": c["status"], "updated_at": c["updated_at"]} for c in db.chats(p["slug"], user["email"])],
             })
@@ -278,7 +279,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         """A project as a shared link shows it: its chats and whether the viewer can start one."""
         p = public_project_or_404(slug)
         return {"slug": p["slug"], "title": p["title"], "repo": p["repo_url"], "can_write": owns(p, user),
-                "signed_in": bool(user),
+                "signed_in": bool(user), "flagsmith_url": experiments.project_dashboard_url(p["slug"]) if experiments else None,
                 "chats": [{"id": c["id"], "slug": chat_slug(c), "title": c.get("title") or "New change",
                            "status": c["status"], "updated_at": c["updated_at"]} for c in chats_shown(p, user)]}
 

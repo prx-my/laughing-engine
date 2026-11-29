@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { PublicProject } from "@/lib/api";
+import { BrandMark } from "./activity";
 
-// Sharing: every project, chat and results page has a plain link that anyone can open, signed in or
+// Sharing: every project and chat page has a plain link that anyone can open, signed in or
 // not, and it never expires. Only a chat's owner can write in it; everyone else reads.
 
 /** Copies this page's address. */
@@ -29,22 +30,24 @@ export function ShareButton({ href }: { href?: string }) {
 
 const STATUS: Record<string, string> = { previewing: "preview ready", published: "live", merged: "on the real site" };
 
-/** The left column for someone without an account: this project's chats and results, and a way to sign in. */
-export function VisitorRail({ project, chat = "", results = false }: { project: PublicProject; chat?: string; results?: boolean }) {
+/** The left column for someone without an account: this project's chats, its Flagsmith dashboard, and a way to sign in. */
+export function VisitorRail({ project, chat = "" }: { project: PublicProject; chat?: string }) {
   return (
     <aside className="rail visitor-rail" aria-label="Shared project">
       <Link href="/" className="visitor-brand">Twig</Link>
       <ul className="rail-list">
         <li>
-          <Link href={`/home/${project.slug}`} className="rail-item" aria-current={!chat && !results ? "page" : undefined}>
+          <Link href={`/home/${project.slug}`} className="rail-item" aria-current={!chat ? "page" : undefined}>
             <span className="rail-title">{project.title}</span>
           </Link>
           <ul className="rail-list chats">
-            <li>
-              <Link href={`/home/${project.slug}/results`} className="rail-item chat-item" aria-current={results ? "page" : undefined}>
-                <span className="rail-title">Results</span>
-              </Link>
-            </li>
+            {project.flagsmith_url && (
+              <li>
+                <a href={project.flagsmith_url} target="_blank" rel="noreferrer" className="rail-item chat-item rail-results">
+                    <span className="rail-title rail-flagsmith"><BrandMark source="flagsmith" size={14} />Flagsmith dashboard</span>
+                  </a>
+              </li>
+            )}
             {project.chats.map((c) => (
               <li key={c.id}>
                 <Link href={`/home/${project.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
@@ -71,8 +74,10 @@ export function SharedProject({ project }: { project: PublicProject }) {
       <div className="scroll scroll-slim">
         <div className="page">
           <h1 className="greeting">{project.title}</h1>
-          <p className="muted">A shared project. Open a change to see the conversation, previews and test, or the results of every test.</p>
-          <p><Link className="btn" href={`/home/${project.slug}/results`}>See the results</Link></p>
+          <p className="muted">A shared project. Open a change to see the conversation, previews and test, or see every test on Flagsmith.</p>
+          {project.flagsmith_url && (
+            <p><a className="btn" href={project.flagsmith_url} target="_blank" rel="noreferrer">Open Flagsmith dashboard</a></p>
+          )}
           {project.chats.length === 0 ? (
             <p className="muted">No changes in this project yet.</p>
           ) : (

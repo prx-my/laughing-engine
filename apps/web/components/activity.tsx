@@ -94,6 +94,7 @@ export function ActivityCard({ status, onStart }: { status: ActivityStatus; onSt
   const live = status.state === "working" || status.state === "waiting";
   const now = useNow(live);
   const [first, ...rest] = status.log;
+  const recalculated = status.log.find((a) => a.text.startsWith("Flagsmith recalculated"))?.at ?? 0;
   const shown = first ? [first, ...rest.slice(0, 3)] : [];
   const older = rest.slice(3);
   return (
@@ -148,10 +149,18 @@ export function ActivityCard({ status, onStart }: { status: ActivityStatus; onSt
           ))}
         </ol>
       )}
+      {status.source === "flagsmith" && status.dashboard_url && /\/experiments\/\d+$/.test(status.dashboard_url) && (
+        // Flagsmith's own experiment page, live and read-only, right in the chat (served from our site)
+        <div className="flagsmith-embed">
+          {/* reloads whenever Flagsmith recalculates (the server pushes that into this card), so its graphs stay live */}
+          <iframe key={recalculated} src={status.dashboard_url} title="This test on Flagsmith's dashboard" loading="lazy" />
+        </div>
+      )}
+
       {(onStart && status.can_start) || status.dashboard_url ? (
         <div className="chips">
           {onStart && status.can_start && <button type="button" className="btn" onClick={onStart}>Start the test</button>}
-          {status.dashboard_url && <a className="chip" href={status.dashboard_url} target="_blank" rel="noreferrer">Open Flagsmith dashboard</a>}
+          {status.dashboard_url && <a className="chip" href={status.dashboard_url} target="_blank" rel="noreferrer">Open full size</a>}
         </div>
       ) : null}
 
