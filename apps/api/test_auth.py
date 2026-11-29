@@ -19,7 +19,8 @@ SETTINGS = Settings(
 )
 
 
-def make_client(email: str = "allowed@example.com", verified: bool = True, base_url: str = "http://testserver") -> TestClient:
+def make_client(email: str = "allowed@example.com", verified: bool = True, base_url: str = "http://testserver",
+                settings: Settings = SETTINGS) -> TestClient:
     def google(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/token":
             return httpx.Response(200, json={"access_token": "tok"})
@@ -27,7 +28,7 @@ def make_client(email: str = "allowed@example.com", verified: bool = True, base_
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(google))
     app = FastAPI()
-    app.include_router(auth.build_router(SETTINGS, http=http))
+    app.include_router(auth.build_router(settings, http=http))
     return TestClient(app, follow_redirects=False, base_url=base_url)
 
 
@@ -108,3 +109,14 @@ def test_unknown_host_falls_back_to_the_first_address():
     resp = make_client().get("/auth/google", headers={"x-forwarded-host": "evil.example.com"})
     query = parse_qs(urlparse(resp.headers["location"]).query)
     assert query["redirect_uri"] == ["http://localhost:3000/auth/google/callback"]
+
+
+def test_empty_allowlist_lets_any_verified_account_in():
+    from dataclasses import replace
+    open_signup = replace(SETTINGS, allowed_emails=frozenset())
+    client = make_client(email="stranger@example.com", settings=open_signup)
+    state = start_login(client)
+    assert client.get("/auth/google/callback", params={"code": "c", "state": state}).headers["location"] == "http://localhost:3000/"
+    unverified = make_client(email="stranger@example.com", verified=False, settings=open_signup)
+    state = start_login(unverified)
+    assert unverified.get("/auth/google/callback", params={"code": "c", "state": state}).headers["location"].endswith("/login?error=denied")

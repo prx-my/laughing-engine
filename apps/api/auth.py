@@ -110,7 +110,8 @@ def build_router(settings: Settings, http: httpx.AsyncClient | None = None) -> A
                 await client.aclose()
 
         email = str(profile.get("email", "")).lower()
-        if not profile.get("email_verified") or email not in settings.allowed_emails:
+        # an empty ALLOWED_EMAILS means open sign-up: any verified Google account
+        if not profile.get("email_verified") or (settings.allowed_emails and email not in settings.allowed_emails):
             return fail(request, "denied")
 
         session = {"email": email, "name": profile.get("name"), "picture": profile.get("picture")}
