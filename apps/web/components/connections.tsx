@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BrandMark } from "./activity";
-import { api, type GitHubStatus, type ShopifyStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
+import { api, type GitHubStatus, type ShopifyStatus, type SlackStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
 // the other rows say plainly how they're handled instead of showing dead buttons.
@@ -46,6 +46,7 @@ export function Connections() {
         </div>
       </li>
       <WhatsAppRow />
+      <SlackRow />
       <ShopifyRow />
       <WordPressRow />
       <li className="connect-item">
@@ -134,6 +135,48 @@ function WhatsAppRow() {
           wa?.configured && !code && (
             <button type="button" className="btn" onClick={start} disabled={busy}>Connect WhatsApp</button>
           )
+        )}
+      </div>
+    </li>
+  );
+}
+
+// Slack: "Add to Slack" installs Twigs in your workspace and links you in the same step (Slack's
+// own consent screen; the server redirect comes back to /connect?slack=connected). Then DM the app.
+function SlackRow() {
+  const [st, setSt] = useState<SlackStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api<SlackStatus>("/api/slack").then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function disconnect() {
+    setBusy(true);
+    await api("/api/slack/disconnect", { method: "POST" }).catch(() => {});
+    await load();
+    setBusy(false);
+  }
+
+  return (
+    <li className="connect-item">
+      <div>
+        <strong>Slack</strong>
+        <span className="connect-note">
+          {st?.connected
+            ? `Linked in ${st.team ?? "your workspace"}. Message the Twigs app to ask for changes and approve tests.`
+            : st && !st.configured
+              ? "Slack isn't set up on this server yet."
+              : "Ask for changes, see previews and approve tests from a Slack DM."}
+        </span>
+      </div>
+      <div className="connect-actions-row">
+        <span className={`connect-state${st?.connected ? " on" : ""}`}>{st?.connected ? "Connected" : "Not connected"}</span>
+        {st?.connected ? (
+          <button type="button" className="chip" onClick={disconnect} disabled={busy}>Disconnect</button>
+        ) : (
+          st?.configured && <a className="btn" href="/auth/slack">Add to Slack</a> /* a server redirect to Slack */
         )}
       </div>
     </li>

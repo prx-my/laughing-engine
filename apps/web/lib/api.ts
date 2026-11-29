@@ -135,6 +135,7 @@ export type ShopifyStore = {
   shop: string; has_password: boolean; since: string; project: string | null; embed_on: boolean | null; turn_on_url: string | null;
 };
 export type ShopifyStatus = { configured: boolean; stores: ShopifyStore[] };
+export type SlackStatus = { configured: boolean; connected: boolean; team?: string | null; since?: string | null };
 export type WhatsAppStatus = { configured: boolean; connected: boolean; phone?: string | null; since?: string | null };
 export type WhatsAppCode = { code: string; minutes: number; number: string | null; open_url: string | null };
 export type VercelStatus = {

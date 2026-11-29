@@ -1,6 +1,6 @@
 """The one handoff point: every chat channel delivers messages here.
 
-A linked WhatsApp number is just another window onto the same chats as the web: a message
+A linked WhatsApp number (or Slack user) is just another window onto the same chats as the web: a message
 starts or continues a chat (chat.Chats), the agent decides what to do, and when its turn ends
 we relay what it said plus its cards (preview screenshots, the live link). No stage machine:
 buttons only send the same plain messages the web's buttons send.
@@ -12,7 +12,7 @@ import re
 
 from fastapi import HTTPException
 
-from channels import Message, whatsapp
+from channels import Message, slack, whatsapp
 import present
 from chat import Chats, to_message
 from db import DB
@@ -21,6 +21,9 @@ from tools import Tools, chat_slug
 
 log = logging.getLogger(__name__)
 CODE = re.compile(r"\b[A-HJ-NP-Z2-9]{6}\b")  # same alphabet as whatsapp.CODE_ALPHABET
+# each channel's outbox: send(to, text, buttons=), send_list(to, text, rows), send_image_file(to, path, caption)
+OUTBOX = {"whatsapp": whatsapp, "slack": slack}
+CONNECT = {"whatsapp": "tap Connect WhatsApp", "slack": "click Add to Slack"}
 APPROVE = "Looks good, publish it."  # what the web's approve button sends
 POLL_SECONDS = 3
 WATCH_MINUTES = 15
@@ -41,9 +44,19 @@ class Conversation:
         self.watching: set[str] = set()  # chat ids with a relay running
         # chat id -> the agent's open question: form id, field key, option values, whether free text is ok
         self.pending: dict[str, dict] = {}
-        self.send = whatsapp.send
+
+    # `to` is (channel, the channel's own id for the person), so a reply goes back the way it came
+    async def send(self, to: tuple[str, str], text: str, buttons=()):
+        return await OUTBOX[to[0]].send(to[1], text, buttons=list(buttons))
+
+    async def send_list(self, to: tuple[str, str], text: str, rows):
+        return await OUTBOX[to[0]].send_list(to[1], text, rows)
+
+    async def send_image(self, to: tuple[str, str], path, caption: str):
+        return await OUTBOX[to[0]].send_image_file(to[1], path, caption)
 
     async def handle(self, msg: Message) -> None:
+        to = (msg.channel, msg.user)
         user = self.db.chat_user(msg.channel, msg.user)
         if not user:
             await self.link(msg)
@@ -52,10 +65,10 @@ class Conversation:
         text = msg.text
         if msg.button == "new":
             self.db.set_current_chat(msg.channel, msg.user, None)
-            await self.send(msg.user, "Okay. What's the next change you want to test?")
+            await self.send(to, "Okay. What's the next change you want to test?")
             return
         if msg.button == "tweak":
-            await self.send(msg.user, "Tell me what to change.")
+            await self.send(to, "Tell me what to change.")
             return
         if msg.button and msg.button.startswith("perm:"):
             _, request_id, decision = msg.button.split(":", 2)
@@ -67,7 +80,7 @@ class Conversation:
             return
         text = SAYS.get(msg.button or "", text)
         if not text:
-            await self.send(msg.user, "I can only read text for now.")
+            await self.send(to, "I can only read text for now.")
             return
 
         chat = self.db.current_chat(msg.channel, msg.user)
@@ -78,20 +91,21 @@ class Conversation:
             else:
                 project = self.pick_project(user)
                 if not project:
-                    await self.send(msg.user, f"Add your site first: {self.app_url}/new")
+                    await self.send(to, f"Add your site first: {self.app_url}/new")
                     return
-                await self.send(msg.user, f"On it, working on {project['title']}. I'll send a preview here.")
+                await self.send(to, f"On it, working on {project['title']}. I'll send a preview here.")
                 chat = await self.chats.start(project, user, text)
                 self.db.set_current_chat(msg.channel, msg.user, chat["id"])
-                await self.send(msg.user, f"Follow along in the app: {self.app_url}/home/{project['slug']}/{chat_slug(chat)}")
+                await self.send(to, f"Follow along in the app: {self.app_url}/home/{project['slug']}/{chat_slug(chat)}")
         except HTTPException as err:
-            await self.send(msg.user, f"That didn't work: {err.detail}")
+            await self.send(to, f"That didn't work: {err.detail}")
             return
         if chat["id"] not in self.watching:
-            asyncio.create_task(self.relay(msg.user, chat, seen))
+            asyncio.create_task(self.relay(to, chat, seen))
 
     async def answer(self, msg: Message) -> bool:
         """If the agent is waiting on a question in this chat, take this message as the answer."""
+        to = (msg.channel, msg.user)
         chat = self.db.current_chat(msg.channel, msg.user)
         q = chat and self.pending.get(chat["id"])
         if not q:
@@ -101,7 +115,7 @@ class Conversation:
         elif msg.text and not msg.button and (q["custom"] or not q["values"]):
             value = msg.text
         else:
-            await self.send(msg.user, "Please pick one of the options above first.")
+            await self.send(to, "Please pick one of the options above first.")
             return True
         self.pending.pop(chat["id"])
         await self.chats.wire_agent(chat)  # the agent may call our tools right after the answer
@@ -109,12 +123,13 @@ class Conversation:
         return True
 
     async def link(self, msg: Message) -> None:
+        to = (msg.channel, msg.user)
         # ordinary words can look like codes ("PLEASE"), so try each candidate
         email = next((e for c in CODE.findall(msg.text.upper()) if (e := self.db.claim_link_code(c, msg.channel, msg.user))), None)
         if email:
-            await self.send(msg.user, f"Linked to {email}. Tell me what you want to test on your site.")
+            await self.send(to, f"Linked to {email}. Tell me what you want to test on your site.")
         else:
-            await self.send(msg.user, f"Hi! To use Twigs here, open {self.app_url}/connect and tap Connect WhatsApp.")
+            await self.send(to, f"Hi! To use Twigs here, open {self.app_url}/connect and {CONNECT.get(msg.channel, 'connect this app')}.")
 
     def pick_project(self, user: str) -> dict | None:
         # shortcut: the project added or worked in most recently; let the user pick when that guesses wrong
@@ -123,7 +138,7 @@ class Conversation:
             return max(p["created_at"], chats[0]["updated_at"] if chats else "")
         return max(self.db.projects(user), key=last_touched, default=None)
 
-    async def relay(self, to: str, chat: dict, seen: set[str]) -> None:
+    async def relay(self, to: tuple[str, str], chat: dict, seen: set[str]) -> None:
         """Wait for the agent's turn to end, then send what it said and showed. One relay per chat."""
         self.watching.add(chat["id"])
         asked: set[str] = set()
@@ -155,7 +170,7 @@ class Conversation:
         finally:
             self.watching.discard(chat["id"])
 
-    async def ask(self, to: str, chat: dict, form: dict) -> None:
+    async def ask(self, to: tuple[str, str], chat: dict, form: dict) -> None:
         """The agent's question (opencode's question tool) as buttons, a pick-list, or a typed answer."""
         fields = form.get("fields") or []
         if len(fields) != 1 or fields[0].get("type") in ("multiselect", "array"):  # several parts or several picks: the app does it better
@@ -173,10 +188,10 @@ class Conversation:
             await self.send(to, body + ("\n\nOr type your own answer." if f.get("custom") else ""),
                             buttons=[(f"q:{i}", o.get("label") or o["value"]) for i, o in enumerate(options)])
         else:
-            await whatsapp.send_list(to, body + ("\n\nOr type your own answer." if f.get("custom") else ""),
+            await self.send_list(to, body + ("\n\nOr type your own answer." if f.get("custom") else ""),
                                      [(f"q:{i}", o.get("label") or o["value"], o.get("description") or "") for i, o in enumerate(options)])
 
-    async def deliver(self, to: str, chat: dict, msgs: list[dict], closing: bool = True) -> None:
+    async def deliver(self, to: tuple[str, str], chat: dict, msgs: list[dict], closing: bool = True) -> None:
         """Send the agent's text and cards. closing=False: more is coming (a question), so no next-step buttons."""
         bot = [m for m in msgs if m["who"] == "bot"]
         text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((m["error"] for m in bot if m.get("error")), "")
@@ -188,7 +203,7 @@ class Conversation:
             for side in ("before", "after"):
                 path = self.tools.shot_file(chat["id"], preview["shots"][side]["mobile"].rsplit("/", 1)[1])
                 if path:
-                    await whatsapp.send_image_file(to, path, "Before" if side == "before" else f"After: {preview.get('summary', '')}".strip(": "))
+                    await self.send_image(to, path, "Before" if side == "before" else f"After: {preview.get('summary', '')}".strip(": "))
         if preview and preview.get("preview_url") and closing:  # a store or site's own page showing this chat's change
             text += f"\n\nOpen the preview: {preview['preview_url']}"
         if live and live.get("live_url"):
@@ -210,7 +225,7 @@ class Conversation:
         if closing and live and not live.get("live_url") and live.get("state") not in ("failed", None) and live.get("pushed"):
             asyncio.create_task(self.send_link_when_ready(to, chat))
 
-    async def send_link_when_ready(self, to: str, chat: dict) -> None:
+    async def send_link_when_ready(self, to: tuple[str, str], chat: dict) -> None:
         live = await self.tools.live(chat["id"], wait=300)
         if live.get("live_url"):
             await self.send(to, f"Your preview link is ready: {live['live_url']}")

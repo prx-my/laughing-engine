@@ -33,7 +33,8 @@ need no extra routing. Each webhook checks its own signature instead of a sessio
 | Shopify | yes | built: theme as the repo (connect, preview on a theme copy, publish); dev stores until Shopify approves |
 | WordPress | yes | built: Twigs plugin (connect, private preview copy, publish with backup) |
 | Telegram | backup channel if time allows | planned |
-| Slack, Discord | roadmap | — |
+| Slack | yes | built: Add to Slack links in one step, DMs and buttons, screenshots (`apps/api/channels/slack.py`) |
+| Discord | next | planned: see **Slack and Discord — plan** |
 | Plans / limits / billing | **not now** — no limits enforced | — |
 
 ## The flow, from chat
@@ -91,6 +92,77 @@ A linked number is another window onto the same chats as the web (`apps/api/conv
   reply such as "Show me", language `en`). Tapping it reopens the window and the brain resends what was pending.
   **Submit the template in WhatsApp Manager early — review can take hours.**
 - PDF reports: `document` message from a public URL. Scheduled reports (outside the window) need a template too.
+
+## Slack and Discord — plan (Slack built, Discord next)
+
+**Goal:** the same window onto chats as WhatsApp. Ask for a change, get Before/After pictures, tap
+**Looks good, publish**, start the test, see results. Anyone can add Twigs to their own workspace
+or server, like GitHub.
+
+### One change first: channels plug into the conversation
+
+`conversation.py` holds the whole chat flow but sends through `whatsapp.send` directly. Each
+channel gets the same small outbox, and the conversation picks it by `msg.channel`:
+
+| Outbox call | WhatsApp (today) | Slack | Discord |
+|---|---|---|---|
+| `send(to, text, buttons)` | reply buttons (max 3) | Block Kit buttons | message components (buttons) |
+| `send_list(to, text, rows)` | list message | buttons (Slack has no list; ≤ 5 options) | select menu |
+| `send_image(to, path, caption)` | media upload | `files.getUploadURLExternal` + complete | message attachment |
+
+`relay()` takes the channel with the recipient. Nothing else in the flow changes: buttons still
+send the same plain messages the web sends, and the agent decides.
+
+### Slack
+
+- **Install = link, one step.** Connections → **Add to Slack** → Slack's OAuth (v2) in the user's
+  workspace. The reply carries the bot token for that workspace and the installing user's Slack id,
+  so Twigs links `(slack, <team>:<user>)` to the signed-in user directly. No code to type. Bot
+  tokens are stored encrypted per workspace, like GitHub's.
+- **Talking:** a DM with the Twigs app (App Home, Messages tab). Events API at
+  `POST /api/webhooks/slack` (`message.im`); button taps at `POST /api/webhooks/slack/actions`.
+- **Safety:** every request checks Slack's signature (`v0` HMAC of timestamp and body with the signing
+  secret, rejecting anything older than 5 minutes). Answer within 3 s and work in the background.
+  Dedupe on `event_id`, because Slack retries.
+- **Scopes:** `chat:write`, `im:history`, `files:write`. Public distribution on, no Marketplace
+  listing (no review needed).
+- **Needs from you:** a Slack app at api.slack.com from `apps/slack-app/manifest.yaml`, then
+  `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET` in the server `.env`.
+
+### Discord
+
+- **No always-on connection.** Reading plain DMs needs Discord's Gateway (a websocket kept open,
+  and a new dependency). Use **interactions** over HTTP instead (`POST /api/webhooks/discord`):
+  - `/twig <what to change>` starts or continues a chat in the channel where it's typed.
+  - Buttons for publish, start and so on.
+  - **Change something** opens a text box (a modal), so free-text replies work without the Gateway.
+- **Install = link.** Connections → **Add to Discord** → OAuth with `bot applications.commands identify`.
+  It adds the bot to their server and gives their Discord user id, so Twigs links `(discord, <user>)`.
+  A `/twig` from someone not linked gets a private "connect at …/connect" reply.
+- **Sending:** the bot posts in the channel where `/twig` was used, with its own token (no
+  15-minute limit, unlike interaction replies). Pictures go as message attachments.
+- **Safety:** every request checks Discord's Ed25519 signature with the app's public key. The
+  `cryptography` package already does Ed25519, so no new dependency. Answer within 3 s (deferred),
+  then follow up.
+- **Needs from you:** a Discord application with a bot, then `DISCORD_APP_ID`,
+  `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` and `DISCORD_CLIENT_SECRET` in the server `.env`.
+
+### Web
+
+Connections gets **Slack** and **Discord** rows like WhatsApp's: Add / Connected as … / Disconnect.
+Connections is in the web app (Medhansh's), but the rows follow the WhatsApp row exactly.
+
+### Build order
+
+1. Outbox refactor, with WhatsApp unchanged and its tests green.
+2. Slack: OAuth install and link, events, actions, outbox, tests with Slack faked, Connections row.
+3. Discord: interactions, OAuth install and link, outbox, tests with Discord faked, Connections row.
+4. On the live server: add the keys, then try each one end to end, like Shopify.
+
+### Open
+
+- Several projects per user: today a new chat goes to the latest project, same as WhatsApp.
+- Discord without `/twig` (plain DMs) would need the Gateway. Later, if people want it.
 
 ## Shopify — built (tests through the app embed)
 
@@ -197,4 +269,3 @@ Verify exact SDK calls and minimum SDK version against Flagsmith's
 - **Which site a message is about.** One WhatsApp number, several sites per user — "change the button" is
   ambiguous. Proposal: the bot keeps an *active site* per user; asks once if unset; "switch to shop.com" changes it;
   every reply names the site. *To decide.*
-- **Discord / Slack** — same adapter interface, later.

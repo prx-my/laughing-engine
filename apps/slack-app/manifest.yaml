@@ -1,0 +1,38 @@
+# Paste into api.slack.com/apps → Create New App → From a manifest. Then:
+#   Basic Information → copy Client ID, Client Secret and Signing Secret into the server .env as
+#   SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, SLACK_SIGNING_SECRET, and restart the app.
+#   Manage Distribution → activate public distribution, so any workspace can add Twigs
+#   (no Slack Marketplace listing, so no review).
+# Slack checks the two request URLs when you save; the server must already have SLACK_SIGNING_SECRET.
+display_information:
+  name: Twigs
+  description: Ask for a change to your site, approve the preview, and Twigs A/B tests it.
+  background_color: "#3b2a1e"
+features:
+  app_home:
+    home_tab_enabled: false
+    messages_tab_enabled: true            # people talk to Twigs in a DM with the app
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: Twigs
+    always_online: true
+oauth_config:
+  redirect_urls:
+    - https://twig.vertexfold.com/auth/slack/callback
+  scopes:
+    bot:
+      - chat:write                        # reply in the DM
+      - im:history                        # receive the person's DMs (message.im)
+      - im:write                          # open the DM to upload screenshots into it
+      - files:write                       # Before / After screenshots
+settings:
+  event_subscriptions:
+    request_url: https://twig.vertexfold.com/api/webhooks/slack
+    bot_events:
+      - message.im
+  interactivity:
+    is_enabled: true
+    request_url: https://twig.vertexfold.com/api/webhooks/slack/actions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
