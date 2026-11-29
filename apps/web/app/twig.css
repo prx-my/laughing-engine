@@ -177,7 +177,7 @@
   top: clamp(20px, 3.5svh, 42px);
   inset-inline: var(--twig-hero-gutter);
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
 }
 
@@ -201,7 +201,6 @@
   background-color: currentColor;
   mask: url("/twig-icon-light.svg") center / contain no-repeat;
 }
-.twig-landing-header .twig-feather { color: #fff; }
 
 .twig-brand-image { display: block; width: 4.85em; max-width: 100%; height: auto; }
 .twig-stage:has(.twig-atmosphere canvas[data-fog-ink]) .twig-brand-image[data-fog-wordmark] { opacity: 0; }
