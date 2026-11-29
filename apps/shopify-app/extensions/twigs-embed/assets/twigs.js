@@ -69,8 +69,13 @@
     if (!cfg || !cfg.files) return;
     var flags = flagsOf(cfg.files);
     if (preview) { // previews never wait for Flagsmith or send events
+      // ?variant= shows that version of the chat's own test; a chat without its own test yet (e.g. it is
+      // looking at one already published) shows it on any test that has that version
       var forced = cfg.preview && cfg.preview.flag, version = q.get("variant");
-      flags.forEach(function (f) { run(cfg.files, f, f === forced && version ? version : "control", noop); });
+      flags.forEach(function (f) {
+        var has = version && (cfg.files[f + "/" + version + ".js"] || cfg.files[f + "/" + version + ".css"]);
+        run(cfg.files, f, version && (forced ? f === forced : has) ? version : "control", noop);
+      });
       return;
     }
     if (!cfg.env || !flags.length) return;
