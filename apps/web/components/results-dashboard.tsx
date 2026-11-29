@@ -86,7 +86,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
   );
 }
 
-function TestDetail({ t, project }: { t: TestRow; project: string }) {
+export function TestDetail({ t, project }: { t: TestRow; project: string }) {
   const r = t.results;
   const history = t.history ?? [];
   const times = history.map((h) => h.at);
@@ -129,6 +129,7 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
         {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
         <div className="report-overview-foot">
           <div className="detail-links no-print">
+            <Link href={`/home/${project}/${t.chat_slug}/dashboard`}>Live dashboard</Link>
             <Link href={`/home/${project}/${t.chat_slug}`}>Open the chat</Link>
             {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
           </div>

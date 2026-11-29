@@ -57,3 +57,10 @@ def test_only_the_owner_can_write(tmp_path):
     assert c.post("/api/chats/abcd1234/messages", json={"text": "hi"}).status_code == 401
     assert c.post("/api/chats/abcd1234/messages", json={"text": "hi"}, headers={"x-user": "other@x.com"}).status_code == 403
     assert c.get("/api/projects/nope").status_code == 404
+
+
+def test_a_chat_dashboard_is_public_and_empty_before_a_test(tmp_path):
+    c = client(tmp_path)
+    d = c.get("/api/chats/abcd1234/dashboard").json()
+    assert d["project"] == {"slug": "demo", "title": "Demo"} and d["test"] is None
+    assert c.get("/api/chats/ffffffff/dashboard").status_code == 404

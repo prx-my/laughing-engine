@@ -265,6 +265,14 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             })
         return out
 
+    def test_row(c: dict) -> dict | None:
+        """One chat's test as the results pages show it: its last saved numbers (the watcher keeps them fresh)."""
+        card = present.experiment(experiments.experiment_card(c["id"])) if experiments else None
+        if not card:
+            return None
+        return {**card, "chat_id": c["id"], "chat_slug": chat_slug(c), "title": c.get("title") or "New change",
+                "live_url": c.get("live_url"), "started_at": c["created_at"]}
+
     @router.get("/projects/{slug}")
     def project(slug: str, user: dict | None = Depends(viewer)) -> dict:
         """A project as a shared link shows it: its chats and whether the viewer can start one."""
@@ -278,13 +286,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
     def results(slug: str, user: dict | None = Depends(viewer)) -> dict:
         """Every test in this project, newest first, with its last saved numbers (the watcher keeps them fresh)."""
         p = public_project_or_404(slug)
-        tests = []
-        for c in chats_shown(p, user):
-            card = present.experiment(experiments.experiment_card(c["id"])) if experiments else None
-            if not card:
-                continue
-            tests.append({**card, "chat_id": c["id"], "chat_slug": chat_slug(c), "title": c.get("title") or "New change",
-                          "live_url": c.get("live_url"), "started_at": c["created_at"]})
+        tests = [t for t in (test_row(c) for c in chats_shown(p, user)) if t]
         has_data = any(((t["results"] or {}).get("now") or {}).get("visitors") for t in tests)
         return {"project": {"slug": p["slug"], "title": p["title"]}, "tests": tests, "has_data": has_data}
 
@@ -387,6 +389,16 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         name = re.sub(r"[^a-z0-9-]+", "-", (chat.get("title") or "test").lower()).strip("-")[:60] or "test"
         return FileResponse(out, media_type="application/pdf", filename=f"{name}-results.pdf",
                             headers={"cache-control": "no-store"})
+
+    @router.get("/chats/{chat_id}/dashboard")
+    def dashboard(chat_id: str, user: dict | None = Depends(viewer)) -> dict:
+        """One chat's test, live from Flagsmith: public and read-only, like every shared link."""
+        chat = chat_or_404(chat_id)
+        p = db.project(chat["project"])
+        flagsmith = experiments.status(chat_id) if experiments else None
+        exp = db.experiment(chat_id) or {}
+        return {"project": {"slug": p["slug"], "title": p["title"]}, "test": test_row(chat),
+                "flagsmith": flagsmith, "checked_at": (exp.get("results") or {}).get("checked_at")}
 
     @router.get("/chats/{chat_id}/live")
     async def live(chat_id: str, user: dict | None = Depends(viewer)) -> dict:
