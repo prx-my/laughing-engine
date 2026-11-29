@@ -11,7 +11,15 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 - **What a person sees** goes through one allowlist boundary, `apps/api/present.py` (no paths, commands, keys, reasoning or raw errors; leak test in CI).
 - **Web UI:** in Twig's design language. Cosmetic polish is handed to the UI side; this track is functionality.
 
-## Next, in order
+## Update, later on 2026-11-29 (read this first)
+
+- **Core loop verified live end to end** in chat `shorter-signup-form-fields-20bb76fb`: rounds of visitors, results, grounded answers ("how much did signups go up?", "is it better on phones?" → "the test can't tell"), "ship it" → losing version and flag check removed (checked on the branch) → preview → publish.
+- **Connect Vercel verified live:** connected, `signup-demo` linked to its existing Vercel project. Twig Bot's ~1-hour tokens renew automatically (client_credentials + installation id).
+- **Built since:** time-to-clear estimate, money per 1,000 visitors (per month only with real traffic), `send_report` → PDF, safe retry of starting a test, dev servers capped at 4 and stopped when idle.
+- **Still to check (short):** in chat `three-plan-pricing-page-4a0e7038` (priced page, money metric with `$`): ask "send me a report" and open the PDF; then "ship it" and check the live link now comes from Vercel's API (first publish since connecting). Also: Vercel returned no team name (`account: null`), so Connections says "your Vercel account".
+- Then: submission (README setup + Flagsmith usage, demo video). UI polish and WhatsApp are with other people.
+
+## Next, in order (before the update above)
 
 1. **Finish the live run** in the chat above: confirm rounds 2–4 arrive and numbers/charts update (`/p/signup-demo/results`), ask results questions in the chat ("how much did signups go up?", "why did form errors change?", "how is it on mobile?") and check the replies pass the number check, then "ship it" and check the agent removes the losing version, previews and publishes. Its preview of the new version was blank: the agent's code waited for Flagsmith before drawing the form. The wiring instruction now says to show the named version at once (commit with this doc); a new test picks it up.
 2. **Connect Vercel live:** add `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG` to the VPS `.env` and redeploy; in the Integrations Console set the redirect `https://twig.vertexfold.com/auth/vercel/callback` and Projects (read/write) + Deployments (read). Then Connections → Connect Vercel → check `signup-demo` gets its Vercel project and a chat's live link comes from Vercel.
