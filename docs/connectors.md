@@ -34,7 +34,7 @@ need no extra routing. Each webhook checks its own signature instead of a sessio
 | WordPress | yes | built: Twigs plugin (connect, private preview copy, publish with backup) |
 | Telegram | backup channel if time allows | planned |
 | Slack | yes | built: Add to Slack links in one step, DMs and buttons, screenshots (`apps/api/channels/slack.py`) |
-| Discord | next | planned: see **Slack and Discord — plan** |
+| Discord | yes | built: Add to Discord links in one step, `/twig`, buttons, a text box for changes, pictures (`apps/api/channels/discord.py`) |
 | Plans / limits / billing | **not now** — no limits enforced | — |
 
 ## The flow, from chat
@@ -93,7 +93,7 @@ A linked number is another window onto the same chats as the web (`apps/api/conv
   **Submit the template in WhatsApp Manager early — review can take hours.**
 - PDF reports: `document` message from a public URL. Scheduled reports (outside the window) need a template too.
 
-## Slack and Discord — plan (Slack built, Discord next)
+## Slack and Discord — built
 
 **Goal:** the same window onto chats as WhatsApp. Ask for a change, get Before/After pictures, tap
 **Looks good, publish**, start the test, see results. Anyone can add Twigs to their own workspace
@@ -144,8 +144,14 @@ send the same plain messages the web sends, and the agent decides.
 - **Safety:** every request checks Discord's Ed25519 signature with the app's public key. The
   `cryptography` package already does Ed25519, so no new dependency. Answer within 3 s (deferred),
   then follow up.
-- **Needs from you:** a Discord application with a bot, then `DISCORD_APP_ID`,
-  `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` and `DISCORD_CLIENT_SECRET` in the server `.env`.
+- **Set up (discord.com/developers → New Application "Twigs"):**
+  1. **General Information:** copy the Application ID and Public Key.
+  2. **Bot:** Reset Token, copy it. No privileged intents are needed (there's no Gateway).
+  3. **OAuth2:** copy the Client Secret. Add the redirect `https://twig.vertexfold.com/auth/discord/callback`.
+  4. **Installation:** Guild Install only. Install link: None, because Twigs makes its own link.
+  5. Put `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN` and `DISCORD_CLIENT_SECRET` in the server `.env`.
+  6. **General Information → Interactions Endpoint URL:** `https://twig.vertexfold.com/api/webhooks/discord`.
+     Discord checks it on Save, and that PING also registers `/twig`.
 
 ### Web
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BrandMark } from "./activity";
-import { api, type GitHubStatus, type ShopifyStatus, type SlackStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
+import { api, type GitHubStatus, type ShopifyStatus, type SlackStatus, type DiscordStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
 // the other rows say plainly how they're handled instead of showing dead buttons.
@@ -47,6 +47,7 @@ export function Connections() {
       </li>
       <WhatsAppRow />
       <SlackRow />
+      <DiscordRow />
       <ShopifyRow />
       <WordPressRow />
       <li className="connect-item">
@@ -177,6 +178,48 @@ function SlackRow() {
           <button type="button" className="chip" onClick={disconnect} disabled={busy}>Disconnect</button>
         ) : (
           st?.configured && <a className="btn" href="/auth/slack">Add to Slack</a> /* a server redirect to Slack */
+        )}
+      </div>
+    </li>
+  );
+}
+
+// Discord: "Add to Discord" adds the Twigs bot to your server and links you in the same step.
+// Then type /twig and the change in any channel the bot can see (or its DM).
+function DiscordRow() {
+  const [st, setSt] = useState<DiscordStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api<DiscordStatus>("/api/discord").then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function disconnect() {
+    setBusy(true);
+    await api("/api/discord/disconnect", { method: "POST" }).catch(() => {});
+    await load();
+    setBusy(false);
+  }
+
+  return (
+    <li className="connect-item">
+      <div>
+        <strong>Discord</strong>
+        <span className="connect-note">
+          {st?.connected
+            ? "Linked. Type /twig and what you want to change in your server."
+            : st && !st.configured
+              ? "Discord isn't set up on this server yet."
+              : "Ask for changes with /twig, see previews and approve tests in Discord."}
+        </span>
+      </div>
+      <div className="connect-actions-row">
+        <span className={`connect-state${st?.connected ? " on" : ""}`}>{st?.connected ? "Connected" : "Not connected"}</span>
+        {st?.connected ? (
+          <button type="button" className="chip" onClick={disconnect} disabled={busy}>Disconnect</button>
+        ) : (
+          st?.configured && <a className="btn" href="/auth/discord">Add to Discord</a> /* a server redirect to Discord */
         )}
       </div>
     </li>

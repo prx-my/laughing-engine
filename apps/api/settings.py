@@ -36,6 +36,10 @@ class Settings:
     slack_client_id: str = ""
     slack_client_secret: str = ""
     slack_signing_secret: str = ""
+    discord_app_id: str = ""
+    discord_public_key: str = ""
+    discord_bot_token: str = ""
+    discord_client_secret: str = ""
     vercel_client_id: str = ""
     vercel_client_secret: str = ""
     vercel_integration_slug: str = ""
@@ -77,6 +81,10 @@ def load() -> Settings:
         slack_client_id=os.environ.get("SLACK_CLIENT_ID", "").strip(),
         slack_client_secret=os.environ.get("SLACK_CLIENT_SECRET", "").strip(),
         slack_signing_secret=os.environ.get("SLACK_SIGNING_SECRET", "").strip(),
+        discord_app_id=os.environ.get("DISCORD_APP_ID", "").strip(),
+        discord_public_key=os.environ.get("DISCORD_PUBLIC_KEY", "").strip(),
+        discord_bot_token=os.environ.get("DISCORD_BOT_TOKEN", "").strip(),
+        discord_client_secret=os.environ.get("DISCORD_CLIENT_SECRET", "").strip(),
         vercel_client_id=os.environ.get("VERCEL_CLIENT_ID", "").strip(),
         vercel_client_secret=os.environ.get("VERCEL_CLIENT_SECRET", "").strip(),
         vercel_integration_slug=os.environ.get("VERCEL_INTEGRATION_SLUG", "").strip(),
