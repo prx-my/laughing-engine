@@ -1,0 +1,30 @@
+$ flagsmith api "api/v1/environments/?project=57113" --jq ".results[]|{name,api_key}"
+{"api_key":"RT6NdATz6vEQSfUpB8UrNt","name":"Development"}
+{"api_key":"GEkMmgwLrkQNTGW5EiYmg9","name":"Production"}
+$ flagsmith api "api/v1/projects/57113/features/?search=$FLAG" --jq ".results[]|{id,name,type}"
+
+$ flagsmith api "api/v1/environments/$ENV/experiments/" --jq "[(.results? // .)[]|{id,name,status}]|length"
+0
+$ flagsmith feature create $FLAG --value control --enabled --jq .id
+✓ Created feature skill_demo__cta (310301)
+310301
+$ flagsmith feature variant add $FLAG --value $KEY --key $KEY --weight 0 --json
+✓ Added variant try_free (40538) to skill_demo__cta
+$ echo '{"name":"cta_click","aggregation":"occurrence","direction":"up","definition":{"version":1,"event":"cta_click"}}' | flagsmith api api/v1/environments/RT6NdATz6vEQSfUpB8UrNt/experiment-metrics/ -X POST --input - --jq .id
+2790
+$ echo '{"feature":310301,"name":"Try it free CTA","hypothesis":"Try it free gets more CTA clicks than the current button","metrics":[{"metric":2790,"expected_direction":"increase"}],"experiment_rollout":{"enabled":true,"rollout_percentage":100,"feature_state_value":{"type":"string","value":"control"},"multivariate_feature_state_values":[{"multivariate_feature_option":40538,"percentage_allocation":50}]}}' | flagsmith api api/v1/environments/RT6NdATz6vEQSfUpB8UrNt/experiments/ -X POST --input - --jq .id
+3029
+$ flagsmith api api/v1/environments/RT6NdATz6vEQSfUpB8UrNt/experiments/3029/start/ -X POST --jq '{id,status}'
+{"id":3029,"status":"running"}
+$ flagsmith api api/v1/environments/RT6NdATz6vEQSfUpB8UrNt/experiments/3029/results/ --jq '.payload.metrics[0]? // {status:"collecting"}|{variants,srm_p_value}' 
+{"srm_p_value":null,"variants":null}
+$ echo '{"rollout_decision":"control"}' | flagsmith api api/v1/environments/RT6NdATz6vEQSfUpB8UrNt/experiments/3029/complete/ -X POST --input - --jq '{id,status}'
+{"id":3029,"status":"completed"}
+$ flagsmith evaluate skill_demo__cta --identity demo-visitor-1 -e RT6NdATz6vEQSfUpB8UrNt --json
+{
+  "name": "skill_demo__cta",
+  "enabled": true,
+  "value": "control",
+  "reason": "TARGETING_MATCH; segment=experiment-3029-rollout",
+  "variant": "control"
+}
