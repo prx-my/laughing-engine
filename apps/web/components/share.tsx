@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { PublicProject } from "@/lib/api";
 import { BrandMark } from "./activity";
+import { WorkspaceBrand } from "./rail";
 
 // Sharing: every project and chat page has a plain link that anyone can open, signed in or
 // not, and it never expires. Only a chat's owner can write in it; everyone else reads.
@@ -34,7 +35,7 @@ const STATUS: Record<string, string> = { previewing: "preview ready", published:
 export function VisitorRail({ project, chat = "" }: { project: PublicProject; chat?: string }) {
   return (
     <aside className="rail visitor-rail" aria-label="Shared project">
-      <Link href="/" className="visitor-brand">Twig</Link>
+      <WorkspaceBrand href="/" />
       <ul className="rail-list">
         <li>
           <Link href={`/home/${project.slug}`} className="rail-item" aria-current={!chat ? "page" : undefined}>

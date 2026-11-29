@@ -53,9 +53,9 @@ function ProjectList({ projects, project, chat }: { projects: Project[] | null |
   );
 }
 
-function WorkspaceBrand({ folded = false }: { folded?: boolean }) {
+export function WorkspaceBrand({ folded = false, href = "/home" }: { folded?: boolean; href?: string }) {
   return (
-    <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">
+    <Link href={href} className="wordmark twig-workspace-brand" aria-label="Twig home">
       <span aria-hidden="true">
         {!folded && "TW"}
         <span className="twig-feather" />
