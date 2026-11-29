@@ -16,7 +16,7 @@ import shopify
 import vercel
 import wordpress
 import workspace
-from channels import slack, whatsapp
+from channels import discord, slack, whatsapp
 from conversation import Conversation
 from db import DB
 import flagsmith_dashboard
@@ -83,6 +83,7 @@ APP_URL = next((u for u in config.public_urls if u.startswith("https://")), conf
 conversation = Conversation(db, chats, oc, tools, APP_URL)
 app.include_router(whatsapp.build_router(db, current_user, conversation))
 app.include_router(slack.build_router(config, db, current_user, conversation))  # Slack signs its own webhooks too
+app.include_router(discord.build_router(config, db, current_user, conversation))  # and Discord, with Ed25519
 
 
 @app.get("/health")

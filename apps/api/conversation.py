@@ -12,7 +12,7 @@ import re
 
 from fastapi import HTTPException
 
-from channels import Message, slack, whatsapp
+from channels import Message, discord, slack, whatsapp
 import present
 from chat import Chats, to_message
 from db import DB
@@ -22,8 +22,8 @@ from tools import Tools, chat_slug
 log = logging.getLogger(__name__)
 CODE = re.compile(r"\b[A-HJ-NP-Z2-9]{6}\b")  # same alphabet as whatsapp.CODE_ALPHABET
 # each channel's outbox: send(to, text, buttons=), send_list(to, text, rows), send_image_file(to, path, caption)
-OUTBOX = {"whatsapp": whatsapp, "slack": slack}
-CONNECT = {"whatsapp": "tap Connect WhatsApp", "slack": "click Add to Slack"}
+OUTBOX = {"whatsapp": whatsapp, "slack": slack, "discord": discord}
+CONNECT = {"whatsapp": "tap Connect WhatsApp", "slack": "click Add to Slack", "discord": "click Add to Discord"}
 APPROVE = "Looks good, publish it."  # what the web's approve button sends
 POLL_SECONDS = 3
 WATCH_MINUTES = 15
