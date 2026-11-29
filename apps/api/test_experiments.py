@@ -59,7 +59,7 @@ def two_metrics(watch_low, watch_high):
         {"metric_id": 7, "variants": {"control": {"n": 300, "sum": 30}, "short": {"n": 300, "sum": 60}},
          "inference": {"short": {"lift": 1.0, "ci_low": 0.4, "ci_high": 1.6, "chance_to_win": 0.99}}},
         {"metric_id": 9, "variants": {"control": {"n": 300, "sum": 1200.0}, "short": {"n": 300, "sum": 900.0}},
-         "inference": {"short": {"lift": -0.25, "ci_low": watch_low, "ci_high": watch_high, "chance_to_win": 0.02 if watch_high < 0 else 0.3}}},
+         "inference": {"short": {"lift": -0.25, "ci_low": watch_low, "ci_high": watch_high, "chance_to_win": 0.02 if watch_high < 0 else 0.3}}},  # "more" metric
     ]}}}
 
 
@@ -142,7 +142,9 @@ def test_too_early_follows_flagsmith_exactly():
     assert state_of("occurrence", "more", {"n": 60, "sum": 4}, {"n": 60, "sum": 9}, 0.99) == "too early"
     assert state_of("occurrence", "more", {"n": 50, "sum": 5}, {"n": 50, "sum": 9}, 0.95) == "clearly better"
     assert state_of("sum", "more", {"n": 50, "sum": 0}, {"n": 50, "sum": 0}, 0.04) == "clearly worse"  # no conversion bar for amounts
-    assert state_of("count", "less", {"n": 50, "sum": 9}, {"n": 50, "sum": 3}, 0.02) == "clearly better"  # fewer is better
+    # Flagsmith's chance already follows the direction: a "less is better" metric with fewer events has a HIGH chance
+    assert state_of("count", "less", {"n": 50, "sum": 9}, {"n": 50, "sum": 3}, 0.98) == "clearly better"
+    assert state_of("occurrence", "less", {"n": 113, "sum": 13}, {"n": 87, "sum": 13}, 0.265) == "no clear difference yet"
 
 
 def test_clear_comes_from_flagsmith_chance_not_from_the_range():

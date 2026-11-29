@@ -63,7 +63,9 @@ def state_of(kind: str | None, better: str | None, now: dict, new: dict, chance:
         return "too early"
     if LOSING < chance < WINNING:
         return "no clear difference yet"
-    return "clearly better" if (chance >= WINNING) == (better != "less") else "clearly worse"
+    # Flagsmith's chance to win already follows the metric's direction (for "less is better" metrics it's the
+    # chance the new version is lower), so it is used as it is. Seen live: more form errors → 26% chance to win.
+    return "clearly better" if chance >= WINNING else "clearly worse"
 
 
 def _verdict(n_new: int, n_now: int, chance: float | None, enough: bool = True) -> tuple[str, str]:
@@ -140,7 +142,7 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
     chance = inf.get("chance_to_win")
     # "fewer is better" goals: Flagsmith's chance is for "more", so flip it for the verdict
     enough = ready(metrics[0].get("kind"), now, new)
-    badge, sentence = _verdict(n_new, n_now, (1 - chance) if chance is not None and metrics[0].get("better") == "less" else chance, enough)
+    badge, sentence = _verdict(n_new, n_now, chance, enough)  # chance already follows the goal's direction
 
     every = []
     for i, m in enumerate(metrics):

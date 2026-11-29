@@ -31,7 +31,7 @@ The person picks it: the agent asks one multi-select question, then `setup_exper
 - Experiment `expected_direction`: goal `increase` / `decrease`; watch-outs `not_decrease` / `not_increase` (the hyphenated spellings in the docs are refused).
 - Results come back per metric under `payload.metrics[]` with its `metric_id`, per-version `n` / `sum` / `sum_squares`, and `inference.<variant>.{lift, ci_low, ci_high, chance_to_win}`.
 
-States copy Flagsmith's rules: too early under 50 visitors per version (or 5 conversions for occurrence metrics); clearly better/worse when chance to win is above 95% / below 5%; otherwise "no clear difference yet". `explain_results` turns all of it into a fact sheet for the agent.
+States copy Flagsmith's rules: too early under 50 visitors per version (or 5 conversions for occurrence metrics); clearly better/worse when chance to win is above 95% / below 5%; otherwise "no clear difference yet". **`chance_to_win` already follows the metric's direction** (for a `down` metric it is the chance the new version is *lower*): seen live, more form errors on the new version gave 26%. Use it as it is. `explain_results` turns all of it into a fact sheet for the agent.
 
 ## Visitors in rounds, and snapshots for the charts
 
