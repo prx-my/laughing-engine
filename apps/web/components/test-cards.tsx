@@ -53,7 +53,7 @@ const BADGE: Record<string, string> = {
   "leaning-current": "Leaning current", tied: "Too close to call", untrusted: "Don't trust yet",
 };
 
-function Bars({ now, next }: { now: Side; next: Side }) {
+export function Bars({ now, next }: { now: Side; next: Side }) {
   const max = Math.max(now.rate ?? 0, next.rate ?? 0, 0.0001);
   const row = (name: string, side: Side, cls: string) => (
     <div className="bar-row" title={`${name}: ${side.conversions} of ${side.visitors} visitors (${pct(side.rate, 1)})`}>

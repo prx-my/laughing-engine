@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ProjectResults, type TestRow } from "@/lib/api";
+import { Bars } from "./test-cards";
 
 // A project's results: every test in one table, the chosen test's success rate over time, and
 // Export to PDF (the browser's print, styled for paper). Greyed out until a test has numbers.
@@ -215,7 +216,18 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
                     {chosen.results && <span className={`badge b-${chosen.results.badge}`}>{BADGE[chosen.results.badge]}</span>}
                   </div>
                   {chosen.results && <p className="results-sentence">{chosen.results.sentence}</p>}
-                  <RateChart points={rateOverTime(chosen)} event={chosen.goal ?? "success"} />
+                  {rateOverTime(chosen).length >= 2 ? (
+                    <RateChart points={rateOverTime(chosen)} event={chosen.goal ?? "success"} />
+                  ) : chosen.results?.now && chosen.results?.new && chosen.results.now.visitors + chosen.results.new.visitors > 0 ? (
+                    // one moment in time: compare the two rates; the line over time appears once there are two
+                    <div className="rate-chart">
+                      <p className="small muted">Success rate: share of visitors with “{chosen.goal ?? "success"}”</p>
+                      <Bars now={chosen.results.now} next={chosen.results.new} />
+                      <p className="small muted">The chart over time appears once visitors arrive at different times.</p>
+                    </div>
+                  ) : (
+                    <p className="small muted">The chart fills in as Flagsmith counts visitors.</p>
+                  )}
                   <p className="small muted no-print">
                     <Link href={`/p/${project}/${chosen.chat_slug}`}>Open the chat</Link>
                     {chosen.live_url && <> · <a href={chosen.live_url} target="_blank" rel="noreferrer">Live link</a></>}
