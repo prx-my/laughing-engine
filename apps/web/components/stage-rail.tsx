@@ -1,9 +1,9 @@
 "use client";
 
 import type { Card, Chat } from "@/lib/api";
+import { useId, useState } from "react";
 
-// The journey of one change, at a glance: a thin strip of dots on the right that opens on
-// hover or focus. Every stage is worked out from what's already in the chat (the agent's tool
+// The journey of one change, at a glance. Every stage is worked out from the chat (the agent's tool
 // cards and the chat's status), so the rail can never disagree with the conversation.
 
 type State = "done" | "current" | "todo";
@@ -54,19 +54,25 @@ export function stagesOf(chat: Chat): Stage[] {
 }
 
 export function StageRail({ chat }: { chat: Chat }) {
+  const [open, setOpen] = useState(false);
+  const panel = useId();
   const stages = stagesOf(chat);
   const current = stages.find((s) => s.state === "current");
   const next = stages.find((s) => s.state === "todo");
   const heading = current ? current.label : next ? `Next: ${next.label.toLowerCase()}` : "All done";
 
   return (
-    <aside className="stages" aria-label="Progress of this change" tabIndex={0}>
-      <ol className="stage-dots" aria-hidden>
-        {stages.map((s) => (
-          <li key={s.key} className={`stage-dot ${s.state}`} title={s.label} />
-        ))}
-      </ol>
-      <div className="stage-panel">
+    <aside className="stages" aria-label="Change progress" onKeyDown={(event) => {
+      if (event.key === "Escape") setOpen(false);
+    }}>
+      <button className="stage-trigger" type="button" aria-expanded={open} aria-controls={panel}
+        aria-label={`Progress of this change: ${heading}`} onClick={() => setOpen((value) => !value)}>
+        <span className="stage-dots" aria-hidden="true">
+          {stages.map((s) => <span key={s.key} className={`stage-dot ${s.state}`} title={s.label} />)}
+        </span>
+        <span className="stage-compact" aria-hidden="true">Progress</span>
+      </button>
+      <div className="stage-panel" id={panel} hidden={!open}>
         <p className="label">Progress</p>
         <p className="stage-now">{heading}</p>
         <ol className="stage-list">

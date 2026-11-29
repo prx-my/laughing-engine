@@ -18,6 +18,7 @@ const sharedHosts = (process.env.PUBLIC_URL ?? "")
   .filter((h) => h && !h.startsWith("localhost"));
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   cacheComponents: true,
   allowedDevOrigins: sharedHosts,
   partialPrefetching: true,

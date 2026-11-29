@@ -16,7 +16,7 @@ export default async function ProjectPage({ params }: PageProps<"/p/[slug]">) {
   if (!project) notFound();
 
   return (
-    <div className="app">
+    <div className="app twig-workspace">
       <Rail project={slug} />
       <NewChat key={slug} project={slug} title={project.title} />
     </div>
