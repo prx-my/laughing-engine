@@ -41,3 +41,12 @@ export async function fetchRailAccount(cookie: string) {
   ]);
   return { email: me?.email, whatsapp };
 }
+
+export async function fetchProjectWorkspace(slug: string, cookie: string, hasSession: boolean) {
+  const [project, projects, account] = await Promise.all([
+    fetchProject(slug, cookie),
+    hasSession ? fetchProjects(cookie).catch(() => null) : null,
+    hasSession ? fetchRailAccount(cookie) : undefined,
+  ]);
+  return { project, initialProjects: projects ?? undefined, initialAccount: account };
+}

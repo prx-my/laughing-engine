@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Chat } from "@/components/chat";
 import { Rail } from "@/components/rail";
 import { VisitorRail } from "@/components/share";
-import { fetchProject } from "@/lib/server";
+import { fetchProjectWorkspace } from "@/lib/server";
 
 // Reads the URL and who is looking, so it renders per request.
 export const instant = false;
@@ -14,12 +14,15 @@ export default async function ChatPage({ params }: PageProps<"/home/[slug]/[chat
   const { slug, chat } = await params;
   const id = /-?([0-9a-f]{8})$/.exec(chat)?.[1];
   if (!id) notFound();
-  const project = await fetchProject(slug, (await cookies()).toString());
+  const session = await cookies();
+  const { project, initialProjects, initialAccount } = await fetchProjectWorkspace(slug, session.toString(), session.has("le_session"));
   if (!project) notFound();
 
   return (
     <div className="app twig-workspace twig-open-chat">
-      {project.signed_in ? <Rail project={slug} chat={id} /> : <VisitorRail project={project} chat={id} />}
+      {project.signed_in
+        ? <Rail project={slug} chat={id} initialProjects={initialProjects} initialAccount={initialAccount} />
+        : <VisitorRail project={project} chat={id} />}
       <Chat key={id} chatId={id} project={slug} />
     </div>
   );
