@@ -3,7 +3,7 @@ export const metadata = { title: "Terms · Twigs" };
 // Public (no sign-in): Google's OAuth consent screen links here.
 export default function TermsPage() {
   return (
-    <main className="page">
+    <main className="page twig-legal">
       <h1 className="greeting">Terms</h1>
       <p>By using Twigs you agree to these terms.</p>
       <ul>

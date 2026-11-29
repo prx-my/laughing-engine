@@ -3,7 +3,7 @@ export const metadata = { title: "Privacy · Twigs" };
 // Public (no sign-in): Google's OAuth consent screen links here.
 export default function PrivacyPage() {
   return (
-    <main className="page">
+    <main className="page twig-legal">
       <h1 className="greeting">Privacy</h1>
       <p>Twigs runs A/B tests on your website from a chat. This page says what it keeps and why.</p>
       <h2>What we keep</h2>
