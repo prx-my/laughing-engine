@@ -1,4 +1,5 @@
 node_modules/
+.pnpm-store/
 .next/
 .turbo/
 dist/
@@ -17,3 +18,4 @@ __pycache__/
 .workspaces/
 apps/api/data/
 .local/
+.playwright-mcp/

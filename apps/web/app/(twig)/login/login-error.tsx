@@ -14,7 +14,7 @@ export function LoginError() {
   const code = useSearchParams().get("error");
   if (!code) return null;
   return (
-    <p role="alert" className="form-error">
+    <p role="alert" className="twig-login-error twig-arrive">
       {MESSAGES[code] ?? MESSAGES.failed}
     </p>
   );

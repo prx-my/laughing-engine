@@ -5,14 +5,19 @@ import { createFogRenderer } from "./ivory-fog-renderer";
 
 const FRAME_INTERVAL = 1000 / 30;
 const LAYOUT_TRANSITION_SECONDS = 3.55;
+const LAYOUT_TARGETS = {
+  landing: { home: 0, login: 0 },
+  home: { home: 1, login: 0 },
+  login: { home: 0, login: 1 },
+};
 
-export default function IvoryFogBackground({ layout = "landing" }: { layout?: "landing" | "home" }) {
+export default function IvoryFogBackground({ layout = "landing" }: { layout?: keyof typeof LAYOUT_TARGETS }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const destination = useRef(layout === "home" ? 1 : 0);
+  const destination = useRef(LAYOUT_TARGETS[layout]);
   const sync = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    destination.current = layout === "home" ? 1 : 0;
+    destination.current = LAYOUT_TARGETS[layout];
     sync.current?.();
   }, [layout]);
 
@@ -25,7 +30,7 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: "l
     let frame = 0;
     let lastDraw: number | undefined;
     let elapsed = 0;
-    let layoutProgress = destination.current;
+    const progress = { ...destination.current };
 
     const paint = () => {
       if (!renderer || document.hidden) return;
@@ -33,7 +38,7 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: "l
       const height = canvas.clientHeight;
       if (!width || !height) return;
 
-      renderer.draw(width, height, elapsed, layoutProgress, destination.current);
+      renderer.draw(width, height, elapsed, progress, destination.current);
       canvas.style.visibility = "visible";
     };
 
@@ -44,10 +49,10 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: "l
       const delta = lastDraw === undefined ? FRAME_INTERVAL : now - lastDraw;
       if (delta >= FRAME_INTERVAL - 2) {
         if (lastDraw !== undefined) {
-          const seconds = Math.min(delta, 100) / 1000;
-          elapsed += seconds;
-          const step = seconds / LAYOUT_TRANSITION_SECONDS;
-          layoutProgress += Math.max(-step, Math.min(step, destination.current - layoutProgress));
+          elapsed += Math.min(delta, 100) / 1000;
+          const step = delta / (1000 * LAYOUT_TRANSITION_SECONDS);
+          progress.home += Math.max(-step, Math.min(step, destination.current.home - progress.home));
+          progress.login += Math.max(-step, Math.min(step, destination.current.login - progress.login));
         }
         lastDraw = now;
         paint();
@@ -58,7 +63,7 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: "l
     const syncMotion = () => {
       cancelAnimationFrame(frame);
       lastDraw = undefined;
-      if (motion.matches) layoutProgress = destination.current;
+      if (motion.matches) Object.assign(progress, destination.current);
       if (!renderer || document.hidden) return;
 
       paint();
@@ -120,6 +125,7 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: "l
       }}
     >
       <div className="ivory-fog-home-fallback" style={{ opacity: layout === "home" ? 1 : 0 }} />
+      <div className="ivory-fog-login-fallback" style={{ opacity: layout === "login" ? 1 : 0 }} />
       <canvas
         ref={canvasRef}
         style={{ display: "block", position: "relative", width: "100%", height: "100%", visibility: "hidden" }}

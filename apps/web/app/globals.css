@@ -76,12 +76,6 @@ a { color: inherit; }
 .chip:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
 .chip:disabled { cursor: default; opacity: 0.5; }
 
-/* login */
-.login { max-width: 22.5rem; margin: 0 auto; padding: 18vh var(--gutter) 0; }
-.login .lede { color: var(--muted); margin: calc(var(--space-6) * -1) 0 var(--space-8); }
-.login .btn { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
-.form-error { color: var(--danger); margin-top: var(--space-4); }
-
 /* scroll areas: scroll by wheel, touch or keys, with no visible scrollbar */
 .scroll-slim { overscroll-behavior: contain; scrollbar-width: none; }
 .scroll-slim::-webkit-scrollbar { display: none; }

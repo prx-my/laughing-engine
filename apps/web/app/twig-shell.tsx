@@ -34,7 +34,9 @@ export default function TwigShell({ children }: { children: ReactNode }) {
   const [pending, startTransition] = useTransition();
   const leaving = navigation?.from === pathname;
   const workspace = isWorkspace(pathname);
-  const fogLayout = isWorkspace(leaving ? navigation.to : pathname) ? "home" : "landing";
+  const destination = leaving ? navigation.to : pathname;
+  const fogLayout = isWorkspace(destination) ? "home" : destination === "/login" ? "login" : "landing";
+  const loginScene = pathname === "/login" || fogLayout === "login";
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -61,7 +63,7 @@ export default function TwigShell({ children }: { children: ReactNode }) {
 
   return (
     <TwigNavigation.Provider value={{ navigate }}>
-      <div className="twig-stage">
+      <div className="twig-stage" data-login-scene={loginScene ? "" : undefined}>
         <div className="twig-atmosphere" aria-hidden="true">
           <IvoryFogBackground layout={fogLayout} />
         </div>

@@ -24,7 +24,7 @@ export default async function Home() {
 
   return (
     <main className="twig-hero" aria-labelledby="twig-title">
-      <header className="twig-landing-header">
+      <header className="twig-landing-header twig-arrive">
         <TwigLink href="/" className="twig-brand">Twig</TwigLink>
         <TwigLink href="/login" className="twig-text-link twig-header-action">Sign in</TwigLink>
       </header>

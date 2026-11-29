@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 export default function TwigTitle({ text, id, className, tone = "gold" }: {
-  text: string;
+  text: ReactNode;
   id: string;
   className: string;
-  tone?: "gold" | "ivory";
+  tone?: "gold" | "ivory" | "ink";
 }) {
   return (
     <h1 id={id} className={className}>

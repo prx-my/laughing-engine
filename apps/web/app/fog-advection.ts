@@ -10,6 +10,7 @@ const fragmentSource = `
   uniform float passage;
   uniform float destination;
   uniform float aspect;
+  uniform bool vertical;
 
   vec2 vortex(vec2 point, vec2 center, float radius, float spin) {
     vec2 offset = (point - center) * vec2(aspect, 1.0);
@@ -23,7 +24,8 @@ const fragmentSource = `
 
   void main() {
     bool forward = destination > 0.5;
-    vec2 point = forward ? uv : vec2(1.0 - uv.x, uv.y);
+    vec2 point = vertical ? 1.0 - uv.yx : uv;
+    if (!forward) point.x = 1.0 - point.x;
     float sweep = smoothstep(0.02, 0.85, passage);
     float front = mix(1.05, -0.16, sweep);
     float center = clamp(front, 0.12, 0.92);
@@ -34,6 +36,7 @@ const fragmentSource = `
     velocity += vortex(point, vec2(center - 0.074, 0.76 - 0.09 * sin(passage * 4.0)), 0.29, -3.6);
     velocity += vortex(point, vec2(center + 0.19, 0.58), 0.21, 2.0);
     if (!forward) velocity.x *= -1.0;
+    if (vertical) velocity = -velocity.yx;
 
     // Backtrace into the previous frame so the pigment keeps its shape as it moves.
     vec2 source = uv - velocity * delta;
@@ -85,7 +88,7 @@ function createTarget(gl: WebGLRenderingContext) {
   return null;
 }
 
-export function createFogAdvection(gl: WebGLRenderingContext, vertex: WebGLShader) {
+export function createFogAdvection(gl: WebGLRenderingContext, vertex: WebGLShader, direction: "horizontal" | "vertical") {
   const fragment = compileFogShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const program = gl.createProgram();
   if (fragment && program) {
@@ -123,6 +126,7 @@ export function createFogAdvection(gl: WebGLRenderingContext, vertex: WebGLShade
   const viewportAspect = gl.getUniformLocation(program, "aspect");
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "previousDye"), 0);
+  gl.uniform1i(gl.getUniformLocation(program, "vertical"), direction === "vertical" ? 1 : 0);
 
   let read = 0;
   let precedingTime = 0;
@@ -155,7 +159,7 @@ export function createFogAdvection(gl: WebGLRenderingContext, vertex: WebGLShade
         gl.uniform1f(delta, step);
         gl.uniform1f(passage, goal === 1 ? progress : 1 - progress);
         gl.uniform1f(destination, goal);
-        gl.uniform1f(viewportAspect, Math.max(0.65, aspect));
+        gl.uniform1f(viewportAspect, Math.max(0.65, direction === "vertical" ? 1 / aspect : aspect));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         read = write;
       }

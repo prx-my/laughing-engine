@@ -15,10 +15,14 @@ const fragmentSource = `
   varying vec2 uv;
   uniform vec2 viewport;
   uniform float seconds;
-  uniform float layoutProgress;
-  uniform float layoutTarget;
-  uniform bool hasDye;
-  uniform sampler2D dyeField;
+  uniform float homeProgress;
+  uniform float homeTarget;
+  uniform float loginProgress;
+  uniform float loginTarget;
+  uniform bool hasHomeDye;
+  uniform bool hasLoginDye;
+  uniform sampler2D homeDye;
+  uniform sampler2D loginDye;
 
   float hash(vec2 p) {
     vec3 n = fract(vec3(p.xyx) * 0.1031);
@@ -66,22 +70,30 @@ const fragmentSource = `
     return (1.0 - smoothstep(radius * 0.20, radius * 1.85, distance)) * intensity;
   }
 
+  float fogMix(float progress, float target, bool hasDye, sampler2D dyeField) {
+    if (!hasDye) return smoothstep(0.0, 1.0, progress);
+
+    float dye = texture2D(dyeField, vec2(uv.x, 1.0 - uv.y)).r;
+    float passage = target > 0.5 ? progress : 1.0 - progress;
+    return mix(dye, target, smoothstep(0.80, 1.0, passage));
+  }
+
+  float fogBlend(float mixing, float infusion, float body, float silk) {
+    return clamp(mixing + infusion * ((body - 0.5) * 0.19 + (silk - 0.5) * 0.13), 0.0, 1.0);
+  }
+
   void main() {
     float aspect = viewport.x / viewport.y;
-    float phase = smoothstep(0.0, 1.0, layoutProgress);
-    float mixing = phase;
-    if (hasDye) {
-      float dye = texture2D(dyeField, vec2(uv.x, 1.0 - uv.y)).r;
-      float passage = layoutTarget > 0.5 ? layoutProgress : 1.0 - layoutProgress;
-      mixing = mix(dye, layoutTarget, smoothstep(0.80, 1.0, passage));
-    }
-    float infusion = 4.0 * mixing * (1.0 - mixing);
+    float homeMixing = fogMix(homeProgress, homeTarget, hasHomeDye, homeDye);
+    float loginMixing = fogMix(loginProgress, loginTarget, hasLoginDye, loginDye);
+    float homeInfusion = 4.0 * homeMixing * (1.0 - homeMixing);
+    float loginInfusion = 4.0 * loginMixing * (1.0 - loginMixing);
     vec2 drift = vec2(-0.023, 0.010) * seconds;
     vec2 space = uv * vec2(mix(1.03, 1.76, smoothstep(0.55, 1.85, aspect)), 1.0);
     vec2 curl = vec2(fog(space * 1.75 + drift * 0.53 + 7.2),
                      fog(space * 1.60 - drift * 0.68 + 23.4)) - 0.5;
     // The ambient fog bends locally where the two pigments meet.
-    space += infusion * curl * 0.32;
+    space += max(homeInfusion, loginInfusion) * curl * 0.32;
     float body = fog(space * 2.47 + curl * 1.43 + drift + vec2(12.1, 8.4));
 
     // Stretch a second moving field along the diagonal of the light.
@@ -103,17 +115,42 @@ const fragmentSource = `
     light = clamp(light, 0.0, 0.975);
 
     vec3 color = ivoryPalette(light);
-    if (phase > 0.0) {
-      float seam = uv.x + (body - 0.5) * (0.094 + 0.20 * infusion) + (silk - 0.5) * 0.065;
+    if (homeProgress > 0.0) {
+      float seam = uv.x + (body - 0.5) * (0.094 + 0.20 * homeInfusion) + (silk - 0.5) * 0.065;
       float ivorySide = smoothstep(0.107, 0.285, seam);
       vec3 brown = ivoryPalette(0.105 + body * 0.19 + silk * 0.063);
       float haze = clamp(0.63 + (body - 0.5) * 0.80 + (silk - 0.5) * 0.44 + glow * 0.14, 0.0, 1.0);
       vec3 ivory = mix(vec3(0.926, 0.854, 0.736), vec3(0.998, 0.979, 0.932), haze);
       vec3 home = mix(brown, ivory, ivorySide);
-      float blend = clamp(mixing + infusion * ((body - 0.5) * 0.19 + (silk - 0.5) * 0.13), 0.0, 1.0);
+      float blend = fogBlend(homeMixing, homeInfusion, body, silk);
       color = mix(color, home, blend);
       light = mix(light, mix(0.23, 0.9, ivorySide), blend);
     }
+
+    if (loginProgress > 0.0) {
+      // Use the broad fog folds and finer wisps to shape the edge above the footer.
+      float seam = uv.y + (body - 0.5) * (0.22 + 0.20 * loginInfusion)
+                 + (silk - 0.5) * 0.085 + curl.y * 0.20;
+      float edge = 2.0 / 3.0;
+      float feather = mix(0.078, 0.116, body);
+      float ivorySide = 1.0 - smoothstep(edge - feather, edge + feather, seam);
+      float diffusion = (1.0 - smoothstep(0.04, 0.24, edge - seam)) * ivorySide;
+
+      vec3 tan = vec3(0.862, 0.739, 0.593);
+      vec3 paperIvory = vec3(0.985, 0.953, 0.889);
+      float haze = (body - 0.52) * 0.11 + (silk - 0.5) * 0.06;
+      float warmth = diffusion * 0.52;
+      vec3 ivory = mix(paperIvory + vec3(haze), tan, clamp(warmth, 0.0, 1.0));
+      float footLight = (1.0 - smoothstep(0.65, 1.01, uv.y))
+                      * (0.10 + uv.x * 0.18 + body * 0.13);
+      vec3 brown = mix(vec3(0.096, 0.060, 0.043), vec3(0.270, 0.169, 0.110), footLight * 1.55);
+      brown += (body - 0.5) * 0.047 + (silk - 0.5) * 0.021;
+
+      float blend = fogBlend(loginMixing, loginInfusion, body, silk);
+      color = mix(color, mix(brown, ivory, ivorySide), blend);
+      light = mix(light, mix(0.18, 0.88, ivorySide), blend);
+    }
+
     vec2 dustPosition = uv * vec2(aspect, 1.0);
     float dust = motes(dustPosition, 16.0, vec2(-0.064, 0.026), 13.7);
     dust += 0.52 * motes(dustPosition, 28.0, vec2(-0.097, 0.037), 84.2);
@@ -165,7 +202,8 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
     return null;
   }
 
-  const flow = createFogAdvection(gl, vertex);
+  const homeFlow = createFogAdvection(gl, vertex, "horizontal");
+  const loginFlow = createFogAdvection(gl, vertex, "vertical");
   gl.deleteShader(vertex);
 
   gl.useProgram(program);
@@ -173,7 +211,8 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
   gl.bindTexture(gl.TEXTURE_2D, emptyDye);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.uniform1i(gl.getUniformLocation(program, "dyeField"), 0);
+  gl.uniform1i(gl.getUniformLocation(program, "homeDye"), 0);
+  gl.uniform1i(gl.getUniformLocation(program, "loginDye"), 1);
   gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const position = gl.getAttribLocation(program, "position");
@@ -182,12 +221,15 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
 
   const viewport = gl.getUniformLocation(program, "viewport");
   const time = gl.getUniformLocation(program, "seconds");
-  const layout = gl.getUniformLocation(program, "layoutProgress");
-  const target = gl.getUniformLocation(program, "layoutTarget");
-  const hasDye = gl.getUniformLocation(program, "hasDye");
+  const home = gl.getUniformLocation(program, "homeProgress");
+  const homeGoal = gl.getUniformLocation(program, "homeTarget");
+  const login = gl.getUniformLocation(program, "loginProgress");
+  const loginGoal = gl.getUniformLocation(program, "loginTarget");
+  const hasHomeDye = gl.getUniformLocation(program, "hasHomeDye");
+  const hasLoginDye = gl.getUniformLocation(program, "hasLoginDye");
 
   return {
-    draw(width: number, height: number, seconds: number, layoutProgress: number, layoutTarget: number) {
+    draw(width: number, height: number, seconds: number, progress: { home: number; login: number }, target: { home: number; login: number }) {
       const scale = Math.min(window.devicePixelRatio || 1, 1.15, Math.sqrt(MAX_PIXELS / (width * height)));
       const pixelWidth = Math.max(1, Math.round(width * scale));
       const pixelHeight = Math.max(1, Math.round(height * scale));
@@ -197,19 +239,28 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
         canvas.height = pixelHeight;
       }
 
-      const dye = flow?.advance(seconds, layoutProgress, layoutTarget, width / height);
+      const aspect = width / height;
+      const homeDye = homeFlow?.advance(seconds, progress.home, target.home, aspect);
+      const loginDye = loginFlow?.advance(seconds, progress.login, target.login, aspect);
       gl.useProgram(program);
-      gl.bindTexture(gl.TEXTURE_2D, dye ?? emptyDye);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, homeDye ?? emptyDye);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, loginDye ?? emptyDye);
       gl.viewport(0, 0, pixelWidth, pixelHeight);
       gl.uniform2f(viewport, width, height);
       gl.uniform1f(time, seconds);
-      gl.uniform1f(layout, layoutProgress);
-      gl.uniform1f(target, layoutTarget);
-      gl.uniform1i(hasDye, dye ? 1 : 0);
+      gl.uniform1f(home, progress.home);
+      gl.uniform1f(homeGoal, target.home);
+      gl.uniform1f(login, progress.login);
+      gl.uniform1f(loginGoal, target.login);
+      gl.uniform1i(hasHomeDye, homeDye ? 1 : 0);
+      gl.uniform1i(hasLoginDye, loginDye ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
-      flow?.dispose();
+      homeFlow?.dispose();
+      loginFlow?.dispose();
       gl.deleteProgram(program);
       gl.deleteBuffer(triangle);
       gl.deleteTexture(emptyDye);
