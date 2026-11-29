@@ -320,3 +320,28 @@
   .twig-workspace :is(.rail-fold, .rail-new, .stage-panel) { transition: none; }
   .twig-workspace .stage-dot.current { animation: none; }
 }
+
+/* top bar: every button the same pill (height, shape, type); Share is the filled one */
+.twig-workspace .pagebar :is(.rail-link, .share-button) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font: 500 0.8125rem/1 var(--font-sans), sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.twig-workspace .pagebar .rail-link { background: var(--chat-paper, var(--surface-active)); color: var(--ink); }
+.twig-workspace .pagebar .rail-link:hover { background: var(--surface-active); }
+.twig-workspace .pagebar .share-button { font-weight: 600; }
+.twig-workspace .stage-compact {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font: 500 0.8125rem/2.25rem var(--font-sans), sans-serif;
+  white-space: nowrap;
+}
