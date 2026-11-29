@@ -11,7 +11,7 @@ export default function ConnectPage() {
     <div className="app twig-workspace">
       <Rail />
       <main className="main">
-        <div className="pagebar"><span className="muted">Connections</span></div>
+        <div className="pagebar" aria-hidden="true" />
         <div className="scroll scroll-slim">
           <div className="page">
             <h1 className="greeting">Connections</h1>
