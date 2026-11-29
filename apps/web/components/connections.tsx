@@ -313,7 +313,7 @@ function VercelRow() {
         <div key={p.project} className="connect-store">
           <span>
             <span className={`connect-state${p.error ? "" : " on"}`}>{p.error ? "Needs attention" : "Linked"}</span> {p.title}
-            {p.vercel_project && <span className="muted"> → {p.vercel_project}</span>}
+            {p.vercel_project && <span className="muted"> (Vercel project “{p.vercel_project}”)</span>}
           </span>
           {p.error && <span className="connect-note">{p.error}</span>}
         </div>

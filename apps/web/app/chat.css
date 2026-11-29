@@ -69,7 +69,7 @@ body:has(.app) { overflow: hidden; }
 
 /* what the agent did: one quiet mono line per tool */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
-.step { display: flex; gap: var(--space-2); align-items: baseline; font: 400 var(--text-xs)/1.5 var(--font-mono), monospace; color: var(--muted); min-width: 0; }
+.step { display: flex; gap: var(--space-2); align-items: center; font: 400 var(--text-sm)/1.5 var(--font-sans), sans-serif; color: var(--muted); min-width: 0; }
 .step b { font-weight: 500; color: var(--ink); text-transform: lowercase; flex-shrink: 0; }
 .step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step.failed b { color: var(--danger); }
@@ -111,7 +111,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .notice.ok { color: var(--ink); }
 .notice.ok::before { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: var(--space-2); border-radius: 50%; background: var(--fresh); }
 .tag { display: inline-block; white-space: nowrap; margin-left: var(--space-2); padding: 1px var(--space-2); border: 1px solid var(--hairline); border-radius: var(--radius-pill);
-  font: 400 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: middle; }
+  font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted); vertical-align: middle; }
 
 /* connections (after recruit) */
 .connect-lede { color: var(--muted); max-width: var(--measure-text); }
@@ -120,8 +120,10 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .connect-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--hairline); }
 .connect-item strong { display: block; font-weight: 600; }
 .connect-actions-row { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
-.connect-state { font: 400 var(--text-xs) var(--font-mono), monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-.connect-state.on { color: var(--fresh); }
+.connect-state { display: inline-flex; align-items: center; gap: var(--space-1); font: 500 var(--text-sm) var(--font-sans), sans-serif; color: var(--muted); white-space: nowrap; }
+.connect-state::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--hairline); }
+.connect-state.on { color: var(--ink); }
+.connect-state.on::before { background: var(--fresh); }
 .connect-field { font: 400 var(--text-sm) var(--font-sans), sans-serif; padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--ground); color: var(--ink); min-width: 0; }
 .connect-store { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-2); }
 .connect-code { font: 600 var(--text-md) var(--font-mono), monospace; letter-spacing: 0.2em; color: var(--ink); }
@@ -168,15 +170,19 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .chat-item { padding-block: var(--space-1); }
 .chat-item .rail-title { font-size: var(--text-sm); color: var(--muted); }
 .chat-item[aria-current="page"] .rail-title, .chat-item:hover .rail-title { color: var(--ink); }
-.chat-status { font: 400 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.chat-status { font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted); }
 .chat-status.published { color: var(--fresh); }
 .crumbs span { margin: 0 var(--space-1); }
 
 /* tool steps, folded away: the person sees the conversation and the cards */
-.steps-box summary { cursor: pointer; width: fit-content; font: 400 var(--text-xs) var(--font-mono), monospace; color: var(--muted); list-style: none; }
+/* what the agent did this turn: one quiet line that opens to the steps */
+.steps-box summary { cursor: pointer; width: fit-content; display: inline-flex; align-items: center; gap: var(--space-2);
+  font: 400 var(--text-sm) var(--font-sans), sans-serif; color: var(--muted); list-style: none; }
+.steps-box summary:hover { color: var(--ink); }
 .steps-box summary::-webkit-details-marker { display: none; }
-.steps-box summary::before { content: "▸ "; }
-.steps-box[open] summary::before { content: "▾ "; }
+.steps-box summary::before { content: ""; width: 0.4rem; height: 0.4rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg); transition: transform 0.15s var(--ease); }
+.steps-box[open] summary::before { transform: rotate(45deg); }
 .steps-box .steps { margin-top: var(--space-2); }
 
 /* preview card: before/after screenshots */
@@ -227,11 +233,13 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .card.test { --s1: #2a78d6; --s2: #eb6834; }
 .results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .results-sentence { font: 400 var(--text-xl)/1.25 var(--font-serif), Georgia, serif; }
-.badge { font: 500 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px var(--space-2);
-  border: 1px solid var(--hairline); border-radius: var(--radius-pill); color: var(--ink); white-space: nowrap; }
-.badge::before { content: "● "; color: var(--muted); }
-.badge.b-winner::before { color: var(--fresh); }
-.badge.b-untrusted::before, .badge.b-loser::before { color: var(--danger); }
+/* a verdict: a coloured dot carries the state, the words say it (never colour alone) */
+.badge { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 var(--text-sm) var(--font-sans), sans-serif; padding: 3px var(--space-3);
+  border-radius: var(--radius-pill); background: var(--surface-hover); color: var(--ink); white-space: nowrap; }
+.badge::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--muted); opacity: 0.6; }
+.badge.b-winner::before { background: var(--fresh); opacity: 1; }
+.badge.b-leaning::before, .badge.b-careful::before { background: #d9a21b; opacity: 1; }
+.badge.b-untrusted::before, .badge.b-loser::before { background: var(--danger); opacity: 1; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
 .tiles > div { display: grid; gap: var(--space-0); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .tiles dt { font-size: var(--text-xs); color: var(--muted); }
@@ -267,7 +275,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
   display: grid; place-items: center; transition: background 0.15s, border-color 0.15s; }
 .q-option.on .q-check { background: var(--ink); border-color: var(--ink); }
 .q-option.on .q-check::after { content: ""; width: 0.3rem; height: 0.55rem; border: solid var(--ground); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
-.q-main { font: 500 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+.q-main { font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted);
   padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-hover); }
 .q-desc { font-size: var(--text-sm); color: var(--muted); }
 .q-own { display: flex; gap: var(--space-2); }

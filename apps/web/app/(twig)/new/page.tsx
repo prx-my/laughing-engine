@@ -11,7 +11,7 @@ export default function NewProjectPage() {
         <div className="pagebar"><span className="muted">New project</span></div>
         <div className="scroll scroll-slim">
           <div className="page">
-            <h1 className="greeting">Pick a <em>repo</em></h1>
+            <h1 className="greeting">Pick a repo</h1>
             <Suspense><GitHubNotice /></Suspense>
             <RepoPicker />
           </div>

@@ -38,7 +38,7 @@ export function stagesOf(chat: Chat): Stage[] {
     { key: "building", label: "Making the change", state: building, detail: building === "done" ? "Done on its own copy of your site" : "In its own copy; your real site isn't touched" },
     {
       key: "preview", label: "Preview", state: preview,
-      detail: n ? `${n === 1 ? "1 version" : `${n} versions`} shown${preview === "current" && !chat.busy ? " · waiting for you" : ""}` : "Before/after pictures appear here",
+      detail: n ? `${n === 1 ? "1 version" : `${n} versions`} shown${preview === "current" && !chat.busy ? ", waiting for you" : ""}` : "Before/after pictures appear here",
     },
     {
       key: "live", label: "Live preview link", state: live,
@@ -46,7 +46,7 @@ export function stagesOf(chat: Chat): Stage[] {
     },
     {
       key: "experiment", label: "Test with visitors", state: test,
-      detail: results?.chance_to_win != null ? `New version ${Math.round(results.chance_to_win * 100)}% likely better` : running ? "Running · half your visitors see the new version" : "Half your visitors see the new version",
+      detail: results?.chance_to_win != null ? `New version ${Math.round(results.chance_to_win * 100)}% likely better` : running ? "Running: half your visitors see the new version" : "Half your visitors see the new version",
     },
     { key: "winner", label: "Pick the winner", state: shipped ? "done" : results?.badge === "winner" || results?.badge === "loser" ? "current" : "todo",
       detail: shipped ? (shipped.winner === "new" ? "New version kept for everyone" : "Current version kept") : "Keep the version that does better" },

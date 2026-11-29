@@ -39,7 +39,7 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
   return (
     <figure className="card preview">
       <div className="preview-head">
-        <p className="label">Preview{card.path && card.path !== "/" ? ` · ${card.path}` : ""}</p>
+        <p className="label">{card.path && card.path !== "/" ? `Preview of ${card.path}` : "Preview"}</p>
         <div className="seg" role="group" aria-label="Screen size">
           {(["mobile", "desktop"] as const).map((s) => (
             <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}>{s === "desktop" ? "Desktop" : "Phone"}</button>
@@ -50,8 +50,8 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
       <div className={`shots ${size}`}>
         {(["before", "after"] as const).map((side, i) => (
           <div key={side} className="shot">
-            <a className="label" href={card.shots![side][size]} target="_blank" rel="noreferrer" title="Open full size">
-              {side === "before" ? "Now" : "New version"} ↗
+            <a className="label" href={card.shots![side][size]} target="_blank" rel="noreferrer" title="Open the full-size picture">
+              {side === "before" ? "Now" : "New version"}
             </a>
             <div className="shot-frame scroll-slim" ref={(el) => { frames.current[i] = el; }} onScroll={() => follow(i)}
               tabIndex={0} aria-label={`${side === "before" ? "Current" : "New"} ${size} screenshot, scrolls`}>

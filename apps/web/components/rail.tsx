@@ -96,10 +96,10 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
         )}
         <div className="rail-foot">
           <Link href="/connect" className="rail-link" title={folded ? "Connections" : undefined}>
-            {folded ? "⌁" : gh?.connected ? `GitHub · @${gh.login}` : "Connect GitHub"}
+            {folded ? "⌁" : gh?.connected ? `GitHub: @${gh.login}` : "Connect GitHub"}
           </Link>
           {!folded && wa?.configured && (
-            <Link href="/connect" className="rail-link">{wa.connected ? `WhatsApp · ${wa.phone}` : "Connect WhatsApp"}</Link>
+            <Link href="/connect" className="rail-link">{wa.connected ? `WhatsApp: ${wa.phone}` : "Connect WhatsApp"}</Link>
           )}
           {!folded && me && <span className="rail-who" title={me.email}>{me.email}</span>}
           <a href="/auth/logout" className="rail-link" title={folded ? "Sign out" : undefined}>

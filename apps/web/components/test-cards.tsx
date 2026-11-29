@@ -43,7 +43,7 @@ function Counting({ metrics, goal }: { metrics?: MetricName[]; goal?: string }) 
   return (
     <dl className="counting">
       <div><dt>Main goal</dt><dd>{main}</dd></div>
-      {watch.length > 0 && <div><dt>Keeping an eye on</dt><dd>{watch.join(" · ")}</dd></div>}
+      {watch.length > 0 && <div><dt>Keeping an eye on</dt><dd>{watch.join(", ")}</dd></div>}
     </dl>
   );
 }
@@ -73,7 +73,7 @@ export function RoundsBar({ rounds }: { rounds: Rounds }) {
       aria-label={`${rounds.sent} of ${rounds.total} rounds of visitors in`}>
       {Array.from({ length: rounds.total }, (_, i) => <span key={i} className={i < rounds.sent ? "in" : ""} />)}
       <span className="rounds-note">
-        {rounds.sent >= rounds.total ? "All visitors are in" : `${rounds.sent} of ${rounds.total} rounds in${rounds.next_in_minutes ? ` · next in about ${rounds.next_in_minutes} min` : ""}`}
+        {rounds.sent >= rounds.total ? "All visitors are in" : `${rounds.sent} of ${rounds.total} rounds in${rounds.next_in_minutes ? `, next in about ${rounds.next_in_minutes} min` : ""}`}
       </span>
     </div>
   );

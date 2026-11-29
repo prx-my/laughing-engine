@@ -56,7 +56,8 @@ p { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-.label { font: 400 var(--text-xs) var(--font-mono), monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+/* small headings on cards: quiet sentence case, not shouted all-caps */
+.label { font: 500 var(--text-sm) var(--font-sans), sans-serif; letter-spacing: 0; color: var(--muted); }
 .muted { color: var(--muted); }
 .small { font-size: var(--text-sm); }
 .display { font: 400 var(--text-display)/1.1 var(--font-serif), Georgia, serif; letter-spacing: -0.02em; margin: 0 0 var(--space-10); }

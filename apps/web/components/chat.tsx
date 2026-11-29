@@ -43,7 +43,8 @@ function Steps({ tools }: { tools: Tool[] }) {
       if (t.status !== "completed") last.status = t.status;
     } else rows.push({ label: t.label, status: t.status, n: 1 });
   }
-  const summary = [...new Set(rows.map((r) => r.label))].join(" · ");
+  const kinds = [...new Set(rows.map((r) => r.label))];
+  const summary = kinds.map((k, i) => (i === 0 ? k : k.charAt(0).toLowerCase() + k.slice(1))).join(", ");
   return (
     <details className="steps-box">
       <summary>{summary}</summary>
@@ -57,6 +58,29 @@ function Steps({ tools }: { tools: Tool[] }) {
       </ul>
     </details>
   );
+}
+
+// opencode sends each small step as its own message; fold step-only messages into the next one
+// that says or shows something, so a turn reads as one line of steps, then the reply.
+function foldSteps(messages: Message[]): Message[] {
+  const out: Message[] = [];
+  let carry: Tool[] = [];
+  for (const m of messages) {
+    const stepsOnly = m.who === "bot" && !m.text && !m.cards?.length && !m.error;
+    if (stepsOnly) {
+      carry = [...carry, ...(m.tools ?? [])];
+      continue;
+    }
+    if (m.who === "bot" && carry.length) {
+      out.push({ ...m, tools: [...carry, ...(m.tools ?? [])] });
+    } else {
+      if (carry.length) out.push({ id: `steps-${out.length}`, who: "bot", text: "", tools: carry });
+      out.push(m);
+    }
+    carry = [];
+  }
+  if (carry.length) out.push({ id: "steps-tail", who: "bot", text: "", tools: carry });
+  return out;
 }
 
 function Composer({ value, onChange, onSend, onStop, busy, sending, placeholder, err, disabled, inputRef }: {
@@ -127,8 +151,8 @@ export function NewChat({ project, title }: { project: string; title: string }) 
   return (
     <main className="main">
       <div className="pagebar"><span className="muted">{title}</span></div>
-      <div className="center">
-        <h1 className="greeting">What should we <em>change</em>?</h1>
+      <div className="center scroll-slim">
+        <h1 className="greeting">What should we change?</h1>
         <Composer value={text} onChange={setText} onSend={() => void start()} busy={false} sending={sending}
           placeholder={sending ? "Getting a fresh copy of your site ready…" : "Describe a change in your own words…"} err={err} />
         <ul className="suggestions">
@@ -279,13 +303,13 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     <main className="main">
       <div className="pagebar">
         <span className="muted crumbs">{meta ? <>{meta.project_title} <span aria-hidden>/</span> {meta.title}</> : " "}</span>
-        {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Live preview ↗</a>}
+        {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
       </div>
       <div className="scroll scroll-slim" ref={box}>
         <div className="thread" aria-live="polite">
           {!loaded && <p className="thinking">Loading</p>}
           {meta && !canWrite && <p className="notice">You&apos;re viewing {meta.owner}&apos;s chat. Only they can reply.</p>}
-          {chat.messages.map((m) =>
+          {foldSteps(chat.messages).map((m) =>
             m.who === "you" ? (
               <p key={m.id} className="you"><Text text={m.text} /></p>
             ) : (
