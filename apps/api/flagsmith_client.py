@@ -94,6 +94,8 @@ class Flagsmith:
     async def refresh(self, env_key: str, experiment_id: int) -> bool:
         """Ask Flagsmith to recalculate the results (allowed once every 5 minutes)."""
         resp = await self.http.post(f"/environments/{env_key}/experiments/{experiment_id}/results/refresh/")
+        # the enrollment-over-time graph on Flagsmith's dashboard is computed separately; keep it in step
+        await self.http.post(f"/environments/{env_key}/experiments/{experiment_id}/exposures/refresh/")
         return resp.status_code < 400
 
     async def complete(self, env_key: str, experiment_id: int, variation_id: int | None) -> dict:

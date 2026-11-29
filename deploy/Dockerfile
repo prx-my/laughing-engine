@@ -20,4 +20,9 @@ RUN cd apps/api && uv sync --frozen --no-dev && uv run --no-dev playwright insta
 COPY . .
 RUN pnpm --filter web build
 
+# Flagsmith's own dashboard (read-only for shared links): just its built files (~10 MB without debug maps),
+# copied out of the official image. Keep the version in step with VERSION in apps/api/flagsmith_dashboard.py.
+COPY --from=flagsmith/flagsmith-frontend:2.295.2 /srv/bt/public/static /app/flagsmith-dashboard/static
+RUN find /app/flagsmith-dashboard -name "*.map" -delete
+
 CMD ["bash", "deploy/start.sh"]

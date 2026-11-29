@@ -22,6 +22,7 @@ from statistics import NormalDist
 import mcp_server
 from db import DB
 from flagsmith_client import Flagsmith, simulate
+from flagsmith_dashboard import experiment_url
 
 FLAG_NAME = re.compile(r"^[a-z0-9_]{2,40}$")
 EVENT_NAME = re.compile(r"^[A-Za-z0-9_.-]{2,60}$")
@@ -639,9 +640,8 @@ class ExperimentTools:
             out.update(state="working", headline="Setting up the test in Flagsmith")
             return out
         env = self.db.flagsmith_env(self.db.chat(chat_id)["project"]) if self.fs else None
-        if env:  # the flag in the team's Flagsmith dashboard
-            out["dashboard_url"] = (f"https://app.flagsmith.com/project/{self.fs.project_id}/environment/"
-                                    f"{env['environment_key']}/features?search={exp['flag']}")
+        if env:  # this test on Flagsmith's own dashboard, read-only for anyone (flagsmith_dashboard.py)
+            out["dashboard_url"] = experiment_url(self.fs.project_id, env["environment_key"], exp.get("experiment_id"))
         if exp["status"] == "ready":
             out.update(state="waiting", headline="Test ready in Flagsmith. It starts when you say so", can_start=True)
             return out

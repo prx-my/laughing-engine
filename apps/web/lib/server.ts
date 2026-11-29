@@ -10,6 +10,13 @@ export async function fetchProject(slug: string, cookie: string): Promise<Public
   return res.json();
 }
 
+/** Where a chat's test is on Flagsmith's own (read-only, shared) dashboard; null before there's a test. */
+export async function fetchFlagsmithUrl(chatId: string, cookie: string): Promise<string | null> {
+  const res = await fetch(`${API}/api/chats/${encodeURIComponent(chatId)}/dashboard`, { headers: { cookie }, cache: "no-store" });
+  if (!res.ok) return null;
+  return ((await res.json()) as { flagsmith_url?: string | null }).flagsmith_url ?? null;
+}
+
 /** The signed-in user's projects, read server-side with their cookie. null = not signed in. */
 export async function fetchProjects(cookie: string): Promise<Project[] | null> {
   const res = await fetch(`${API}/api/projects`, { headers: { cookie }, cache: "no-store" });

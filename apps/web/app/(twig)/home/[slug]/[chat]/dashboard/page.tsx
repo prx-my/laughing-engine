@@ -1,22 +1,26 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChatDashboard } from "@/components/chat-dashboard";
 import { Rail } from "@/components/rail";
 import { VisitorRail } from "@/components/share";
-import { fetchProject } from "@/lib/server";
+import { fetchFlagsmithUrl, fetchProject } from "@/lib/server";
 
 export const metadata: Metadata = { title: "Live test · Twig" };
 
 // Reads the URL and who is looking, so it renders per request.
 export const instant = false;
 
-/** One chat's test, live from Flagsmith: /home/<project>/<chat>/dashboard. Anyone with the link can see it. */
+/** One chat's test: /home/<project>/<chat>/dashboard opens it on Flagsmith's own dashboard (read-only, anyone
+ *  with the link). Before the chat has a test, it says so here. */
 export default async function DashboardPage({ params }: PageProps<"/home/[slug]/[chat]/dashboard">) {
   const { slug, chat } = await params;
   const id = /-?([0-9a-f]{8})$/.exec(chat)?.[1];
   if (!id) notFound();
-  const project = await fetchProject(slug, (await cookies()).toString());
+  const cookie = (await cookies()).toString();
+  const flagsmith = await fetchFlagsmithUrl(id, cookie);
+  if (flagsmith) redirect(flagsmith);
+  const project = await fetchProject(slug, cookie);
   if (!project) notFound();
   return (
     <div className="app twig-workspace">

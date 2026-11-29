@@ -398,7 +398,8 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         flagsmith = experiments.status(chat_id) if experiments else None
         exp = db.experiment(chat_id) or {}
         return {"project": {"slug": p["slug"], "title": p["title"]}, "test": test_row(chat),
-                "flagsmith": flagsmith, "checked_at": (exp.get("results") or {}).get("checked_at")}
+                "flagsmith": flagsmith, "checked_at": (exp.get("results") or {}).get("checked_at"),
+                "flagsmith_url": (flagsmith or {}).get("dashboard_url")}
 
     @router.get("/chats/{chat_id}/live")
     async def live(chat_id: str, user: dict | None = Depends(viewer)) -> dict:

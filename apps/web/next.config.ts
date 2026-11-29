@@ -40,6 +40,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/auth/:path*", destination: `${API}/auth/:path*` },
       { source: "/api/:path*", destination: `${API}/api/:path*` },
+      // Flagsmith's own dashboard, read-only for shared links: its pages and files (the API serves them)
+      ...["/project/:path*", "/organisation/:path*", "/static/:path*", "/config/:path*", "/version", "/_backend_version"]
+        .map((source) => ({ source, destination: `${API}${source}` })),
     ];
   },
 };

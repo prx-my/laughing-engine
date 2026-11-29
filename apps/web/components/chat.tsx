@@ -317,12 +317,11 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const testAt = anchorOf(["experiment", "visitors", "results", "shipped"]);
   const buildAt = anchorOf(["live", "merged"]);
   const activity = chat.activity;
-  const dashboardHref = meta ? `/home/${project}/${meta.slug}/dashboard` : undefined;
   const startTest = canWrite && !chat.busy ? () => void send("Start the test.") : undefined;
   const statusFor = (id: string) => (
     <>
       {activity?.build && id === buildAt && <ActivityCard status={activity.build} />}
-      {activity?.flagsmith && id === testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} dashboard={dashboardHref} />}
+      {activity?.flagsmith && id === testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} />}
     </>
   );
 
@@ -379,7 +378,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
             <div key={id} className="bot"><Markdown text={t} /></div>
           ))}
           {activity?.build && !buildAt && <ActivityCard status={activity.build} />}
-          {activity?.flagsmith && !testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} dashboard={dashboardHref} />}
+          {activity?.flagsmith && !testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} />}
           {chat.permissions.map((p) => (
             <div key={p.id} className="card">
               <p className="label">The agent is asking</p>

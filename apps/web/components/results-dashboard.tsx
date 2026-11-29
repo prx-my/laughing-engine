@@ -129,7 +129,7 @@ export function TestDetail({ t, project, onDashboard = false }: { t: TestRow; pr
         {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
         <div className="report-overview-foot">
           <div className="detail-links no-print">
-            {!onDashboard && <Link href={`/home/${project}/${t.chat_slug}/dashboard`}>Live dashboard</Link>}
+            {!onDashboard && <a href={`/home/${project}/${t.chat_slug}/dashboard`} target="_blank" rel="noreferrer">Open Flagsmith dashboard</a>}
             <Link href={`/home/${project}/${t.chat_slug}`}>Open the chat</Link>
             {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
           </div>

@@ -90,7 +90,7 @@ function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
 }
 
 /** `onStart` (Flagsmith, test set up, for the chat's owner while the agent is free) asks the agent to start it. */
-export function ActivityCard({ status, onStart, dashboard }: { status: ActivityStatus; onStart?: () => void; dashboard?: string }) {
+export function ActivityCard({ status, onStart }: { status: ActivityStatus; onStart?: () => void }) {
   const live = status.state === "working" || status.state === "waiting";
   const now = useNow(live);
   const [first, ...rest] = status.log;
@@ -148,11 +148,10 @@ export function ActivityCard({ status, onStart, dashboard }: { status: ActivityS
           ))}
         </ol>
       )}
-      {(onStart && status.can_start) || status.dashboard_url || dashboard ? (
+      {(onStart && status.can_start) || status.dashboard_url ? (
         <div className="chips">
           {onStart && status.can_start && <button type="button" className="btn" onClick={onStart}>Start the test</button>}
-          {dashboard && <a className="chip" href={dashboard}>Live dashboard</a>}
-          {status.dashboard_url && <a className="chip" href={status.dashboard_url} target="_blank" rel="noreferrer">Open in Flagsmith</a>}
+          {status.dashboard_url && <a className="chip" href={status.dashboard_url} target="_blank" rel="noreferrer">Open Flagsmith dashboard</a>}
         </div>
       ) : null}
 

@@ -27,5 +27,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!auth/|api/|_next/|brand/|favicon.ico|privacy|terms).*)"], // privacy/terms: public, Google links them; brand/: provider logos
+  // privacy/terms: public, Google links them; brand/: provider logos; the rest: Flagsmith's read-only dashboard
+  matcher: ["/((?!auth/|api/|_next/|brand/|project/|organisation/|static/|config/|version|_backend_version|favicon.ico|privacy|terms).*)"],
 };

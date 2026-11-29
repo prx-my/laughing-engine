@@ -48,7 +48,7 @@ export function ChatDashboard({ chatId, project, chatSlug }: { chatId: string; p
       <header className="pagebar report-pagebar no-print">
         <span className="pagebar-actions">
           <ShareButton />
-          {fs?.dashboard_url && <a className="chip report-control" href={fs.dashboard_url} target="_blank" rel="noreferrer">Open in Flagsmith</a>}
+          {fs?.dashboard_url && <a className="chip report-control" href={fs.dashboard_url}>Open Flagsmith dashboard</a>}
         </span>
       </header>
       <div className="scroll">

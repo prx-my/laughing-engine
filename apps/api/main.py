@@ -19,6 +19,7 @@ import workspace
 from channels import whatsapp
 from conversation import Conversation
 from db import DB
+import flagsmith_dashboard
 from experiment_tools import ExperimentTools
 from flagsmith_client import Flagsmith
 from opencode_client import Opencode
@@ -74,6 +75,8 @@ app.include_router(shopify.build_router(config, db, shop, current_user))
 app.include_router(wordpress.build_router(config, db, wp, current_user))
 chats = chat.Chats(config, db, oc, gh, config.opencode_model, MCP_URL, MCP_KEY, [shop, wp])
 app.include_router(chat.build_router(config, db, oc, tools, current_user, chats, bus, experiments))
+# Flagsmith's own dashboard, read-only for anyone with a link (/project/..., its files, and the /api/v1 gate)
+app.include_router(flagsmith_dashboard.build_router(config.flagsmith_api_key))
 app.include_router(mcp_server.build_router(MCP_KEY, tools.mcp_tools() + experiments.mcp_tools()))
 # Meta calls the webhook (it checks its own signature); /api/whatsapp/* uses the session.
 APP_URL = next((u for u in config.public_urls if u.startswith("https://")), config.public_urls[0])
