@@ -111,9 +111,10 @@ Script tags are gone: Shopify stopped accepting new ones on 1 Oct 2026 and stops
 | Publish | push a branch | changed files uploaded to the live theme (`themeFilesUpsert`, 50 per call) |
 | A/B test | Flagsmith SDK in the code | Flagsmith's CDN build in `layout/theme.liquid`, same experiment tools |
 
-- Connections page: type the store address → Shopify's consent screen → back to Connections.
-  Add the **storefront password** (development stores always have one; screenshots enter it).
-  **Use for changes** makes the store a project.
+- **One step for the merchant:** Connections → type the store name → **Connect** → approve on Shopify →
+  you land in the store's project, ready to ask for changes.
+- Store password only when needed: if the store shows visitors a password page (development stores
+  always do), the agent asks for it, and Connections has a small "Store asks visitors for a password?" link.
 - App: made in the Dev Dashboard (dev.shopify.com), not embedded, legacy install flow on,
   redirect `<each PUBLIC_URL>/auth/shopify/callback`, distribution **Public**. Keys go in
   `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`.

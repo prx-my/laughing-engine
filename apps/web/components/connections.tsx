@@ -152,6 +152,7 @@ function ShopifyRow() {
   const [st, setSt] = useState<ShopifyStatus | null>(null);
   const [shop, setShop] = useState("");
   const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [askPassword, setAskPassword] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
 
   const load = () => api<ShopifyStatus>("/api/shopify").then(setSt).catch(() => setSt(null));
@@ -190,28 +191,35 @@ function ShopifyRow() {
           <span className="connect-note">
             {st && !st.configured
               ? "Shopify isn't set up on this server yet."
-              : "Test changes to your store's theme. The agent works on a private copy; your live theme only changes when you approve."}
+              : "Type your store's name and connect. The agent changes a private copy of your theme; your live store only changes when you approve."}
           </span>
         </div>
         {st?.configured && (
           <form className="connect-actions-row" onSubmit={(e) => { e.preventDefault(); if (shop.trim()) window.location.assign(`/auth/shopify?shop=${encodeURIComponent(shop.trim())}`); /* a server redirect to Shopify */ }}>
-            <input className="connect-field" placeholder="your-store.myshopify.com" value={shop} onChange={(e) => setShop(e.target.value)} aria-label="Store address" />
-            <button type="submit" className="btn" disabled={!shop.trim()}>Connect store</button>
+            <input className="connect-field" placeholder="your-store" value={shop} onChange={(e) => setShop(e.target.value)} aria-label="Store address" />
+            <button type="submit" className="btn" disabled={!shop.trim()}>Connect</button>
           </form>
         )}
       </div>
       {stores.map((s) => (
         <div key={s.shop} className="connect-store">
           <span><span className="connect-state on">Connected</span> {s.shop}</span>
-          <form className="connect-actions-row" onSubmit={(e) => { e.preventDefault(); void savePassword(s.shop); }}>
-            <input className="connect-field" type="password" placeholder={s.has_password ? "Storefront password saved" : "Storefront password (if any)"}
-              value={passwords[s.shop] ?? ""} onChange={(e) => setPasswords((p) => ({ ...p, [s.shop]: e.target.value }))} aria-label={`Storefront password for ${s.shop}`} />
-            <button type="submit" className="chip" disabled={busy || !(passwords[s.shop] ?? "").trim()}>Save</button>
-            {s.project
-              ? <a className="btn" href={`/p/${s.project}`}>Open project</a>
-              : <button type="button" className="btn" onClick={() => void makeProject(s.shop)} disabled={busy}>Use for changes</button>}
+          <div className="connect-actions-row">
+            <button type="button" className="btn" onClick={() => (s.project ? router.push(`/p/${s.project}`) : void makeProject(s.shop))} disabled={busy}>Open</button>
             <button type="button" className="chip" onClick={() => void disconnect(s.shop)} disabled={busy}>Disconnect</button>
-          </form>
+          </div>
+          {/* only stores that ask visitors for a password need this (development stores always do) */}
+          {s.has_password ? (
+            <span className="connect-note">Store password saved.</span>
+          ) : askPassword[s.shop] ? (
+            <form className="connect-actions-row" onSubmit={(e) => { e.preventDefault(); void savePassword(s.shop); }}>
+              <input className="connect-field" type="password" placeholder="Store password" autoFocus
+                value={passwords[s.shop] ?? ""} onChange={(e) => setPasswords((p) => ({ ...p, [s.shop]: e.target.value }))} aria-label={`Store password for ${s.shop}`} />
+              <button type="submit" className="chip" disabled={busy || !(passwords[s.shop] ?? "").trim()}>Save</button>
+            </form>
+          ) : (
+            <button type="button" className="chip" onClick={() => setAskPassword((a) => ({ ...a, [s.shop]: true }))}>Store asks visitors for a password?</button>
+          )}
         </div>
       ))}
     </li>

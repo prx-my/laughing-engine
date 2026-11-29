@@ -139,6 +139,9 @@ class Tools:
         if not self.shopify:
             raise ValueError("Shopify isn't set up on this server")
         shop = shop_of(project)
+        if await self.shopify.needs_password(chat["user_email"], shop):
+            raise ValueError("this store shows visitors a password page. Ask them to add the store password on the "
+                             "Connections page (Shopify row), then try the preview again")
         try:
             theme = await self.shopify.preview(chat, project)
         except ShopifyNotConnected:

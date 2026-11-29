@@ -301,6 +301,16 @@ class Shopify:
         await self.write_files(user, shop, theme_id, present)
         await self.delete_files(user, shop, theme_id, [n for n in names if n not in present])
 
+    async def needs_password(self, user: str, shop: str) -> bool:
+        """True when the store shows visitors a password page and we don't have the password."""
+        if self.storefront_password(user, shop):
+            return False
+        try:
+            resp = await self.http.get(f"https://{shop}/", follow_redirects=True)
+        except httpx.HTTPError:
+            return False
+        return resp.url.path.rstrip("/").endswith("/password")
+
     async def preview(self, chat: dict, project: dict) -> str:
         """Upload the chat's changes to its own unpublished copy of the theme; return that copy's numeric id."""
         user, shop, folder = chat["user_email"], shop_of(project), Path(chat["directory"])
@@ -334,6 +344,20 @@ class Password(BaseModel):
 
 def _slugify(name: str) -> str:
     return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9-]", "-", name.lower())).strip("-")[:48] or "store"
+
+
+def project_for_store(settings: Settings, db: DB, user: str, shop: str) -> str:
+    """The store's project for this user, made on first connect. Returns its slug."""
+    existing = next((p for p in db.projects(user) if p["repo_url"] == f"shopify://{shop}"), None)
+    if existing:
+        return existing["slug"]
+    name = shop.removesuffix(".myshopify.com")
+    taken = {p["slug"] for p in db.projects()}
+    slug, n = _slugify(name), 2
+    while slug in taken:
+        slug, n = f"{_slugify(name)}-{n}", n + 1
+    db.add_project(slug, name, f"shopify://{shop}", str(settings.workspaces_dir / slug), user, full_name=shop)
+    return slug
 
 
 def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> APIRouter:
@@ -390,7 +414,10 @@ def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> 
         except (NotConnected, httpx.HTTPError):
             return back(request, "failed")
         shopify.store_tokens(user["email"], params["shop"], tok)
-        return back(request, "connected")
+        slug = project_for_store(settings, db, user["email"], params["shop"])  # one step: connected = ready to use
+        resp = RedirectResponse(f"{base(request)}/p/{slug}", status_code=302)
+        resp.delete_cookie(STATE_COOKIE, path="/")
+        return resp
 
     @router.get("/api/shopify")
     def stores(user: dict = Depends(current_user)) -> dict:
@@ -414,16 +441,7 @@ def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> 
         shop = shop_or_400(shop)
         if not db.shopify_store(user["email"], shop):
             raise HTTPException(404, "Connect this store first")
-        existing = next((p for p in db.projects(user["email"]) if p["repo_url"] == f"shopify://{shop}"), None)
-        if existing:
-            return {"slug": existing["slug"]}
-        taken = {p["slug"] for p in db.projects()}
-        slug, n = _slugify(shop.removesuffix(".myshopify.com")), 2
-        while slug in taken:
-            slug, n = f"{_slugify(shop.removesuffix('.myshopify.com'))}-{n}", n + 1
-        db.add_project(slug, shop.removesuffix(".myshopify.com"), f"shopify://{shop}",
-                       str(settings.workspaces_dir / slug), user["email"], full_name=shop)
-        return {"slug": slug}
+        return {"slug": project_for_store(settings, db, user["email"], shop)}
 
     @router.post("/api/shopify/{shop}/disconnect")
     def disconnect(shop: str, user: dict = Depends(current_user)) -> dict:
