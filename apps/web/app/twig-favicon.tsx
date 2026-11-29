@@ -13,7 +13,7 @@ export default function TwigFavicon() {
     const update = () => {
       icon.type = "image/svg+xml";
       icon.sizes.add("any");
-      icon.href = theme.matches ? "/twig-icon-dark.svg?v=2" : "/twig-icon-light.svg?v=2";
+      icon.href = theme.matches ? "/twig-icon-dark.svg?v=2" : "/twig-icon-light.svg?v=4";
     };
     update();
     theme.addEventListener("change", update);
