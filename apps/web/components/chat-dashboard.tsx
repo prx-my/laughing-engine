@@ -11,7 +11,6 @@ import { ShareButton } from "./share";
 // shared link; the numbers come from Flagsmith through the server (its keys never reach the browser).
 
 type Dashboard = {
-  project: { slug: string; title: string };
   test: TestRow | null;
   flagsmith: ActivityStatus | null;
   checked_at: number | null;
@@ -47,7 +46,6 @@ export function ChatDashboard({ chatId, project, chatSlug }: { chatId: string; p
   return (
     <main className="main report-main">
       <header className="pagebar report-pagebar no-print">
-        <span className="report-project">{data?.project.title ?? " "}{t && <> <span aria-hidden>/</span> {t.title}</>}</span>
         <span className="pagebar-actions">
           <ShareButton />
           {fs?.dashboard_url && <a className="chip report-control" href={fs.dashboard_url} target="_blank" rel="noreferrer">Open in Flagsmith</a>}

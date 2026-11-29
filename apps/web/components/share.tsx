@@ -66,7 +66,6 @@ export function SharedProject({ project }: { project: PublicProject }) {
   return (
     <main className="main">
       <div className="pagebar">
-        <span className="muted crumbs">{project.title}</span>
         <ShareButton />
       </div>
       <div className="scroll scroll-slim">

@@ -131,7 +131,7 @@ function Composer({ value, onChange, onSend, onStop, busy, sending, placeholder,
 }
 
 /** /home/<project>: start a new change. */
-export function NewChat({ project, title }: { project: string; title: string }) {
+export function NewChat({ project }: { project: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -155,7 +155,6 @@ export function NewChat({ project, title }: { project: string; title: string }) 
   return (
     <main className="main">
       <div className="pagebar">
-        <span className="muted">{title}</span>
         <ShareButton href={`/home/${encodeURIComponent(project)}`} />
       </div>
       <div className="center scroll-slim">

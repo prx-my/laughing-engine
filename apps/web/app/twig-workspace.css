@@ -88,6 +88,7 @@
 }
 
 .twig-workspace .pagebar .rail-link { flex-shrink: 0; }
+.twig-workspace .pagebar > :is(.pagebar-actions, .share-button) { margin-inline-start: auto; }
 .twig-workspace :is(.page, .thread, .composer, .greeting, .suggestions) { --gutter: var(--workspace-gutter); }
 .twig-workspace .greeting { --text-display: clamp(2.4rem, 4.4vw, 4.2rem); }
 .twig-workspace .page > .btn { justify-self: start; }
@@ -126,12 +127,6 @@
 .twig-workspace .share-button:focus-visible { outline-color: #805333; }
 .twig-workspace .report-export { background: #edddc6; }
 .twig-workspace .report-export:disabled { color: var(--muted); opacity: 1; }
-.twig-workspace .pagebar:has(.share-button) > .muted {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .twig-workspace .card-error { background: rgb(243 213 202 / 0.55); }
 .twig-workspace .connect-item { padding-block: 1rem; }
 
@@ -227,7 +222,6 @@
   margin-inline-start: auto;
   padding: 0.3rem 0.65rem;
 }
-.twig-open-chat .pagebar-actions { margin-inline-start: auto; }
 .twig-open-chat .twig-workspace-brand { text-shadow: 0 0 12px #fff3dd, 0 0 3px #fff3dd; }
 
 .twig-open-chat .thread > :is(.thinking, .notice),

@@ -19,7 +19,7 @@ export default async function TwigHome() {
     return (
       <div className="app twig-workspace">
         <Rail project={project?.slug} />
-        {project ? <NewChat project={project.slug} title={project.title} /> : (
+        {project ? <NewChat project={project.slug} /> : (
           <main className="main">
             <div className="pagebar"><span className="muted">Home</span></div>
             <div className="page">

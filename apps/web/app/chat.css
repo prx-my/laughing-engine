@@ -336,7 +336,6 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
   container-type: inline-size;
 }
 .report-heading { margin: 0; font: 400 clamp(2.7rem, 5vw, 4.7rem)/1 var(--font-serif), Georgia, serif; letter-spacing: -0.035em; }
-.report-project { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .report-main .report-control {
   min-height: 2.5rem;
   padding: var(--space-1) var(--space-3);

@@ -17,7 +17,7 @@ export default async function ProjectPage({ params }: PageProps<"/home/[slug]">)
   return (
     <div className="app twig-workspace">
       {project.signed_in ? <Rail project={slug} /> : <VisitorRail project={project} />}
-      {project.can_write ? <NewChat key={slug} project={slug} title={project.title} /> : <SharedProject project={project} />}
+      {project.can_write ? <NewChat key={slug} project={slug} /> : <SharedProject project={project} />}
     </div>
   );
 }
