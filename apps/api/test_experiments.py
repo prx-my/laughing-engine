@@ -115,6 +115,11 @@ class FakeDB:
     def flagsmith_env(self, _):
         return {"environment_key": "k"}
 
+    others: list = []
+
+    def running_experiments(self, project, but_not=""):
+        return list(self.others)
+
 
 def test_visitors_arrive_in_rounds(monkeypatch):
     sent = []
@@ -292,6 +297,30 @@ def test_starting_a_test_is_safe_to_retry():
     assert db.exp["experiment_id"] == 101 and db.exp["status"] == "ready"
     asyncio.run(tools.start_experiment("c1", {}))  # the retry starts the same experiment
     assert len(fs.created) == 1 and fs.started == [101] and db.exp["status"] == "running"
+
+
+def test_a_second_test_on_the_site_waits_for_the_persons_say_so():
+    db = FakeDB()
+    db.exp.update(status="ready", experiment_id=None, feature_id=1, variation_id=2,
+                  metrics=[{"event": "e", "kind": "occurrence", "better": "more", "role": "goal", "label": "E", "metric_id": 5}])
+    db.others = [{"chat_id": "c0", "flag": "p__sale", "title": "make the main button say Shop the sale"}]
+    fs = FakeFlagsmith(fail_start_once=False)
+    tools = ExperimentTools(db, fs)
+    out = asyncio.run(tools.start_experiment("c1", {}))
+    assert out["plain"] and "Shop the sale" in out["error"] and out["already_running"][0]["flag"] == "p__sale"
+    assert fs.created == [] and db.exp["status"] == "ready"  # nothing started
+    asyncio.run(tools.start_experiment("c1", {"also_running_ok": True}))  # they said run both
+    assert db.exp["status"] == "running"
+
+
+def test_running_experiments_lists_other_chats_running_tests(tmp_path):
+    from db import DB
+    d = DB(tmp_path / "app.db")
+    d.add_project("p", "P", "shopify://x.myshopify.com", str(tmp_path / "p"), "me")
+    for cid, status in (("a", "running"), ("b", "running"), ("c", "shipped")):
+        d.add_chat(id=cid, project="p", user_email="me", session_id=cid, title=f"chat {cid}", branch=cid, directory=str(tmp_path / cid))
+        d.save_experiment(cid, flag=f"p__{cid}", feature_id=1, variant_key="new", variation_id=1, event="e", metric_id=1, status=status)
+    assert [(o["chat_id"], o["title"]) for o in d.running_experiments("p", but_not="b")] == [("a", "chat a")]
 
 
 def test_dev_servers_are_capped_and_the_least_recent_stops(tmp_path, monkeypatch):
