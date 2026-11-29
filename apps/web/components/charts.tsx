@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 
 // Small SVG charts for the results page, each picked for one job:
 // - TimeLines: how one or two values moved over time (with optional reference lines).
@@ -9,12 +9,12 @@ import { useId, useState } from "react";
 // - Sparkline: a test's chance over time, at a glance in the list.
 // Series colours: current = --s1, new = --s2 (validated pair, see test-cards). Identity is never
 // colour alone: lines are labelled at their ends, hover shows a tooltip, and every chart has a
-// text alternative plus the "Show numbers" table on the page.
+// text alternative plus the "Show data" table on the page.
 
 export type Series = { name: string; tone: "s1" | "s2" | "ink"; values: (number | null)[] };
-type Ref = { at: number; label: string };
+type ReferenceLine = { at: number; label: string };
 
-const W = 640, L = 44, R = 112, T = 14, B = 26;
+const L = 44, T = 14, B = 26;
 
 function scale(min: number, max: number, from: number, to: number) {
   return (v: number) => from + ((v - min) / (max - min || 1)) * (to - from);
@@ -25,11 +25,38 @@ function shortTime(at: string) {
   return Number.isNaN(d.getTime()) ? at : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
+function useChartWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, Math.floor(entry.contentRect.width))));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
+
+function ChartPlot({ children, plotRef, wide = false }: { children: ReactNode; plotRef?: Ref<HTMLDivElement>; wide?: boolean }) {
+  return (
+    <>
+      <div className={wide ? "chart-scroll chart-wide" : "chart-scroll"} role={wide ? "region" : undefined}
+        aria-label={wide ? "Chart plot" : undefined} tabIndex={wide ? 0 : undefined}>
+        <div className="chart-wrap" ref={plotRef}>{children}</div>
+      </div>
+      {wide && <p className="chart-scroll-hint muted small no-print">Scroll the chart sideways to see all labels.</p>}
+    </>
+  );
+}
+
 /** One or two lines over the snapshots' times. `fmt` formats values for axis, labels and tooltip. */
 export function TimeLines({ times, series, fmt, min, max, refs = [], height = 220, label }: {
-  times: string[]; series: Series[]; fmt: (v: number) => string; min?: number; max?: number; refs?: Ref[]; height?: number; label: string;
+  times: string[]; series: Series[]; fmt: (v: number) => string; min?: number; max?: number; refs?: ReferenceLine[]; height?: number; label: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const { ref, width: W } = useChartWidth();
+  const compact = W < 480;
+  const R = compact ? 10 : 128;
   const H = height;
   const vals = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const lo = min ?? Math.min(0, ...vals);
@@ -49,7 +76,7 @@ export function TimeLines({ times, series, fmt, min, max, refs = [], height = 22
   }
 
   return (
-    <div className="chart-wrap">
+    <ChartPlot plotRef={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
@@ -77,20 +104,25 @@ export function TimeLines({ times, series, fmt, min, max, refs = [], height = 22
         {series.map((s) => s.values.map((v, i) => v != null && (times.length < 8 || i === s.values.length - 1) && (
           <circle key={`${s.name}${i}`} cx={x(i)} cy={y(v)} r={3.5} className={`dot ${s.tone}`} />
         )))}
-        {ends.map((e, i) => e.v != null && (
+        {!compact && ends.map((e, i) => e.v != null && (
           <text key={e.s.name} x={W - R + 8} y={(yEnd[i] ?? 0) + 4} className="end-label">{e.s.name} {fmt(e.v)}</text>
         ))}
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="crosshair" />}
       </svg>
       {hover != null && (
-        <div className="chart-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
+        <div className="chart-tip" style={{ left: `clamp(5.5rem, ${(x(hover) / W) * 100}%, calc(100% - 5.5rem))` }} aria-hidden="true">
           <strong>{shortTime(times[hover])}</strong>
           {series.map((s) => (
             <span key={s.name}><span className={`swatch ${s.tone}`} />{s.name} {s.values[hover] == null ? "—" : fmt(s.values[hover]!)}</span>
           ))}
         </div>
       )}
-    </div>
+      {compact && (
+        <ul className="chart-legend">
+          {ends.map(({ s, v }) => v != null && <li key={s.name}><span className={`swatch ${s.tone}`} />{s.name} <strong>{fmt(v)}</strong></li>)}
+        </ul>
+      )}
+    </ChartPlot>
   );
 }
 
@@ -105,11 +137,11 @@ export function IntervalPlot({ rows, label }: { rows: Interval[]; label: string 
   const biggest = Math.max(0.1, ...known.map((r) => Math.abs(r.lift!)));
   const span = Math.min(reach, Math.max(0.5, biggest * 2)) * 1.1;
   const clip = (v: number) => Math.max(-span, Math.min(span, v));
-  const RW = 640, left = 170, right = 120, rowH = 38, H = rows.length * rowH + 30;
+  const RW = 640, left = 170, right = 150, rowH = 38, H = rows.length * rowH + 30;
   const x = scale(-span, span, left, RW - right);
   const pctOf = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(0)}%`;
   return (
-    <div className="chart-wrap">
+    <ChartPlot wide>
       <svg viewBox={`0 0 ${RW} ${H}`} role="img" aria-label={label}>
         <line x1={x(0)} x2={x(0)} y1={6} y2={H - 22} className="zero" />
         <text x={x(0)} y={H - 6} className="axis" textAnchor="middle">no change</text>
@@ -135,12 +167,15 @@ export function IntervalPlot({ rows, label }: { rows: Interval[]; label: string 
           );
         })}
       </svg>
-    </div>
+    </ChartPlot>
   );
 }
 
 /** Visitors per version, built up over time (stacked), so an uneven split shows at a glance. */
 export function StackedArea({ times, now, next, label }: { times: string[]; now: number[]; next: number[]; label: string }) {
+  const { ref, width: W } = useChartWidth();
+  const compact = W < 480;
+  const R = compact ? 10 : 128;
   const H = 160;
   const tot = now.map((v, i) => v + (next[i] ?? 0));
   const hi = Math.max(1, ...tot) * 1.1;
@@ -152,18 +187,24 @@ export function StackedArea({ times, now, next, label }: { times: string[]; now:
   const last = times.length - 1;
   const share = tot[last] ? Math.round((now[last] / tot[last]) * 100) : 50;
   return (
-    <div className="chart-wrap">
+    <ChartPlot plotRef={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="grid" />
-        <text x={L - 8} y={y(hi / 1.1) + 4} className="axis" textAnchor="end">{Math.round(hi / 1.1)}</text>
+        <text x={L - 8} y={y(hi / 1.1) + 4} className="axis" textAnchor="end">{Math.round(hi / 1.1).toLocaleString()}</text>
         <path d={area(now, zero)} className="area s1" />
         <path d={area(tot, now)} className="area s2" />
-        <text x={W - R + 8} y={y(now[last] / 2) + 4} className="end-label">Current {share}%</text>
-        <text x={W - R + 8} y={y(now[last] + (next[last] ?? 0) / 2) + 4} className="end-label">New {100 - share}%</text>
+        {!compact && <text x={W - R + 8} y={y(now[last] / 2) + 4} className="end-label">Current {share}%</text>}
+        {!compact && <text x={W - R + 8} y={y(now[last] + (next[last] ?? 0) / 2) + 4} className="end-label">New {100 - share}%</text>}
         <text x={L} y={H - 6} className="axis">{shortTime(times[0])}</text>
         {times.length > 1 && <text x={W - R} y={H - 6} className="axis" textAnchor="end">{shortTime(times[last])}</text>}
       </svg>
-    </div>
+      {compact && (
+        <ul className="chart-legend">
+          <li><span className="swatch s1" />Current <strong>{share}%</strong></li>
+          <li><span className="swatch s2" />New <strong>{100 - share}%</strong></li>
+        </ul>
+      )}
+    </ChartPlot>
   );
 }
 
