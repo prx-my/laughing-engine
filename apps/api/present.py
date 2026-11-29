@@ -50,10 +50,10 @@ def _status(value) -> str | None:
 CARD_FIELDS: dict[str, tuple[str, ...]] = {
     "preview": ("n", "path", "summary", "shots", "preview_url"),
     "live": ("live_url", "state", "github_url", "pushed"),
-    "experiment": ("state", "goal"),
-    "visitors": ("sent", "simulated", "now", "new"),
+    "experiment": ("state", "goal", "metrics"),
+    "visitors": ("sent", "planned", "simulated", "now", "new", "round", "rounds", "minutes_left"),
     "results": ("badge", "sentence", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "split_ok",
-                "final", "as_of", "next_update_minutes", "updated_now", "test", "goal",
+                "final", "as_of", "next_update_minutes", "updated_now", "test", "goal", "metrics", "rounds",
                 "conversions_over_time", "visitors_over_time"),
     "shipped": ("winner",),
 }
@@ -82,7 +82,7 @@ def card(kind: str, status: str | None, out: dict | None) -> dict:
         out = {**out, "pushed": True}
     for key in CARD_FIELDS[kind]:
         if key in out and out[key] is not None:
-            shown[key] = out[key]
+            shown[key] = NESTED[key](out[key]) if key in NESTED else out[key]
     if out.get("error") or status == "error":
         if out.get("plain") and isinstance(out.get("error"), str):
             shown["error"] = out["error"][:300]
@@ -90,6 +90,39 @@ def card(kind: str, status: str | None, out: dict | None) -> dict:
             ref = out.get("ref")
             shown["error"] = CARD_FAILED[kind] + (f" (ref {ref})" if isinstance(ref, str) and re.fullmatch(r"[0-9a-f]{6}", ref) else "")
     return shown
+
+
+# Fields that hold lists or objects: only their named keys go through, so nothing nested slips out.
+def _pick(obj, keys: tuple[str, ...]):
+    return {k: obj[k] for k in keys if k in obj} if isinstance(obj, dict) else None
+
+
+def _list_of(keys: tuple[str, ...], inner: dict | None = None):
+    def pick(items):
+        out = []
+        for it in items if isinstance(items, list) else []:
+            row = _pick(it, keys)
+            if row is not None:
+                for k, fn in (inner or {}).items():
+                    if k in row:
+                        row[k] = fn(row[k])
+                out.append(row)
+        return out
+    return pick
+
+
+_SIDE = ("visitors", "conversions", "rate", "total", "per_visitor")
+_side = lambda v: _pick(v, _SIDE)  # noqa: E731
+NESTED = {
+    "now": _side, "new": _side,
+    "metrics": _list_of(("label", "kind", "role", "better", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "state"),
+                        {"now": _side, "new": _side}),
+    "rounds": lambda r: _pick(r, ("sent", "total", "next_in_minutes")),
+    "conversions_over_time": _list_of(("at", "now", "new")),
+    "visitors_over_time": _list_of(("at", "now", "new")),
+    "history": _list_of(("at", "visitors_now", "visitors_new", "metrics"),
+                        {"metrics": _list_of(("now", "new", "chance_to_win", "lift", "lift_low", "lift_high"))}),
+}
 
 
 # ------------------------------------------------------------------ messages, permissions, tests
@@ -111,11 +144,14 @@ def permission(r: dict) -> dict:
 
 
 def experiment(exp: dict | None) -> dict | None:
-    """A chat's test for the browser: its state and numbers, not its flag or variant keys."""
+    """A chat's test for the browser: what it counts (in words), its state, numbers and history; never its keys."""
     if not exp:
         return None
     results = exp.get("results")
-    return {
-        "status": exp.get("status"), "goal": goal(exp.get("event")), "updated_at": exp.get("updated_at"),
-        "results": {k: results[k] for k in CARD_FIELDS["results"] if k in results} if isinstance(results, dict) else None,
-    }
+    shown = {"status": exp.get("status"), "goal": goal(exp.get("event")), "updated_at": exp.get("updated_at"),
+             "results": {k: (NESTED[k](results[k]) if k in NESTED else results[k]) for k in CARD_FIELDS["results"] if k in results}
+             if isinstance(results, dict) else None}
+    for key in ("metrics", "history", "rounds"):
+        if exp.get(key) is not None:
+            shown[key] = NESTED[key](exp[key])
+    return shown

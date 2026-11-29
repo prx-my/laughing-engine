@@ -1,6 +1,6 @@
 "use client";
 
-import type { Card, Side } from "@/lib/api";
+import type { Card, MetricName, MetricResult, Rounds, Side } from "@/lib/api";
 
 // Cards for the agent's Flagsmith tools. Two series everywhere: Current (slot 1, blue) and
 // New version (slot 2, orange) — validated with the dataviz skill's checker on the white page.
@@ -30,28 +30,73 @@ export function Experiment({ card }: { card: Of<"experiment"> }) {
           ? "Half of your visitors now see the new version; the other half keep the current one."
           : "Both versions are in place. Nothing changes for visitors until the test starts."}
       </p>
-      {card.goal && <p className="small muted">Counting: {card.goal}</p>}
+      <Counting metrics={card.metrics} goal={card.goal} />
     </div>
   );
 }
 
+// What the test counts: the main goal, then the watch-outs, in the person's own words.
+function Counting({ metrics, goal }: { metrics?: MetricName[]; goal?: string }) {
+  const main = metrics?.find((m) => m.role === "goal")?.label ?? goal;
+  const watch = (metrics ?? []).filter((m) => m.role === "watch").map((m) => m.label);
+  if (!main) return null;
+  return (
+    <dl className="counting">
+      <div><dt>Main goal</dt><dd>{main}</dd></div>
+      {watch.length > 0 && <div><dt>Keeping an eye on</dt><dd>{watch.join(" · ")}</dd></div>}
+    </dl>
+  );
+}
+
+// Visitors arrive in rounds, like real traffic; say plainly what's in and when the rest lands.
 export function Visitors({ card }: { card: Of<"visitors"> }) {
-  if (card.status === "running" || card.status === "pending") return <Pending text="Sending visitors through the test" />;
+  if (card.status === "running" || card.status === "pending") return <Pending text="Sending the first visitors" />;
   if (card.error) return <Failed text={`Couldn't send visitors: ${card.error}`} />;
+  const inRounds = (card.rounds ?? 1) > 1;
   return (
     <div className="card test">
-      <p className="label">{card.simulated ? "Simulated visitors" : "Visitors"}</p>
+      <p className="label">{card.simulated ? "Pretend visitors" : "Visitors"}</p>
       <p>
-        {card.sent} visitors went through: {card.now?.visitors ?? 0} saw the current version, {card.new?.visitors ?? 0} saw the new one.
+        {inRounds
+          ? `The first ${card.sent} visitors are in. The rest of the ${card.planned} arrive over the next ${card.minutes_left} minutes, a few at a time, like real traffic.`
+          : `${card.sent} visitors went through: ${card.now?.visitors ?? 0} saw the current version, ${card.new?.visitors ?? 0} saw the new one.`}
       </p>
+      {inRounds && <RoundsBar rounds={{ sent: card.round ?? 1, total: card.rounds ?? 1, next_in_minutes: null }} />}
+      {inRounds && <p className="small muted">The numbers fill in on their own, here and on the Results page. You can close this and come back.</p>}
+    </div>
+  );
+}
+
+export function RoundsBar({ rounds }: { rounds: Rounds }) {
+  return (
+    <div className="rounds" role="progressbar" aria-valuemin={0} aria-valuemax={rounds.total} aria-valuenow={rounds.sent}
+      aria-label={`${rounds.sent} of ${rounds.total} rounds of visitors in`}>
+      {Array.from({ length: rounds.total }, (_, i) => <span key={i} className={i < rounds.sent ? "in" : ""} />)}
+      <span className="rounds-note">
+        {rounds.sent >= rounds.total ? "All visitors are in" : `${rounds.sent} of ${rounds.total} rounds in${rounds.next_in_minutes ? ` · next in about ${rounds.next_in_minutes} min` : ""}`}
+      </span>
     </div>
   );
 }
 
 const BADGE: Record<string, string> = {
   collecting: "Collecting", winner: "Clear winner", loser: "Current is better", leaning: "Leaning new",
-  "leaning-current": "Leaning current", tied: "Too close to call", untrusted: "Don't trust yet",
+  "leaning-current": "Leaning current", tied: "Too close to call", untrusted: "Don't trust yet", careful: "Ahead, with a catch",
 };
+
+const WATCH: Record<string, string> = { fine: "Holding steady", worse: "Got worse", collecting: "Still counting" };
+
+// A watch-out: did it hold steady with the new version?
+function WatchRow({ m }: { m: MetricResult }) {
+  const per = (x: number | null) => (x == null ? "—" : m.kind === "occurrence" ? pct(x, 1) : x.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  return (
+    <li className={`watch ${m.state}`}>
+      <span className="watch-name">{m.label}</span>
+      <span className="watch-values">{per(m.now.per_visitor)} → {per(m.new.per_visitor)}</span>
+      <span className={`badge b-${m.state === "worse" ? "loser" : m.state === "fine" ? "winner" : "collecting"}`}>{WATCH[m.state] ?? m.state}</span>
+    </li>
+  );
+}
 
 export function Bars({ now, next }: { now: Side; next: Side }) {
   const max = Math.max(now.rate ?? 0, next.rate ?? 0, 0.0001);
@@ -101,6 +146,13 @@ export function Results({ card }: { card: Of<"results"> }) {
           <tr><th scope="row">New version</th><td>{card.new.visitors}</td><td>{card.new.conversions}</td><td>{pct(card.new.rate, 1)}</td></tr>
         </tbody>
       </table>
+      {(card.metrics?.filter((m) => m.role === "watch").length ?? 0) > 0 && (
+        <>
+          <p className="small muted">Keeping an eye on (per visitor, current → new)</p>
+          <ul className="watch-list">{card.metrics!.filter((m) => m.role === "watch").map((m) => <WatchRow key={m.label} m={m} />)}</ul>
+        </>
+      )}
+      {card.rounds && card.rounds.sent < card.rounds.total && <RoundsBar rounds={card.rounds} />}
       {!card.split_ok && <p className="small">Visitors weren&apos;t split evenly between the versions, so wait before deciding.</p>}
     </div>
   );

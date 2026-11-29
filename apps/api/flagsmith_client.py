@@ -54,21 +54,25 @@ class Flagsmith:
         })
 
     # metrics and experiments (per environment)
-    async def metric_for(self, env_key: str, event: str) -> int:
+    async def metric_for(self, env_key: str, event: str, aggregation: str = "occurrence", direction: str = "up") -> int:
+        """This environment's metric for an event counted one way (reused when it already exists)."""
         found = await self._call("GET", f"/environments/{env_key}/experiment-metrics/")
         for m in found["results"]:
-            if (m.get("definition") or {}).get("event") == event and m.get("aggregation") == "occurrence":
+            if (m.get("definition") or {}).get("event") == event and m.get("aggregation") == aggregation and m.get("direction", "up") == direction:
                 return m["id"]
         made = await self._call("POST", f"/environments/{env_key}/experiment-metrics/", json={
-            "name": event.replace("_", " ").capitalize(), "description": f"Visitors who triggered {event}",
-            "aggregation": "occurrence", "direction": "up", "definition": {"version": 1, "event": event},
+            "name": f"{event.replace('_', ' ').capitalize()} ({aggregation})", "description": f"{aggregation} of {event}",
+            "aggregation": aggregation, "direction": direction, "definition": {"version": 1, "event": event},
         })
         return made["id"]
 
-    async def create_experiment(self, env_key: str, feature_id: int, variation_id: int, metric_id: int, name: str, hypothesis: str, split: int = 50) -> dict:
+    async def create_experiment(self, env_key: str, feature_id: int, variation_id: int, metrics: list[tuple[int, str]],
+                                name: str, hypothesis: str, split: int = 50) -> dict:
+        """metrics: (metric id, expected direction) — the goal first ("increase"/"decrease"), then any
+        watch-outs ("not_decrease"/"not_increase"; Flagsmith refuses the hyphenated spellings)."""
         return await self._call("POST", f"/environments/{env_key}/experiments/", json={
             "feature": feature_id, "name": name[:250], "hypothesis": hypothesis,
-            "metrics": [{"metric": metric_id, "expected_direction": "increase"}],
+            "metrics": [{"metric": m, "expected_direction": d} for m, d in metrics],
             "experiment_rollout": {
                 "enabled": True, "rollout_percentage": 100,
                 "feature_state_value": {"type": "string", "value": "control"},  # not "unicode": that body is refused
@@ -97,24 +101,42 @@ class Flagsmith:
         return await self._call("POST", f"/environments/{env_key}/experiments/{experiment_id}/complete/", json=body)
 
 
-def simulate(env_key: str, flag: str, event: str, visitors: int, rates: dict[str, float]) -> dict:
+def simulate(env_key: str, flag: str, metrics: list[dict], visitors: int, effect: dict[str, float], prefix: str | None = None) -> dict:
     """Send simulated visitors through a running experiment (the hackathon allows simulated traffic).
-    Each visitor is a new identity, is served the flag (an exposure) and converts at its version's rate."""
+
+    Each visitor is a new identity and is served the flag (an exposure). Then, for every metric:
+    occurrence → the event at most once; count → the event a few times; sum/mean → the event with
+    a number (around the metric's typical value). `effect` scales the goal for each version
+    ({"control": 0.10, "<new>": 0.13} = how often a visitor succeeds); watch-outs get the same
+    chance in both versions, so only the goal should move."""
     from flagsmith import Flagsmith as SDK  # the SDK is only needed here
 
     sdk = SDK(environment_key=env_key, enable_events=True)
-    prefix = f"sim-{uuid.uuid4().hex[:6]}"
+    prefix = prefix or f"sim-{uuid.uuid4().hex[:6]}"
     rng = random.Random()
+    base = effect.get("control", 0.1)
 
     def visit(i: int) -> tuple[str | None, bool]:
         ident = f"{prefix}-{i:05d}"
         version = getattr(sdk.get_experiment_flag(flag, ident), "variant", None)
         if version is None:
             return None, False
-        converted = rng.random() < rates.get(version, rates.get("control", 0.1))
-        if converted:
-            sdk.track_event(event, identifier=ident)
-        return version, converted
+        goal_hit = False
+        for n, m in enumerate(metrics):
+            chance = effect.get(version, base) if n == 0 else float(m.get("rate") or 0.3)
+            if rng.random() >= chance:
+                continue
+            goal_hit = goal_hit or n == 0
+            kind, typical = m.get("kind", "occurrence"), float(m.get("typical_value") or 1)
+            lean = effect.get(version, base) / base if n == 0 and base else 1.0
+            if kind == "count":
+                for _ in range(1 + int(rng.random() * 3 * lean)):
+                    sdk.track_event(m["event"], identifier=ident)
+            elif kind in ("sum", "mean"):
+                sdk.track_event(m["event"], identifier=ident, value=round(typical * lean * rng.uniform(0.6, 1.4), 2))
+            else:
+                sdk.track_event(m["event"], identifier=ident)
+        return version, goal_hit
 
     seen: dict[str, list[int]] = {}
     with ThreadPoolExecutor(max_workers=8) as pool:

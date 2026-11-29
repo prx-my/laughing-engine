@@ -64,6 +64,9 @@ create table if not exists experiments (
   experiment_id integer,
   status text not null default 'ready',
   results text,
+  metrics text,      -- what the test counts: the goal first, then watch-outs (JSON)
+  history text,      -- the numbers at each Flagsmith recalculation, for the charts (JSON)
+  rounds text,       -- simulated visitors still to send, in rounds (JSON)
   updated_at text not null default (datetime('now'))
 );
 create table if not exists project_sessions (
@@ -144,6 +147,10 @@ class DB:
                 conn.execute("alter table projects add column full_name text")
             if "private" not in cols:
                 conn.execute("alter table projects add column private integer not null default 0")
+            have = {r["name"] for r in conn.execute("pragma table_info(experiments)")}
+            for col in ("metrics", "history", "rounds"):
+                if col not in have:
+                    conn.execute(f"alter table experiments add column {col} text")
             if "current_chat" not in {r["name"] for r in conn.execute("pragma table_info(chat_links)")}:
                 conn.execute("alter table chat_links add column current_chat text")
 
@@ -310,12 +317,14 @@ class DB:
         if not row:
             return None
         out = dict(row)
-        out["results"] = json.loads(out["results"]) if out["results"] else None
+        for col in ("results", "metrics", "history", "rounds"):
+            out[col] = json.loads(out[col]) if out.get(col) else None
         return out
 
     def save_experiment(self, chat_id: str, **fields) -> None:
-        if "results" in fields and fields["results"] is not None:
-            fields["results"] = json.dumps(fields["results"])
+        for col in ("results", "metrics", "history", "rounds"):
+            if col in fields and fields[col] is not None:
+                fields[col] = json.dumps(fields[col])
         cols = list(fields)
         with self.connect() as conn:
             exists = conn.execute("select 1 from experiments where chat_id = ?", (chat_id,)).fetchone()

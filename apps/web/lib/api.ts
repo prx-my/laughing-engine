@@ -9,14 +9,28 @@ type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desk
 export type Card =
   | { kind: "preview"; status: string; n?: number; path?: string; summary?: string; shots?: Shots; error?: string }
   | { kind: "live"; status: string; pushed?: boolean; live_url?: string | null; github_url?: string; state?: string; error?: string }
-  | { kind: "experiment"; status: string; state?: "ready" | "running"; goal?: string; error?: string }
-  | { kind: "visitors"; status: string; sent?: number; simulated?: boolean; now?: Tally; new?: Tally; error?: string }
-  | ({ kind: "results"; status: string; error?: string; goal?: string; updated_now?: boolean; next_update_minutes?: number } & Partial<Results>)
+  | { kind: "experiment"; status: string; state?: "ready" | "running"; goal?: string; metrics?: MetricName[]; error?: string }
+  | { kind: "visitors"; status: string; sent?: number; planned?: number; simulated?: boolean; now?: Tally; new?: Tally;
+      round?: number; rounds?: number; minutes_left?: number; error?: string }
+  | ({ kind: "results"; status: string; error?: string; goal?: string; updated_now?: boolean; next_update_minutes?: number;
+      rounds?: Rounds | null } & Partial<Results>)
   | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string };
 export type Tally = { visitors: number; conversions: number };
+// What a test counts, in the person's words: the main goal first, then watch-outs.
+export type MetricName = { label: string; role: "goal" | "watch"; kind?: "occurrence" | "count" | "sum" | "mean"; better?: "more" | "less" };
+export type MetricSide = { visitors: number; total: number; per_visitor: number | null };
+export type MetricResult = MetricName & {
+  now: MetricSide; new: MetricSide; chance_to_win: number | null; lift: number | null;
+  lift_low: number | null; lift_high: number | null; state: string;
+};
+export type Rounds = { sent: number; total: number; next_in_minutes: number | null };
+export type Snapshot = {
+  at: string; visitors_now: number; visitors_new: number;
+  metrics: { now: number | null; new: number | null; chance_to_win: number | null; lift: number | null; lift_low: number | null; lift_high: number | null }[];
+};
 export type Side = { visitors: number; conversions: number; rate: number | null };
 export type Results = {
-  badge: "collecting" | "winner" | "loser" | "leaning" | "leaning-current" | "tied" | "untrusted";
+  badge: "collecting" | "winner" | "loser" | "leaning" | "leaning-current" | "tied" | "untrusted" | "careful";
   sentence: string;
   now: Side;
   new: Side;
@@ -26,6 +40,7 @@ export type Results = {
   lift_high: number | null;
   split_ok: boolean;
   as_of: string | null;
+  metrics?: MetricResult[];
 };
 export type Over = { at: string; now: number; new: number };
 export type TestRow = {
@@ -33,6 +48,9 @@ export type TestRow = {
   chat_slug: string;
   title: string;
   goal: string | null;
+  metrics?: MetricName[];
+  history?: Snapshot[];
+  rounds?: Rounds | null;
   status: "ready" | "running" | "shipped";
   results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[] }) | null;
   live_url: string | null;
@@ -64,6 +82,9 @@ export type QuestionField = {
 export type Question = { id: string; fields: QuestionField[] };
 export type ExperimentState = {
   goal: string | null;
+  metrics?: MetricName[];
+  history?: Snapshot[];
+  rounds?: Rounds | null;
   status: "ready" | "running" | "shipped";
   results: (Results & { next_update_minutes?: number }) | null;
   updated_at: string;

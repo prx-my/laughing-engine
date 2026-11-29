@@ -236,7 +236,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     refresh();
   }
 
-  async function reply(formId: string, answer: Record<string, string>) {
+  async function reply(formId: string, answer: Record<string, string | string[]>) {
     await api(`${base}/answer/${formId}`, { method: "POST", body: JSON.stringify({ answer }) }).catch((e) => setErr(e.message));
     refresh();
   }

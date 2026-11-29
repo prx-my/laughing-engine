@@ -57,6 +57,8 @@ class Watcher:
                 "select id from chats where status = 'published' and live_url is null and pushed_branch is not null "
                 "and updated_at > datetime('now', '-15 minutes')")]
         for chat_id in running:
+            if await self.experiments.send_due_rounds(chat_id):  # simulated visitors arrive in rounds
+                self.bus.publish(chat_id, {"type": "le.results"})
             before = (self.db.experiment(chat_id) or {}).get("results") or {}
             card = await self.experiments.latest(chat_id, wait_to_settle=False)
             if card and card.get("updated_now"):

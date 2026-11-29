@@ -258,7 +258,17 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
   border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--ground); cursor: pointer; transition: border-color 0.2s; }
 .q-option:hover:not(:disabled), .q-option.on { border-color: var(--ink); }
 .q-option:disabled { cursor: default; opacity: 0.6; }
-.q-label { font-weight: 500; }
+.q-label { font-weight: 500; display: inline-flex; align-items: center; gap: var(--space-2); }
+.q-lede { color: var(--muted); }
+.q-hint { font-size: var(--text-sm); color: var(--muted); margin-top: calc(-1 * var(--space-1)); }
+.q-option.multi { grid-template-columns: auto 1fr; align-items: start; column-gap: var(--space-3); }
+.q-text { display: grid; gap: var(--space-0); }
+.q-check { width: 1.05rem; height: 1.05rem; margin-top: 0.15rem; border: 1.5px solid var(--hairline); border-radius: 0.3rem; background: var(--ground);
+  display: grid; place-items: center; transition: background 0.15s, border-color 0.15s; }
+.q-option.on .q-check { background: var(--ink); border-color: var(--ink); }
+.q-option.on .q-check::after { content: ""; width: 0.3rem; height: 0.55rem; border: solid var(--ground); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.q-main { font: 500 var(--text-2xs) var(--font-mono), monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  padding: 1px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-hover); }
 .q-desc { font-size: var(--text-sm); color: var(--muted); }
 .q-own { display: flex; gap: var(--space-2); }
 .q-own input { flex: 1; min-width: 0; font: inherit; padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
@@ -306,3 +316,15 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
   .tests-table tr.picked { background: none; }
   canvas { display: none !important; } /* the fog background */
 }
+
+/* what a test counts, visitors arriving in rounds, watch-outs */
+.counting { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
+.counting dt { font-size: var(--text-xs); color: var(--muted); }
+.counting dd { margin: 0; font-weight: 500; }
+.rounds { display: flex; align-items: center; gap: var(--space-1); }
+.rounds > span:not(.rounds-note) { width: 1.6rem; height: 0.35rem; border-radius: 99px; background: var(--surface-hover); transition: background 0.4s; }
+.rounds > span.in { background: var(--ink); }
+.rounds-note { margin-left: var(--space-2); font-size: var(--text-xs); color: var(--muted); }
+.watch-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.watch { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); font-size: var(--text-sm); }
+.watch-values { font-variant-numeric: lining-nums tabular-nums; color: var(--muted); }
