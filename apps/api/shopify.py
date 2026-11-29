@@ -31,8 +31,9 @@ from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
 
-import workspace as ws
+import sites
 from db import DB
+from sites import BASE_BRANCH, NotConnected, SiteError  # noqa: F401 (BASE_BRANCH re-exported)
 from settings import Settings
 
 API_VERSION = "2026-10"
@@ -41,7 +42,6 @@ SHOP = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$")
 STATE_COOKIE = "le_shopify_state"
 STATE_MAX_AGE = 600
 THEME_DIRS = {"assets", "blocks", "config", "layout", "locales", "sections", "snippets", "templates"}
-BASE_BRANCH = "live"
 NOTES = """\
 This project is a Shopify store's theme (Liquid: layout/, sections/, snippets/, templates/,
 assets/, config/, locales/). There is no dev server and nothing to install or build: edit the
@@ -56,12 +56,7 @@ your own name, since "index" is generic), then follow setup_experiment's steps w
 """
 
 
-class NotConnected(Exception):
-    """No usable Shopify connection for this store (never connected, or it expired)."""
-
-
-class ShopifyError(Exception):
-    pass
+ShopifyError = SiteError  # kept for callers that name it
 
 
 def is_shopify(project: dict) -> bool:
@@ -97,6 +92,12 @@ def valid_hmac(params: dict[str, str], secret: str) -> bool:
 
 
 class Shopify:
+    NOTES = NOTES
+
+    @staticmethod
+    def owns(project: dict) -> bool:
+        return is_shopify(project)
+
     def __init__(self, settings: Settings, db: DB, http: httpx.AsyncClient | None = None):
         self.settings, self.db = settings, db
         self.http = http or httpx.AsyncClient(timeout=60)
@@ -270,31 +271,14 @@ class Shopify:
 
     async def sync_base(self, project: dict, user: str) -> None:
         """Make the project's base folder a git copy of the live theme, committed on branch "live"."""
-        shop, base = shop_of(project), Path(project["directory"])
+        shop = shop_of(project)
         files = await self.read_files(user, shop, await self.main_theme(user, shop))
-        if not (base / ".git").exists():
-            base.mkdir(parents=True, exist_ok=True)
-            await ws.git(base, "init", "--quiet", "-b", BASE_BRANCH)
-            await ws.git(base, "config", "user.name", "Twigs")
-            await ws.git(base, "config", "user.email", "twigs@vertexfold.com")
-        for old in (await ws.git(base, "ls-files")).splitlines():
-            if old and old not in files:
-                (base / old).unlink(missing_ok=True)
-        for name, raw in files.items():
-            path = base / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(raw)
-        await ws.git(base, "add", "-A")
-        if await ws.git(base, "status", "--porcelain"):
-            await ws.git(base, "commit", "--quiet", "-m", f"live theme of {shop}")
+        await sites.snapshot(Path(project["directory"]), files, f"live theme of {shop}")
 
     @staticmethod
     async def changed(folder: Path) -> list[str]:
-        """Theme files this chat changed (added, edited or deleted) since it branched from the live theme."""
-        await ws.git(folder, "add", "-A")
-        start = await ws.git(folder, "merge-base", "HEAD", BASE_BRANCH)
-        names = (await ws.git(folder, "diff", "--cached", "--name-only", "--no-renames", start)).splitlines()
-        return [n for n in names if n.split("/", 1)[0] in THEME_DIRS]
+        """Theme files this chat changed since it branched from the live theme (notes and stray files never go up)."""
+        return [n for n in await sites.changed(folder) if n.split("/", 1)[0] in THEME_DIRS]
 
     async def _push(self, user: str, shop: str, theme_id: str, folder: Path, names: list[str]) -> None:
         present = {n: (folder / n).read_bytes() for n in names if (folder / n).is_file()}
@@ -325,6 +309,16 @@ class Shopify:
         self.db.put_state(user, project["slug"], f"shopify-preview:{chat['id']}", state)
         return numeric_id(state["theme_id"])
 
+    async def preview_urls(self, chat: dict, project: dict, path: str, query: str) -> dict:
+        user, shop = chat["user_email"], shop_of(project)
+        if await self.needs_password(user, shop):
+            raise SiteError("this store shows visitors a password page. Ask them to add the store password on the "
+                            "Connections page (Shopify row), then try the preview again")
+        theme = await self.preview(chat, project)
+        extra = ("&" + query[1:]) if query else ""
+        return {"before": f"https://{shop}{path}", "after": f"https://{shop}{path}?preview_theme_id={theme}{extra}",
+                "password": self.storefront_password(user, shop)}
+
     async def publish(self, chat: dict, project: dict, message: str) -> dict:
         """Put the chat's changed files on the live theme."""
         user, shop, folder = chat["user_email"], shop_of(project), Path(chat["directory"])
@@ -332,7 +326,7 @@ class Shopify:
         if not names:
             return {"error": "There are no changes to publish yet."}
         await self._push(user, shop, await self.main_theme(user, shop), folder, names)
-        await ws.git(folder, "-c", "user.name=Twigs", "-c", "user.email=twigs@vertexfold.com", "commit", "--quiet", "-m", message)
+        await sites.record(folder, message)
         return {"kind": "live", "live_url": f"https://{shop}/", "state": "ready", "files": names}
 
 

@@ -35,7 +35,7 @@ local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes t
 |---|---|---|
 | WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com (2026-11-29); linking by code built |
 | Shopify | yes | built: theme as the repo (connect, preview on a theme copy, publish); dev stores until Shopify approves |
-| WordPress | yes | planned |
+| WordPress | yes | built: Twigs plugin (connect, private preview copy, publish with backup) |
 | Telegram | backup channel if time allows | planned |
 | Slack, Discord | roadmap | — |
 | Plans / limits / billing | **not now** — no limits enforced | — |
@@ -121,13 +121,29 @@ Script tags are gone: Shopify stopped accepting new ones on 1 Oct 2026 and stops
 - **Gate for real merchants:** a public app that edits themes needs Shopify's theme-modification
   exemption and App Store review. Until then it installs on development stores only.
 
-## WordPress
+## WordPress — built (theme as the repo, through the Twigs plugin)
 
-- WordPress core has no OAuth and no API for editing theme files.
-- Connect: install a small **Twigs plugin** (zip from the profile). Its settings page has a "Connect" field
-  where the user pastes a link code — same pattern as WhatsApp linking, so we never store a WordPress password.
-- The plugin only enqueues `exp.js` with the site's Flagsmith client key. Variants are snippet patches, as on Shopify.
-  No PHP edits by the agent — one bad `functions.php` is a white screen.
+WordPress has no OAuth and no API for theme files, so the **Twigs plugin**
+(`apps/wordpress-plugin/twigs/twigs.php`, downloadable from Connections) adds a small one.
+Same flow as Shopify (`apps/api/wordpress.py`, shared parts in `apps/api/sites.py`):
+
+1. **Connect (one click in WordPress):** Settings → Twigs → **Connect to Twigs**. The browser goes to
+   `/auth/wordpress` with a one-time token (signed out? sign in first, then back). Twigs hands the token
+   to the site server-to-server and gets the site key in the reply, so the key never passes through a
+   browser. You land in the site's project.
+2. **Changes:** the base is a git copy of the active theme; each chat branches from it.
+3. **Preview:** the plugin writes a private copy of the theme per chat (`<theme>-twigs-<chat>`), shown
+   only with `?twigs_preview=<secret>` (then a cookie while browsing). Everyone else sees the live theme.
+4. **Publish:** changed files go to the live theme; what they replace is backed up to
+   `wp-content/twigs-backups/`.
+5. **Safety:** every PHP file is parsed before it's written (a syntax error is refused, so no white
+   screen); only theme text files (php, css, js, json, html…) can be touched; Twigs refuses to connect
+   to private network addresses (`WORDPRESS_ALLOW_PRIVATE=1` lifts it for local development).
+
+Verified against a real WordPress (Docker, Twenty Twenty-Five): connect, single-use token, broken PHP
+refused, preview shows the change while the live page doesn't, publish with a backup.
+Limits: block themes' templates edited in the Site Editor live in the database and override files.
+Local development: `wp option update twigs_url http://localhost:3000` points the plugin at a local Twigs.
 
 ## What OpenCode's change must contain (GitHub repos)
 

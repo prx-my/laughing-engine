@@ -6,6 +6,7 @@ short-lived signed cookie instead of server memory, so a reload of the API
 mid-login does not break it.
 """
 
+import re
 import secrets
 from urllib.parse import urlencode
 
@@ -19,6 +20,9 @@ from settings import Settings
 SESSION_COOKIE = "le_session"
 STATE_COOKIE = "le_oauth_state"
 STATE_MAX_AGE = 600
+NEXT_COOKIE = "le_next"
+# where to go after signing in: a path on this site only (no "//host", no scheme), so it can't send people elsewhere
+SAFE_NEXT = re.compile(r"^/(?!/)[A-Za-z0-9/_?=&.%:+-]*$")
 
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
@@ -51,7 +55,7 @@ def build_router(settings: Settings, http: httpx.AsyncClient | None = None) -> A
         return resp
 
     @router.get("/auth/google")
-    def google_start(request: Request) -> RedirectResponse:
+    def google_start(request: Request, next: str = "") -> RedirectResponse:
         if not (settings.google_client_id and settings.google_client_secret):
             return fail(request, "config")
         state = secrets.token_urlsafe(24)
@@ -67,6 +71,8 @@ def build_router(settings: Settings, http: httpx.AsyncClient | None = None) -> A
         )
         resp = RedirectResponse(f"{GOOGLE_AUTH}?{query}", status_code=302)
         set_cookie(request, resp, STATE_COOKIE, signer.dumps(state, salt="oauth-state"), STATE_MAX_AGE)
+        if SAFE_NEXT.match(next):  # e.g. the WordPress plugin's connect link, after signing in
+            set_cookie(request, resp, NEXT_COOKIE, next, STATE_MAX_AGE)
         return resp
 
     @router.get("/auth/google/callback")
@@ -115,9 +121,11 @@ def build_router(settings: Settings, http: httpx.AsyncClient | None = None) -> A
             return fail(request, "denied")
 
         session = {"email": email, "name": profile.get("name"), "picture": profile.get("picture")}
-        resp = RedirectResponse(f"{base(request)}/", status_code=302)
+        next_path = request.cookies.get(NEXT_COOKIE, "")
+        resp = RedirectResponse(f"{base(request)}{next_path if SAFE_NEXT.match(next_path) else '/'}", status_code=302)
         set_cookie(request, resp, SESSION_COOKIE, signer.dumps(session, salt="session"), session_max_age)
         resp.delete_cookie(STATE_COOKIE, path="/")
+        resp.delete_cookie(NEXT_COOKIE, path="/")
         return resp
 
     @router.get("/auth/logout")
