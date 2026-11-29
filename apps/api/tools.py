@@ -77,7 +77,7 @@ Testing a change (an A/B test):
 - This demo has no real traffic: when they want to see it working, call simulate_visitors.
   Visitors arrive in rounds over the next few minutes, like real traffic. Tell them in one or
   two warm sentences: the first visitors are in, the rest arrive over the next N minutes (the
-  tool says how many), the numbers fill in on the Results page and in this chat as they come,
+  tool says how many), the numbers fill in live in this chat and on Flagsmith's dashboard,
   and they can ask "how's it going?" any time. Don't call show_results straight away.
 - Whenever they ask how it's going, call show_results and sum it up in one plain sentence
   (who's ahead, how sure, and whether a watch-out got worse). If visitors are still arriving,
