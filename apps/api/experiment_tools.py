@@ -395,7 +395,8 @@ class ExperimentTools:
             m["metric_id"] = await fs.metric_for(env["environment_key"], m["event"], m["kind"], "down" if m["better"] == "less" else "up")
         goal = metrics[0]
         self.db.save_experiment(chat_id, flag=flag, feature_id=feature["id"], variant_key=variant, variation_id=option["id"],
-                                event=goal["event"], metric_id=goal["metric_id"], metrics=metrics, status="ready")
+                                event=goal["event"], metric_id=goal["metric_id"], metrics=metrics, status="ready",
+                                experiment_id=None)  # a new setup starts a new experiment, never an old one
         return {
             "kind": "experiment", "state": "ready", "flag": flag, "variant": variant, "event": goal["event"],
             "metrics": [{"label": m["label"], "role": m["role"]} for m in metrics],
@@ -427,10 +428,17 @@ class ExperimentTools:
         hypothesis = str(args.get("hypothesis") or f"The new version gets more {exp['event']}.")[:500]
         directions = [(m["metric_id"], ("decrease" if m["better"] == "less" else "increase") if m["role"] == "goal"
                        else ("not_increase" if m["better"] == "less" else "not_decrease")) for m in metrics]
-        made = await fs.create_experiment(env["environment_key"], exp["feature_id"], exp["variation_id"], directions,
-                                          chat.get("title") or exp["flag"], hypothesis)
-        await fs.start(env["environment_key"], made["id"])
-        self.db.save_experiment(chat_id, experiment_id=made["id"], status="running")
+        # Safe to retry: the experiment's id is saved as soon as Flagsmith creates it, so if starting fails
+        # (or the call is cut off) the next try starts that same experiment instead of creating a second one,
+        # which Flagsmith refuses (one experiment per flag).
+        experiment_id = exp.get("experiment_id")
+        if not experiment_id:
+            made = await fs.create_experiment(env["environment_key"], exp["feature_id"], exp["variation_id"], directions,
+                                              chat.get("title") or exp["flag"], hypothesis)
+            experiment_id = made["id"]
+            self.db.save_experiment(chat_id, experiment_id=experiment_id)
+        await fs.start(env["environment_key"], experiment_id)
+        self.db.save_experiment(chat_id, status="running")
         return {"kind": "experiment", "state": "running", "flag": exp["flag"], "variant": exp["variant_key"], "event": exp["event"],
                 "hypothesis": hypothesis, "split": 50, "metrics": labels}
 

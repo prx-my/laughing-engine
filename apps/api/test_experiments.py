@@ -259,3 +259,53 @@ def test_send_report_gives_a_download_card():
     card = asyncio.run(ExperimentTools(db, fs=None).send_report("c1", {}))
     assert card == {"kind": "report", "url": "/api/chats/c1/report.pdf", "title": "Shorter form: results"}
     assert present.card("report", "completed", {**card, "extra": "x"}) == {"kind": "report", "status": "completed", **{k: card[k] for k in ("url", "title")}}
+
+
+# ---------------------------------------------------------------- robustness
+
+class FakeFlagsmith:
+    def __init__(self, fail_start_once=True):
+        self.created, self.started, self.fail = [], [], fail_start_once
+
+    async def create_experiment(self, env, feature, variation, metrics, name, hypothesis):
+        self.created.append(metrics)
+        return {"id": 100 + len(self.created)}
+
+    async def start(self, env, eid):
+        if self.fail:
+            self.fail = False
+            raise RuntimeError("cut off")
+        self.started.append(eid)
+
+
+def test_starting_a_test_is_safe_to_retry():
+    db = FakeDB()
+    db.exp.update(status="ready", experiment_id=None, feature_id=1, variation_id=2,
+                  metrics=[{"event": "e", "kind": "occurrence", "better": "more", "role": "goal", "label": "E", "metric_id": 5}])
+    fs = FakeFlagsmith()
+    tools = ExperimentTools(db, fs)
+    with pytest.raises(RuntimeError):
+        asyncio.run(tools.start_experiment("c1", {}))
+    assert db.exp["experiment_id"] == 101 and db.exp["status"] == "ready"
+    asyncio.run(tools.start_experiment("c1", {}))  # the retry starts the same experiment
+    assert len(fs.created) == 1 and fs.started == [101] and db.exp["status"] == "running"
+
+
+def test_dev_servers_are_capped_and_the_least_recent_stops(tmp_path, monkeypatch):
+    import workspace as ws
+    dev = ws.DevServers(tmp_path, limit=2)
+    stopped = []
+    monkeypatch.setattr(dev, "stop", lambda d: (stopped.append(str(d)), dev.running.pop(str(d), None)))
+    class P:
+        def poll(self):
+            return None
+    dev.running = {"a": (P(), 1), "b": (P(), 2)}
+    import time as _t
+    now = _t.monotonic()
+    dev.used = {"a": now - 60, "b": now - 30}
+    dev._make_room("c")
+    assert stopped == ["a"]  # least recently used goes first; room for the new one
+    dev.running = {"b": (P(), 2)}
+    dev.used = {"b": now - 3600}  # idle for an hour
+    dev._make_room("c")
+    assert stopped == ["a", "b"]

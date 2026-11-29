@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -68,12 +69,20 @@ async def add_worktree(base: Path, directory: Path, branch: str, start: str) -> 
 # ---------------------------------------------------------------- dev servers
 
 class DevServers:
-    """One running dev server per folder, started on demand and kept for later previews."""
+    """One running dev server per folder, started on demand and kept for later previews.
 
-    def __init__(self, log_dir: Path):
+    Each chat previews with two (before and after), and a dev server takes a lot of memory, so they
+    don't pile up: at most `limit` run at once (the least recently used one stops first) and any left
+    idle for `idle_minutes` stops. A stopped one simply starts again on the next preview. Each runs in
+    its own process group, so stopping it also stops what the package manager started (e.g. next dev)."""
+
+    def __init__(self, log_dir: Path, limit: int | None = None, idle_minutes: float = 20):
         self.running: dict[str, tuple[subprocess.Popen, int]] = {}
+        self.used: dict[str, float] = {}
         self.locks: dict[str, asyncio.Lock] = {}
         self.log_dir = log_dir  # outside the repo folders, so publishing never commits a log
+        self.limit = limit or int(os.environ.get("DEV_SERVERS_MAX") or 4)
+        self.idle = idle_minutes * 60
 
     def log_path(self, directory: Path) -> Path:
         return self.log_dir / f"{directory.parent.name}--{directory.name}.log"
@@ -109,11 +118,12 @@ class DevServers:
     def _start(self, directory: Path, port: int, command: str | None) -> subprocess.Popen:
         env = {**os.environ, "PORT": str(port), "BROWSER": "none"}
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        group = {} if sys.platform == "win32" else {"start_new_session": True}  # its own group, stopped as one
         self.log_dir.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path(directory), "w", encoding="utf-8", errors="replace")
         if command:
             return subprocess.Popen(command.replace("{port}", str(port)), cwd=directory, env=env, shell=True,
-                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags, **group)
         pm = self._package_manager(directory)
         scripts = json.loads((directory / "package.json").read_text(encoding="utf-8")).get("scripts", {})
         script = "dev" if "dev" in scripts else "start"
@@ -124,7 +134,7 @@ class DevServers:
             args = [exe, "--ignore-workspace", "run", script, "--port", str(port)]
         else:
             args = [exe, "run", script, "--port", str(port)]
-        return subprocess.Popen(args, cwd=directory, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
+        return subprocess.Popen(args, cwd=directory, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags, **group)
 
     async def _wait(self, directory: Path, port: int, proc: subprocess.Popen, timeout: float = 300) -> None:
         deadline = time.monotonic() + timeout
@@ -141,11 +151,25 @@ class DevServers:
                 await asyncio.sleep(1)
         raise WorkspaceError("the dev server didn't answer within 5 minutes")
 
+    def _make_room(self, keep: str) -> None:
+        """Stop servers idle too long, then the least recently used ones beyond the limit (never `keep`
+        or one that's starting or in use right now)."""
+        now = time.monotonic()
+        busy = {k for k, lock in self.locks.items() if lock.locked()}
+        for key in list(self.running):
+            if key != keep and key not in busy and now - self.used.get(key, now) > self.idle:
+                self.stop(Path(key))
+        alive = sorted((k for k in self.running if k != keep and k not in busy), key=lambda k: self.used.get(k, 0))
+        while len(self.running) >= self.limit and alive:
+            self.stop(Path(alive.pop(0)))
+
     async def url(self, directory: Path, command: str | None = None) -> str:
         key = str(directory)
         async with self.locks.setdefault(key, asyncio.Lock()):
+            self.used[key] = time.monotonic()
             if key in self.running and self.running[key][0].poll() is None:
                 return f"http://127.0.0.1:{self.running[key][1]}"
+            await asyncio.to_thread(self._make_room, key)
             await self._install(directory)
             port = self._free_port()
             proc = await asyncio.to_thread(self._start, directory, port, command)
@@ -155,12 +179,16 @@ class DevServers:
 
     def stop(self, directory: Path) -> None:
         proc, _ = self.running.pop(str(directory), (None, None))
+        self.used.pop(str(directory), None)
         if proc and proc.poll() is None:
             if sys.platform == "win32":
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
                 time.sleep(1)  # Windows releases the killed server's file handles a moment later
             else:
-                proc.kill()
+                try:  # the whole group: the package manager and the dev server it started
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    proc.kill()
 
     def stop_all(self) -> None:
         for key in list(self.running):
