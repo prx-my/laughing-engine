@@ -154,7 +154,10 @@ export function NewChat({ project, title }: { project: string; title: string }) 
 
   return (
     <main className="main">
-      <div className="pagebar"><span className="muted">{title}</span></div>
+      <div className="pagebar">
+        <span className="muted">{title}</span>
+        <ShareButton href={`/home/${encodeURIComponent(project)}`} />
+      </div>
       <div className="center scroll-slim">
         <h1 className="greeting">What should we change?</h1>
         <Composer value={text} onChange={setText} onSend={() => void start()} busy={false} sending={sending}

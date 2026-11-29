@@ -113,6 +113,23 @@
 .twig-workspace :is(.btn, .chip, .tag, .seg, .shot img, .shot-frame) { border: 0; }
 .twig-workspace :is(.chip, .tag, .seg) { background: var(--surface-hover); }
 .twig-workspace :is(.btn, .chip) { border-radius: 0.75rem; }
+.twig-workspace .share-button {
+  min-height: 2.25rem;
+  flex-shrink: 0;
+  padding-inline: var(--space-3);
+  background: #5c3925;
+  color: #fff3dd;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.twig-workspace .share-button:hover { background: #43291b; color: #fff3dd; }
+.twig-workspace .share-button:focus-visible { outline-color: #805333; }
+.twig-workspace .pagebar:has(.share-button) > .muted {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .twig-workspace .card-error { background: rgb(243 213 202 / 0.55); }
 .twig-workspace .connect-item { padding-block: 1rem; }
 
@@ -208,6 +225,7 @@
   margin-inline-start: auto;
   padding: 0.3rem 0.65rem;
 }
+.twig-open-chat .pagebar-actions { margin-inline-start: auto; }
 .twig-open-chat .twig-workspace-brand { text-shadow: 0 0 12px #fff3dd, 0 0 3px #fff3dd; }
 
 .twig-open-chat .thread > :is(.thinking, .notice),

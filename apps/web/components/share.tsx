@@ -8,10 +8,10 @@ import type { PublicProject } from "@/lib/api";
 // not, and it never expires. Only a chat's owner can write in it; everyone else reads.
 
 /** Copies this page's address. */
-export function ShareButton() {
+export function ShareButton({ href }: { href?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    const url = window.location.href;
+    const url = href ? new URL(href, window.location.origin).href : window.location.href;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
