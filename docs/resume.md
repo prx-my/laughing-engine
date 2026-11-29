@@ -16,8 +16,9 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 - **Core loop verified live end to end** in chat `shorter-signup-form-fields-20bb76fb`: rounds of visitors, results, grounded answers ("how much did signups go up?", "is it better on phones?" → "the test can't tell"), "ship it" → losing version and flag check removed (checked on the branch) → preview → publish.
 - **Connect Vercel verified live:** connected, `signup-demo` linked to its existing Vercel project. Twig Bot's ~1-hour tokens renew automatically (client_credentials + installation id).
 - **Built since:** time-to-clear estimate, money per 1,000 visitors (per month only with real traffic), `send_report` → PDF, safe retry of starting a test, dev servers capped at 4 and stopped when idle.
-- **Still to check (short):** in chat `three-plan-pricing-page-4a0e7038` (priced page, money metric with `$`): ask "send me a report" and open the PDF; then "ship it" and check the live link now comes from Vercel's API (first publish since connecting). Also: Vercel returned no team name (`account: null`), so Connections says "your Vercel account".
-- Then: submission (README setup + Flagsmith usage, demo video). UI polish and WhatsApp are with other people.
+- **Also verified live** in chat `three-plan-pricing-page-4a0e7038` (priced page; the agent offered a money metric with `$`): "send me a report" → report card → `report.pdf` (real PDF, 42 KB); "ship it" → clean-up published, Vercel built the shipped commit (READY) and the chat's live link is that branch's Vercel address. **Core architecture done.**
+- Open, small: money per month is shown only for real traffic (user will revisit); Vercel returned no team name (`account: null`), so Connections says "your Vercel account".
+- Next: submission (README setup + Flagsmith usage, demo video). UI polish and WhatsApp are with other people.
 
 ## Next, in order (before the update above)
 
