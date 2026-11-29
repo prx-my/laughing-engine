@@ -26,29 +26,20 @@ export function TwigLink({ href, className, children }: { href: string; classNam
   );
 }
 
-export function TwigBrandArt({ adaptive = false, compact = false }: { adaptive?: boolean; compact?: boolean }) {
+export function TwigBrand() {
   return (
-    <>
+    <TwigLink href="/" className="twig-brand">
       <Image
-        data-fog-wordmark={adaptive ? "" : undefined}
-        className={compact ? "twig-brand-image twig-brand-image-compact" : "twig-brand-image"}
-        src={compact ? "/twig-icon-dark.svg" : "/twig-wordmark.png"}
+        data-fog-wordmark=""
+        className="twig-brand-image"
+        src="/twig-wordmark.png"
         alt="Twig"
-        width={compact ? 32 : 1192}
-        height={compact ? 32 : 360}
+        width={1192}
+        height={360}
         loading="eager"
         unoptimized
       />
-      <span className="twig-brand-text" aria-hidden="true">{compact ? "T" : "Twig"}</span>
-    </>
-  );
-}
-
-export function TwigBrand({ back = false }: { back?: boolean }) {
-  return (
-    <TwigLink href="/" className={back ? "twig-brand twig-home-link" : "twig-brand"}>
-      {back && <span className="twig-return-arrow" aria-hidden="true">←</span>}
-      <TwigBrandArt adaptive />
+      <span className="twig-brand-text" aria-hidden="true">Twig</span>
     </TwigLink>
   );
 }
@@ -63,7 +54,7 @@ export default function TwigShell({ children }: { children: ReactNode }) {
   const leaving = navigation?.from === pathname;
   const workspace = isWorkspace(pathname);
   const destination = leaving ? navigation.to : pathname;
-  const fogLayout = isWorkspace(destination) ? "home" : destination === "/login" ? "login" : "landing";
+  const fogLayout = destination === "/" ? "landing" : destination === "/login" ? "login" : "home";
   const loginScene = pathname === "/login" || fogLayout === "login";
 
   useEffect(() => () => {
@@ -95,9 +86,9 @@ export default function TwigShell({ children }: { children: ReactNode }) {
         <div className="twig-atmosphere" aria-hidden="true">
           <IvoryFogBackground layout={fogLayout} />
         </div>
-        {pathname === "/how-it-works" && (
+        {!workspace && pathname !== "/" && pathname !== "/login" && (
           <header className="twig-header">
-            <TwigBrand back />
+            <TwigLink href="/" className="twig-home-link"><span aria-hidden="true">←</span> Twig</TwigLink>
           </header>
         )}
         <div ref={scene} key={workspace ? "workspace" : pathname} className="twig-scene" data-leaving={leaving ? "true" : undefined}>

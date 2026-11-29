@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "How Twig works" };
 export default function HowItWorks() {
   return (
     <main className="twig-workflow" aria-labelledby="twig-workflow-title">
-      <TwigTitle id="twig-workflow-title" className="twig-workflow-title" text="How it works" />
+      <TwigTitle id="twig-workflow-title" className="twig-workflow-title" text="How it works" tone="ink" />
       <ol className="twig-steps">
         <li className="twig-arrive">
           <h2>Describe the change.</h2>
