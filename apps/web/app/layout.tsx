@@ -8,7 +8,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
-  title: "Laughing Engine",
+  title: "Twig",
   description: "Ask for a change, approve the preview, and let Flagsmith pick the winner.",
   robots: { index: false, follow: false },
 };

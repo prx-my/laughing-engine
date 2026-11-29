@@ -92,7 +92,7 @@ class ExperimentTools:
     def _chat(self, chat_id: str) -> tuple[dict, dict]:
         chat = self.db.chat(chat_id)
         if not chat:
-            raise ValueError("this tool only works inside a Laughing Engine chat")
+            raise ValueError("this tool only works inside a Twig chat")
         return chat, self.db.project(chat["project"])
 
     async def environment(self, project: dict, chat: dict) -> dict:
@@ -130,7 +130,7 @@ class ExperimentTools:
             raise ValueError("this chat's test has already started; start a new chat for another test")
         env = await self.environment(project, chat)
         flag = f"{re.sub(r'[^a-z0-9]', '_', project['slug'])}__{short}"[:60]  # flags are shared across environments
-        feature = await fs.feature(flag) or await fs.create_feature(flag, f"Laughing Engine: {chat.get('title') or short}")
+        feature = await fs.feature(flag) or await fs.create_feature(flag, f"Twig: {chat.get('title') or short}")
         option = next((o for o in feature.get("multivariate_options", []) if o.get("key") == variant), None) or await fs.add_variation(feature["id"], variant)
         metric = await fs.metric_for(env["environment_key"], event)
         self.db.save_experiment(chat_id, flag=flag, feature_id=feature["id"], variant_key=variant, variation_id=option["id"],

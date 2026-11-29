@@ -131,3 +131,14 @@ def test_disconnect_forgets(env):
     client.post("/api/vercel/disconnect")
     assert db.vercel_account(ME) is None and db.get_state(ME, "linked", "vercel") is None
     assert client.get("/api/vercel").json()["connected"] is False
+
+
+def test_a_seeded_repo_in_your_own_github_gets_linked_too(env):
+    client, db, fake, _ = env
+    db.save_github_account(ME, github_id=1, login="me", access_token="x")
+    db.add_project("mine", "mine", "https://github.com/me/mine.git", "/a", "seed")       # seeded, your repo
+    db.add_project("theirs", "theirs", "https://github.com/other/theirs.git", "/b", "seed")  # seeded, someone else's
+    connect(client)
+    assert db.get_state(ME, "mine", "vercel")["name"] == "mine"
+    assert db.get_state(ME, "theirs", "vercel") is None
+    assert [b["gitRepository"]["repo"] for b in fake.created] == ["me/mine"]

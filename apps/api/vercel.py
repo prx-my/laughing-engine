@@ -188,6 +188,24 @@ class Vercel:
         return f"https://{stable or dep['url']}", "ready"
 
 
+def github_repo(project: dict) -> str | None:
+    if project.get("full_name") and not project["repo_url"].startswith(("shopify://", "wordpress://")):
+        return project["full_name"]
+    m = re.search(r"github\.com[/:]([^/]+/[^/]+?)(?:\.git)?$", project["repo_url"])
+    return m.group(1) if m else None
+
+
+def own_repos(db: DB, user: str) -> list[tuple[dict, str]]:
+    """GitHub projects this user works on as their own: ones they added, and seeded ones in their GitHub account."""
+    login = ((db.github_account(user) or {}).get("login") or "").lower()
+    out = []
+    for p in db.projects(user):
+        full = github_repo(p)
+        if full and (p["created_by"] == user or (login and full.split("/")[0].lower() == login)):
+            out.append((p, full))
+    return out
+
+
 # ---------------------------------------------------------------- routes
 
 def build_router(settings: Settings, db: DB, vercel: Vercel, current_user) -> APIRouter:
@@ -248,19 +266,18 @@ def build_router(settings: Settings, db: DB, vercel: Vercel, current_user) -> AP
         except (httpx.HTTPError, NotConnected):
             pass
         # repos added before Vercel was connected get their Vercel project now
-        for p in db.projects(user["email"]):
-            if p["created_by"] == user["email"] and p.get("full_name") and p["repo_url"].startswith("https://github.com/"):
-                try:
-                    await vercel.ensure_project(user["email"], p["slug"], p["full_name"])
-                except (VercelError, NotConnected, httpx.HTTPError) as err:
-                    db.put_state(user["email"], p["slug"], "vercel", {"error": str(err)})
+        for p, full in own_repos(db, user["email"]):
+            try:
+                await vercel.ensure_project(user["email"], p["slug"], full)
+            except (VercelError, NotConnected, httpx.HTTPError) as err:
+                db.put_state(user["email"], p["slug"], "vercel", {"error": str(err)})
         return back(request, next_path, "connected")
 
     @router.get("/api/vercel")
     def status(user: dict = Depends(current_user)) -> dict:
         acct = db.vercel_account(user["email"])
         linked = []
-        for p in db.projects(user["email"]):
+        for p, _ in own_repos(db, user["email"]):
             st = db.get_state(user["email"], p["slug"], "vercel") if acct else None
             if st:
                 linked.append({"project": p["slug"], "title": p["title"], "vercel_project": st.get("name"), "error": st.get("error")})

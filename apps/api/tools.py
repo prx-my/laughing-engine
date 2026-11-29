@@ -20,7 +20,7 @@ from sites import NotConnected as SiteNotConnected, SiteError
 from vercel import NotConnected as VercelGone, VercelError
 
 INSTRUCTIONS = """\
-You work for someone who is not technical, through the Laughing Engine app. They describe
+You work for someone who is not technical, through the Twig app. They describe
 changes to their website in plain words; you make them, and you can test them on visitors
 with Flagsmith.
 
@@ -91,7 +91,7 @@ class Tools:
     def _chat(self, chat_id: str) -> tuple[dict, dict]:
         chat = self.db.chat(chat_id)
         if not chat:
-            raise ValueError("this tool only works inside a Laughing Engine chat")
+            raise ValueError("this tool only works inside a Twig chat")
         return chat, self.db.project(chat["project"])
 
     def shot_file(self, chat_id: str, name: str) -> Path | None:
@@ -267,7 +267,7 @@ class Tools:
             return {"error": "The owner of this chat needs to connect GitHub in the app before it can go live."}
         acct = self.db.github_account(owner)
         folder = Path(chat["directory"])
-        message = (args.get("message") or chat.get("title") or "Change from Laughing Engine").strip()[:200]
+        message = (args.get("message") or chat.get("title") or "Change from Twig").strip()[:200]
 
         if await ws.git(folder, "status", "--porcelain"):
             await ws.git(folder, "add", "-A")
@@ -281,21 +281,25 @@ class Tools:
         if ahead == "0":
             return {"error": "There are no changes to publish yet."}
 
+        vercel_note = None
         if self._uses_vercel(owner) and repo_full_name(project):
             # the Vercel project must exist before the push, or Vercel won't build this branch
             try:
                 await self.vercel.ensure_project(owner, project["slug"], repo_full_name(project))
-            except VercelError as err:
-                return {"error": str(err)}
-            except (VercelGone, httpx.HTTPError) as err:
-                print(f"vercel project: {err!r}")
+            except (VercelError, VercelGone, httpx.HTTPError) as err:
+                # still publish; the live link then comes from what the repo's host reports to GitHub
+                self.db.put_state(owner, project["slug"], "vercel", {"error": str(err)})
+                vercel_note = str(err)
 
         # Keep the short le/<id> branch: hosts build preview addresses from branch names, and
         # Vercel cuts long ones unpredictably (the whole label must fit in 63 characters).
         branch = chat["branch"]
         await ws.git(folder, "push", "--quiet", "--force-with-lease", "-u", "origin", branch, env=env)
         self.db.update_chat(chat_id, branch=branch, pushed_branch=branch, status="published", live_url=None)
-        return await self.live(chat_id, wait=150)
+        out = await self.live(chat_id, wait=150)
+        if vercel_note:
+            out["vercel_note"] = vercel_note
+        return out
 
     # ------------------------------------------------------------ MCP
 

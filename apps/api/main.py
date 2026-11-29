@@ -63,7 +63,7 @@ async def lifespan(_app: FastAPI):
     dev.stop_all()  # don't leave the projects' dev servers running
 
 
-app = FastAPI(title="Laughing Engine API", lifespan=lifespan)
+app = FastAPI(title="Twig API", lifespan=lifespan)
 # The browser only talks to Next.js, which forwards /auth/* and /api/* here,
 # so everything is same-origin and no CORS is needed. /mcp is only called by opencode.
 app.include_router(auth.build_router(config))

@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Connections } from "@/components/connections";
 import { GitHubNotice } from "@/components/github-notice";
 import { Rail } from "@/components/rail";
+
+export const metadata: Metadata = { title: "Connections · Twig" };
 
 export default function ConnectPage() {
   return (
