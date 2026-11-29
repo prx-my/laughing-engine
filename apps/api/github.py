@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from db import DB
 from settings import Settings
-from vercel import NotConnected as VercelGone, VercelError, shown as vercel_shown
+from vercel import NotConnected as VercelGone, VercelError, github_repo, shown as vercel_shown
 
 AUTHORIZE = "https://github.com/login/oauth/authorize"
 TOKEN = "https://github.com/login/oauth/access_token"
@@ -133,6 +133,47 @@ class GitHub:
             raise NotConnected
         return resp
 
+    async def can_push(self, user: str, full_name: str) -> bool:
+        resp = await self.api(user, "GET", f"/repos/{full_name}")
+        return resp.status_code == 200 and bool((resp.json().get("permissions") or {}).get("push"))
+
+    async def join_seed(self, user: str, full_name: str) -> bool:
+        """Give this user push access to a seeded repo, so their own token pushes, opens the PR and merges.
+
+        The repo's owner (whoever connected that GitHub account here) invites them as a collaborator,
+        then the invitation is accepted at once with the user's own token. Returns whether they can push.
+        """
+        if await self.can_push(user, full_name):
+            return True
+        me = self.db.github_account(user)
+        owner = self.db.github_account_by_login(full_name.split("/")[0])
+        if not me or not owner or owner["user_email"] == user:
+            return False
+        try:
+            invite = await self.api(owner["user_email"], "PUT", f"/repos/{full_name}/collaborators/{me['login']}",
+                                    json={"permission": "push"})
+        except NotConnected:
+            print(f"seed invite: the owner of {full_name} needs to connect GitHub again")
+            return False
+        if invite.status_code not in (201, 204):
+            print(f"seed invite for {me['login']} on {full_name}: {invite.status_code} {invite.text[:200]}")
+            return False
+        pending = await self.api(user, "GET", "/user/repository_invitations", params={"per_page": 100})
+        for inv in pending.json() if pending.status_code == 200 else []:
+            if (inv.get("repository") or {}).get("full_name", "").lower() == full_name.lower():
+                await self.api(user, "PATCH", f"/user/repository_invitations/{inv['id']}")
+        return await self.can_push(user, full_name)
+
+    async def join_seeds(self, user: str) -> None:
+        """Right after someone connects GitHub: push access to every seeded repo (best effort)."""
+        for p in self.db.projects():
+            full = github_repo(p) if p["created_by"] == "seed" else None
+            if full:
+                try:
+                    await self.join_seed(user, full)
+                except (NotConnected, httpx.HTTPError) as err:
+                    print(f"seed join {full}: {err!r}")
+
     async def git_env(self, user: str) -> dict[str, str]:
         """Environment for a git command that should act as this user on github.com."""
         # GitHub can cancel a token before its expiry (revoked, replaced); check it, or git just fails asking for a login
@@ -213,6 +254,7 @@ def build_router(settings: Settings, db: DB, gh: GitHub, current_user, vercel=No
             print(f"github connect failed: {err!r}")
             return back(request, next_path, "failed")
         gh._store(user["email"], tok, profile["id"], profile["login"])
+        await gh.join_seeds(user["email"])  # the seeded repos: push, PR and merge as themselves
         return back(request, next_path, "connected")
 
     @router.get("/api/github")

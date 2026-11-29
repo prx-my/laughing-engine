@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
-import { Live, Preview } from "./cards";
+import { Live, Merged, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
 import { StageRail } from "./stage-rail";
@@ -279,7 +279,11 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const newest = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "live" || (c.kind === "preview" && c.shots)));
   const lastPreview = newest?.cards?.some((c) => c.kind === "live") ? undefined : newest?.id;
 
-  const lastResults = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "results"))?.id;
+  // the Merge button: only on the newest live card, and only until a later merge worked
+  const lastLive = [...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "live"));
+  const lastLiveAt = lastLive ? chat.messages.indexOf(lastLive) : -1;
+  const mergedSince = chat.messages.slice(lastLiveAt).some((m) => m.cards?.some((c) => c.kind === "merged" && !c.error));
+  const lastResults =[...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "results"))?.id;
 
   const card = (m: Message, c: Card, i: number) =>
     c.kind === "preview" ? (
@@ -287,7 +291,10 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
         onApprove={() => void send("Looks good. Please publish it.")}
         onChange={() => { input.current?.focus(); setText("Can you change "); }} />
     ) : c.kind === "live" ? (
-      <Live key={i} card={c} liveUrl={meta?.live_url ?? null} />
+      <Live key={i} card={c} liveUrl={meta?.live_url ?? null}
+        onMerge={m.id === lastLive?.id && canWrite && !chat.busy && !mergedSince ? () => void send("Put it on my real site.") : undefined} />
+    ) : c.kind === "merged" ? (
+      <Merged key={i} card={c} />
     ) : c.kind === "experiment" ? (
       <Experiment key={i} card={c} />
     ) : c.kind === "visitors" ? (

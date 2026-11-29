@@ -50,6 +50,7 @@ def _status(value) -> str | None:
 CARD_FIELDS: dict[str, tuple[str, ...]] = {
     "preview": ("n", "path", "summary", "shots", "preview_url"),
     "live": ("live_url", "state", "github_url", "pushed"),
+    "merged": ("pr_url", "site_url"),
     "experiment": ("state", "goal", "metrics"),
     "visitors": ("sent", "planned", "simulated", "now", "new", "round", "rounds", "minutes_left"),
     "results": ("badge", "sentence", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "split_ok",
@@ -61,6 +62,7 @@ CARD_FIELDS: dict[str, tuple[str, ...]] = {
 CARD_FAILED = {
     "preview": "The screenshots didn't come through this time.",
     "live": "It couldn't go live this time.",
+    "merged": "It couldn't go on the real site this time.",
     "experiment": "The test couldn't be set up this time.",
     "visitors": "The visitors couldn't be sent this time.",
     "results": "The latest numbers couldn't be fetched this time.",
@@ -128,6 +130,27 @@ NESTED = {
     "history": _list_of(("at", "visitors_now", "visitors_new", "metrics"),
                         {"metrics": _list_of(("now", "new", "chance_to_win", "lift", "lift_low", "lift_high"))}),
 }
+
+
+# ------------------------------------------------------------------ no emojis in replies
+
+# One emoji character: pictographs, emoticons, transport, flags' letters and skin tones (U+1F000-1FAFF),
+# misc symbols and dingbats (sun, heart, check marks), the few emoji in other blocks, and the invisible
+# marks that turn a character into an emoji or join emojis together (keycap, variation selector, tags).
+_E = ("[\U0001F000-\U0001FAFF☀-➿⬅-⬇⬛⬜⭐⭕⌚⌛⏩-⏳"
+      "⏸-⏺〰〽㊗㊙️⃣\U000E0020-\U000E007F]")
+# a run of emojis (joined ones too) and the spaces before it. The joiner is only removed between
+# emojis: Hindi and other scripts use the same character inside words.
+_EMOJI_RUN = re.compile(rf"[ \t]*(?:{_E}(?:‍{_E})*)+")
+
+
+def no_emoji(text: str, chunk: bool = False) -> str:
+    """The agent's text without emojis. chunk=True: a piece of a streamed reply (lines may not start in it)."""
+    out = _EMOJI_RUN.sub("", text or "")
+    if out == text or chunk:
+        return out
+    out = re.sub(r"(?m)^([ \t]*(?:[-*+]|\d+[.)])?) (?=\S)", lambda m: m.group(1) + (" " if m.group(1) else ""), out)
+    return re.sub(r"(?m)^[ \t]*(?:[-*+]|\d+[.)])[ \t]*$\n?", "", out)  # a bullet that was only an emoji
 
 
 # ------------------------------------------------------------------ messages, permissions, tests

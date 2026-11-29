@@ -8,7 +8,7 @@ import { ChevronLeft, Plus } from "./icons";
 // The left rail: each project (one per repo) with its chats nested under it, newest first,
 // like a coding agent's sidebar. Below 768px it is a slim top bar with the list behind a toggle.
 
-const STATUS: Record<string, string> = { previewing: "preview ready", published: "live" };
+const STATUS: Record<string, string> = { previewing: "preview ready", published: "live", merged: "on the real site" };
 
 function ProjectList({ projects, project, chat, results = false }: { projects: Project[]; project: string; chat: string; results?: boolean }) {
   if (!projects.length) return <p className="rail-who">No projects yet.</p>;

@@ -5,6 +5,7 @@ import type { Card } from "@/lib/api";
 
 type PreviewCard = Extract<Card, { kind: "preview" }>;
 type LiveCard = Extract<Card, { kind: "live" }>;
+type MergedCard = Extract<Card, { kind: "merged" }>;
 
 // The agent's show_preview call: before/after, desktop or phone. Approve just sends a message;
 // the agent decides what happens next.
@@ -73,7 +74,9 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
 
 // The agent's publish call: the branch is pushed; the live link comes from the repo's host.
 // The server watches for the link and pushes it, so `liveUrl` (from the chat) fills in by itself.
-export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null }) {
+// `onMerge` (only on the newest live card, for the chat's owner, until it's merged) just sends a
+// message; the agent calls merge.
+export function Live({ card, liveUrl, onMerge }: { card: LiveCard; liveUrl: string | null; onMerge?: () => void }) {
   if (card.status === "running" || card.status === "pending") {
     return <div className="card"><p className="thinking">Putting the new version live on its own link</p></div>;
   }
@@ -88,7 +91,8 @@ export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null
         <>
           <p>The new version is live on its own link. Your real site hasn&apos;t changed.</p>
           <div className="chips">
-            <a className="btn" href={url} target="_blank" rel="noreferrer">Open the live version</a>
+            <a className={onMerge ? "chip" : "btn"} href={url} target="_blank" rel="noreferrer">Open the live version</a>
+            {onMerge && <button type="button" className="btn" onClick={onMerge}>Put it on my real site</button>}
             {card.github_url && <a className="chip" href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
           </div>
         </>
@@ -99,6 +103,26 @@ export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null
       ) : (
         <p className="thinking">Building the live version</p>
       )}
+    </div>
+  );
+}
+
+// The agent's merge call: the change is in the real site's code; its host rebuilds it in a minute or two.
+export function Merged({ card }: { card: MergedCard }) {
+  if (card.status === "running" || card.status === "pending") {
+    return <div className="card"><p className="thinking">Putting it on your real site</p></div>;
+  }
+  if (card.error) {
+    return <div className="card card-error"><p className="small">{card.error}</p></div>;
+  }
+  return (
+    <div className="card live">
+      <p className="label">On your real site</p>
+      <p>The change is now part of your real site. It updates in a minute or two.</p>
+      <div className="chips">
+        {card.site_url && <a className="btn" href={card.site_url} target="_blank" rel="noreferrer">Open your real site</a>}
+        {card.pr_url && <a className="chip" href={card.pr_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
+      </div>
     </div>
   );
 }

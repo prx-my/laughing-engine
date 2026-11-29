@@ -32,7 +32,7 @@ from tools import INSTRUCTIONS, Tools, chat_slug
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
 CHAT_ID = re.compile(r"^[0-9a-f]{8}$")
 OUR_TOOLS = {
-    "show_preview": "preview", "publish": "live",
+    "show_preview": "preview", "publish": "live", "merge": "merged",
     "setup_experiment": "experiment", "start_experiment": "experiment",
     "simulate_visitors": "visitors", "show_results": "results", "explain_results": "results", "ship_winner": "shipped", "send_report": "report",
 }
@@ -88,7 +88,7 @@ def to_message(m: dict) -> dict | None:
                 tools.append(present.step(part.get("name") or "", state.get("status")))
     if not text and not tools and not cards:
         return None
-    out = {"id": m["id"], "who": "bot", "text": "\n\n".join(text), "tools": tools, "cards": cards}
+    out = {"id": m["id"], "who": "bot", "text": present.no_emoji("\n\n".join(text)), "tools": tools, "cards": cards}
     if m.get("error"):
         out["error"] = present.MESSAGE_FAILED
     return out
@@ -379,7 +379,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
                     if kind in ("session.reasoning.delta", "session.tool.input.delta"):
                         continue
                     if kind == "session.text.delta":
-                        await out.put({"type": "delta", "message": data.get("assistantMessageID"), "text": data.get("delta", "")})
+                        await out.put({"type": "delta", "message": data.get("assistantMessageID"), "text": present.no_emoji(data.get("delta", ""), chunk=True)})
                     else:
                         await out.put({"type": kind})
 

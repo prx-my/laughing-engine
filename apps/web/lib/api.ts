@@ -15,6 +15,7 @@ export type Card =
   | ({ kind: "results"; status: string; error?: string; goal?: string; updated_now?: boolean; next_update_minutes?: number;
       rounds?: Rounds | null } & Partial<Results>)
   | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string }
+  | { kind: "merged"; status: string; pr_url?: string; site_url?: string | null; error?: string }
   | { kind: "report"; status: string; url?: string; title?: string; error?: string };
 export type Tally = { visitors: number; conversions: number };
 // What a test counts, in the person's words: the main goal first, then watch-outs.

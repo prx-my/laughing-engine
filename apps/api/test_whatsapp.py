@@ -341,7 +341,7 @@ def test_approve_sends_the_same_message_as_the_web_and_relays_the_live_link(conv
     assert convo.chats.said[-1] == APPROVE
     assert body(sent[-1]) == ("It's live on its own link. Your real site hasn't changed."
                               "\n\nLive preview: https://demo-git-le-c0ffee00.vercel.app")
-    assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["start", "new"]  # next: the A/B test
+    assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["merge", "start", "new"]  # next: the real site, or the A/B test
 
 
 def test_follow_up_text_continues_the_same_chat(convo, db, sent):

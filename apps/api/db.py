@@ -209,6 +209,14 @@ class DB:
             row = conn.execute("select * from github_accounts where user_email = ?", (user,)).fetchone()
         return dict(row) if row else None
 
+    def github_account_by_login(self, login: str) -> dict | None:
+        """The account here that connected this GitHub user (the newest, if several did)."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "select * from github_accounts where lower(login) = lower(?) order by connected_at desc", (login,)
+            ).fetchone()
+        return dict(row) if row else None
+
     def save_github_account(self, user: str, **fields) -> None:
         cols = ["user_email", *fields]
         with self.connect() as conn:

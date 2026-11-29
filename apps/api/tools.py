@@ -28,6 +28,7 @@ How to talk:
 - Short, plain sentences. No code, file names or jargon (branch, commit, merge, deploy, flag,
   variant) unless they ask. Say "your site", "the new version", "the current version", "a test".
 - If the ask is unclear, ask one short question at a time.
+- Never use emojis.
 
 Making a change:
 - You are in your own copy of their project on a private branch. Nothing you do reaches their
@@ -39,6 +40,9 @@ Making a change:
 - Only when they clearly approve, call publish with a short description of the change. The app
   shows the live link; say in one friendly sentence that it's live on its own link and their
   real site hasn't changed. If the link isn't ready yet, say it will appear shortly.
+- The app then shows a button to put it on their real site. Only when they ask for that (the
+  button sends "Put it on my real site."), call merge, then say in one sentence that their real
+  site now has the change and will update in a minute or two. Don't call it for anything else.
 - Never commit, push or create branches yourself; publish does that. Don't read or edit
   anything outside this folder.
 - If show_preview fails, say so in one sentence and try it once more; don't investigate the
@@ -202,8 +206,25 @@ class Tools:
         except httpx.HTTPError:
             return False
 
-    def _uses_vercel(self, owner: str) -> bool:
-        return bool(self.vercel and self.vercel.connected(owner))
+    def _uses_vercel(self, owner: str, project: dict | None = None) -> bool:
+        """Previews from this person's own Vercel: not for a seeded repo in someone else's GitHub, whose
+        Vercel project lives in that owner's account (its preview then comes from what GitHub reports)."""
+        if not (self.vercel and self.vercel.connected(owner)):
+            return False
+        if project and project["created_by"] == "seed":
+            login = ((self.db.github_account(owner) or {}).get("login") or "").lower()
+            return bool(login) and (repo_full_name(project) or "").split("/")[0].lower() == login
+        return True
+
+    async def _seed_access(self, owner: str, project: dict) -> dict | None:
+        """A seeded repo: make sure this person can push to it as themselves. An error to show, or None."""
+        full = repo_full_name(project)
+        if project["created_by"] != "seed" or not full:
+            return None
+        if await self.gh.join_seed(owner, full):
+            return None
+        return {"error": "Twig couldn't give your GitHub account access to this project yet. Try again in a minute; "
+                         "if it keeps happening, the project's owner needs to connect GitHub in Twig again.", "plain": True}
 
     async def _deployment_url(self, owner: str, full_name: str, branch: str, slug: str = "") -> tuple[str | None, str]:
         """The repo's own preview of this branch.
@@ -215,7 +236,7 @@ class Tools:
         2. Commit statuses: Netlify-style hosts link the preview itself; Vercel links its dashboard,
            so we build Vercel's branch address from it and check that it loads.
         """
-        if slug and self._uses_vercel(owner):
+        if slug and self._uses_vercel(owner, self.db.project(slug)):
             try:
                 url, state = await self.vercel.branch_url(owner, slug, full_name, branch)
                 if url:
@@ -297,6 +318,9 @@ class Tools:
             env = await self.gh.git_env(owner)
         except NotConnected:
             return {"error": "The owner of this chat needs to connect GitHub in the app before it can go live.", "plain": True}
+        denied = await self._seed_access(owner, project)
+        if denied:
+            return denied
         acct = self.db.github_account(owner)
         folder = Path(chat["directory"])
         message = (args.get("message") or chat.get("title") or "Change from Twig").strip()[:200]
@@ -314,7 +338,7 @@ class Tools:
             return {"error": "There are no changes to publish yet.", "plain": True}
 
         vercel_note = None
-        if self._uses_vercel(owner) and repo_full_name(project):
+        if self._uses_vercel(owner, project) and repo_full_name(project):
             # the Vercel project must exist before the push, or Vercel won't build this branch
             try:
                 await self.vercel.ensure_project(owner, project["slug"], repo_full_name(project))
@@ -332,6 +356,61 @@ class Tools:
         if vercel_note:
             out["vercel_note"] = vercel_note
         return out
+
+    # ------------------------------------------------------------ merge
+
+    async def merge(self, chat_id: str, args: dict) -> dict:
+        """Put the published change on the real site: a pull request into the main branch, merged at once,
+        both with the chat owner's own GitHub token (so GitHub shows them as the author)."""
+        chat, project = self._chat(chat_id)
+        if self.site_for(project):
+            return {"error": "This change is already on the real site; publishing put it there.", "plain": True}
+        full, branch, owner = repo_full_name(project), chat.get("pushed_branch"), chat["user_email"]
+        if not full or not branch:
+            return {"error": "Publish the change first, then it can go on the real site.", "plain": True}
+        folder = Path(chat["directory"])
+        if await ws.git(folder, "status", "--porcelain") or await ws.git(folder, "rev-list", "--count", f"origin/{branch}..HEAD") != "0":
+            return {"error": "There are newer edits that aren't published yet. Publish them first.", "plain": True}
+        try:
+            denied = await self._seed_access(owner, project)
+            if denied:
+                return denied
+            repo = await self.gh.api(owner, "GET", f"/repos/{full}")
+            repo.raise_for_status()
+            info = repo.json()
+            head = f"{full.split('/')[0]}:{branch}"
+            found = await self.gh.api(owner, "GET", f"/repos/{full}/pulls", params={"head": head, "state": "all", "per_page": 5})
+            pulls = found.json() if found.status_code == 200 else []
+            pr = next((p for p in pulls if p.get("merged_at")), None) or next((p for p in pulls if p.get("state") == "open"), None)
+            if pr and pr.get("merged_at"):
+                self.db.update_chat(chat_id, status="merged")
+                return {"kind": "merged", "pr_url": pr["html_url"], "site_url": info.get("homepage") or None}
+            title = (args.get("message") or chat.get("title") or "Change from Twig").strip()[:200]
+            if not pr:
+                made = await self.gh.api(owner, "POST", f"/repos/{full}/pulls", json={
+                    "title": title, "head": branch, "base": info["default_branch"], "body": "Made and approved in Twig.",
+                })
+                if made.status_code != 201:
+                    print(f"merge {chat_id}: open PR {made.status_code} {made.text[:300]}")
+                    return {"error": "GitHub wouldn't open the request to put this on the real site."}
+                pr = made.json()
+            for attempt in range(4):  # GitHub works out whether a new PR can merge a moment after it's opened
+                done = await self.gh.api(owner, "PUT", f"/repos/{full}/pulls/{pr['number']}/merge", json={
+                    "merge_method": "squash", "commit_title": f"{title} (#{pr['number']})",
+                })
+                if done.status_code == 200:
+                    break
+                print(f"merge {chat_id}: {done.status_code} {done.text[:300]}")
+                if done.status_code not in (405, 409):
+                    return {"error": "GitHub wouldn't put this on the real site."}
+                if attempt == 3:
+                    return {"error": "Someone else changed the same part of the site first, so this can't go on the "
+                                     "real site as it is. Ask me to make the change again on the latest version.", "plain": True}
+                await asyncio.sleep(3)
+        except NotConnected:
+            return {"error": "Connect GitHub again in the app, then try once more.", "plain": True}
+        self.db.update_chat(chat_id, status="merged")
+        return {"kind": "merged", "pr_url": pr["html_url"], "site_url": info.get("homepage") or None}
 
     # ------------------------------------------------------------ MCP
 
@@ -357,5 +436,14 @@ class Tools:
                     "message": {"type": "string", "description": "A short description of the change."},
                 }, "required": ["message"]},
                 self.publish,
+            ),
+            mcp_server.Tool(
+                "merge",
+                "Put a published change on the person's real site (it replaces what's there now). Only call when they "
+                "clearly ask for that, for example by pressing the app's button, which sends \"Put it on my real site.\"",
+                {"type": "object", "properties": {
+                    "message": {"type": "string", "description": "A short description of the change."},
+                }, "required": ["message"]},
+                self.merge,
             ),
         ]

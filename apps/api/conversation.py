@@ -25,11 +25,13 @@ APPROVE = "Looks good, publish it."  # what the web's approve button sends
 POLL_SECONDS = 3
 WATCH_MINUTES = 15
 AFTER_PREVIEW = [("approve", "Looks good, publish"), ("tweak", "Change something"), ("new", "New change")]
-AFTER_LIVE = [("start", "Start the test"), ("new", "New change")]
+MERGE = "Put it on my real site."  # what the web's merge button sends
+AFTER_LIVE = [("merge", "Put on real site"), ("start", "Start the test"), ("new", "New change")]
+AFTER_MERGED = [("new", "New change")]
 AFTER_RESULTS = [("ship", "Ship the winner"), ("more", "More visitors"), ("new", "New change")]
 AFTER_SHIPPED = [("new", "New change")]
 # buttons that just send the agent a plain message, like typing it; the agent decides what to do
-SAYS = {"approve": APPROVE, "start": "Start the test.", "ship": "Ship the winner.", "more": "Send more visitors."}
+SAYS = {"approve": APPROVE, "merge": MERGE, "start": "Start the test.", "ship": "Ship the winner.", "more": "Send more visitors."}
 
 
 class Conversation:
@@ -179,7 +181,7 @@ class Conversation:
         text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((m["error"] for m in bot if m.get("error")), "")
         cards = [c for m in bot for c in m.get("cards", []) if not c.get("error")]  # a failed tool is just text
         last = lambda kind: next((c for c in reversed(cards) if c["kind"] == kind), None)  # noqa: E731
-        preview, live, results = last("preview"), last("live"), last("results")
+        preview, live, results, merged = last("preview"), last("live"), last("results"), last("merged")
 
         if preview and preview.get("shots"):
             for side in ("before", "after"):
@@ -190,12 +192,15 @@ class Conversation:
             text += f"\n\nOpen the preview: {preview['preview_url']}"
         if live and live.get("live_url"):
             text += f"\n\nLive preview: {live['live_url']}"
+        if merged and merged.get("site_url"):
+            text += f"\n\nYour real site: {merged['site_url']}"
         if results:
             text += "\n\n" + results_summary(results)
         text = text.strip()
         # the next step follows the newest card
-        newest = next((c["kind"] for c in reversed(cards) if c["kind"] in ("preview", "live", "results", "shipped")), None)
-        buttons = {"preview": AFTER_PREVIEW, "live": AFTER_LIVE, "results": AFTER_RESULTS, "shipped": AFTER_SHIPPED}.get(newest) if closing else None
+        newest = next((c["kind"] for c in reversed(cards) if c["kind"] in ("preview", "live", "results", "shipped", "merged")), None)
+        buttons = {"preview": AFTER_PREVIEW, "live": AFTER_LIVE, "results": AFTER_RESULTS, "shipped": AFTER_SHIPPED,
+                   "merged": AFTER_MERGED}.get(newest) if closing else None
         if buttons:
             await self.send(to, (text or "What next?")[:1024], buttons=buttons)
         elif text or closing:

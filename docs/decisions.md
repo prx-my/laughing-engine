@@ -2,6 +2,10 @@
 
 **Workspace per email.** Each signed-in email has its own workspace: its connections, its projects (one repo, store or site = one project) and each project's chats. No organisations, teams or shared projects. Anyone signed in can *view* a chat by its link; only its owner writes in it.
 
+**Seeded repos are open to everyone, as themselves.** When someone connects GitHub (and again before they publish or merge), Twig invites them to each seeded repo as a collaborator using the repo owner's connection, then accepts the invite with their own token. From then on their token pushes, opens the pull request and merges it, so GitHub shows them as the author. The live card's "Put it on my real site" button sends a message; the agent calls `merge` (a squash merge into the default branch). Previews for a seeded repo in someone else's GitHub come from the owner's Vercel project, through what GitHub reports.
+
+**No emojis in replies**: the instructions say so, and `present.no_emoji` strips them from every reply (and each streamed piece) before it reaches the web or WhatsApp. Tool inputs and files are untouched.
+
 **Connections belong to the workspace**, one popup (or one code) each; tokens are stored encrypted with `TOKEN_ENCRYPTION_KEY` and can be disconnected in one click.
 - **GitHub: OAuth App.** The agent clones and pushes as you, so every commit is yours. Chosen for its simple setup, accepting that `repo` scope reaches all your repos.
 - **Vercel: Integration (`twig-bot`).** Vercel has no plain OAuth login. With it we create each repo's Vercel project in your account and read preview addresses from Vercel's API. Built (`apps/api/vercel.py`): reuse the Vercel project already linked to the repo, else create one; previews are made public (Deployment Protection off for previews) so links, screenshots and simulated visitors get through. Repos added before connecting are linked on connect; a seeded repo in your own GitHub is linked too.
