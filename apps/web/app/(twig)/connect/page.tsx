@@ -3,8 +3,17 @@ import { Suspense } from "react";
 import { Connections } from "@/components/connections";
 import { GitHubNotice } from "@/components/github-notice";
 import { Rail } from "@/components/rail";
+import { socialMetadata, socialPreviewImage } from "@/lib/social-metadata";
 
-export const metadata: Metadata = { title: "Connections · Twig" };
+const title = "Connections · Twig";
+const description = "Connect your website, code, and messaging apps to Twig.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  ...socialMetadata(title, description, "/connect",
+    socialPreviewImage("connections", "Twig Connections showing available integrations.")),
+};
 
 export default function ConnectPage() {
   return (

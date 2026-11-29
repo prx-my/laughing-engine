@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { socialMetadata, socialPreviewImage } from "@/lib/social-metadata";
 import { TwigBrand, TwigLink } from "../../twig-shell";
 import TwigTitle from "../../twig-title";
 import { LoginError } from "./login-error";
 
-export const metadata: Metadata = { title: "Sign in · Twig" };
+const title = "Sign in · Twig";
+const description = "Sign in with Google to run website A/B tests from chat.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  ...socialMetadata(title, description, "/login",
+    socialPreviewImage("login", "Twig sign-in page with the heading “Ship the winner” and a Continue with Google button.")),
+};
 
 export default function LoginPage() {
   return (

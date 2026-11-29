@@ -11,18 +11,19 @@ export const projectDescription = "Twig brings Flagsmith A/B testing to chat so 
 export const publicPagePaths = ["/", projectPath, "/how-it-works"] as const;
 export const indexNowKeyPath = "/indexnow-key.txt";
 
+const defaultPublicImage = {
+  url: `${projectPath}/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: "Twig — website A/B testing from chat",
+};
+
 export function publicMetadata(
   path: (typeof publicPagePaths)[number],
   title: string,
   description: string,
+  image = defaultPublicImage,
 ): Metadata {
-  const image = {
-    url: `${projectPath}/opengraph-image`,
-    width: 1200,
-    height: 630,
-    alt: "Twig — website A/B testing from chat",
-  };
-
   return {
     title,
     description,

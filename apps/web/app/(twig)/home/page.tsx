@@ -4,9 +4,18 @@ import { redirect } from "next/navigation";
 import { NewChat } from "@/components/chat";
 import { Rail } from "@/components/rail";
 import { fetchProjects, fetchRailAccount } from "@/lib/server";
+import { socialMetadata, socialPreviewImage } from "@/lib/social-metadata";
 import { TwigBrand, TwigLink } from "../../twig-shell";
 
-export const metadata: Metadata = { title: "Home · Twig" };
+const title = "Home · Twig";
+const description = "Sign in to open your projects and start an experiment.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  ...socialMetadata(title, description, "/home",
+    socialPreviewImage("workspace-home", "Twig Home with a sign-in button.")),
+};
 export const instant = false;
 
 export default async function TwigHome() {
@@ -40,7 +49,7 @@ export default async function TwigHome() {
       </aside>
       <main className="twig-home-content" aria-labelledby="twig-home-title">
         <h1 id="twig-home-title" className="twig-arrive">Home</h1>
-        <p className="twig-home-intro twig-arrive">Sign in to open your projects and start an experiment.</p>
+        <p className="twig-home-intro twig-arrive">{description}</p>
         <TwigLink href="/login" className="twig-workspace-entry twig-arrive">Sign in</TwigLink>
       </main>
     </div>

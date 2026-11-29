@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { siteUrl } from "@/lib/seo";
+import { socialMetadata } from "@/lib/social-metadata";
 import TwigFavicon from "./twig-favicon";
 import "./globals.css";
 import "./chat.css";
@@ -9,11 +10,14 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", style: ["normal", "italic"] });
 
+const description = "Ask for a change, approve the preview, and let Flagsmith pick the winner.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Twig",
-  description: "Ask for a change, approve the preview, and let Flagsmith pick the winner.",
+  description,
   robots: { index: false, follow: false },
+  ...socialMetadata("Twig", description),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

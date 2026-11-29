@@ -1,8 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GitHubNotice } from "@/components/github-notice";
 import { Rail } from "@/components/rail";
 import { RepoPicker } from "@/components/repo-picker";
+import { socialMetadata, socialPreviewImage } from "@/lib/social-metadata";
+
+const title = "New project · Twig";
+const description = "Pick a GitHub repository to start a new Twig project.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  ...socialMetadata(title, description, "/new",
+    socialPreviewImage("new-project", "Twig’s repository picker for starting a new project.")),
+};
 
 export default function NewProjectPage() {
   return (

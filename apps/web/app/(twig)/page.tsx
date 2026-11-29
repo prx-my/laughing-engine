@@ -3,12 +3,18 @@ import { redirect } from "next/navigation";
 import JsonLd from "@/components/json-ld";
 import { projectPath, publicMetadata, siteName, siteUrl } from "@/lib/seo";
 import { fetchProjects } from "@/lib/server";
+import { socialPreviewImage } from "@/lib/social-metadata";
 import { TwigLink } from "../twig-shell";
 import TwigTitle from "../twig-title";
 
 const description = "Twig lets you test changes to a website or store from chat. Preview a change, run an A/B test with Flagsmith, and decide what to roll out.";
 export const metadata = {
-  ...publicMetadata("/", "Twig | A/B testing for websites and stores", description),
+  ...publicMetadata(
+    "/",
+    "Twig | A/B testing for websites and stores",
+    description,
+    socialPreviewImage("home", "Twig homepage with the TWIG title over a sandy brown background."),
+  ),
   verification: { other: { "msvalidate.01": "A6B0EFFACAC93BC8CF9A0147BE5836AD" } },
 };
 
