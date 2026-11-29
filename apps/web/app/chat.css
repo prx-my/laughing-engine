@@ -195,7 +195,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .seg button { font: 400 var(--text-xs) var(--font-sans), sans-serif; border: 0; background: none; color: var(--muted); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.shots.mobile { grid-template-columns: repeat(2, minmax(0, 15rem)); justify-content: start; }
+.shots.mobile { grid-template-columns: repeat(2, minmax(0, 18rem)); justify-content: center; }
 .shot { display: grid; gap: var(--space-1); text-decoration: none; min-width: 0; }
 .shot > a.label { text-decoration: none; color: inherit; }
 .shot-frame { max-height: 26rem; overflow-y: auto; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface-hover); }

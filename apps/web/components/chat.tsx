@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
 import { Live, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
@@ -95,14 +95,15 @@ function Composer({ value, onChange, onSend, onStop, busy, sending, placeholder,
   disabled?: string;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
+  const fieldId = useId(); // not a fixed id: Next keeps the last page mounted, so it would repeat
   if (disabled) return <div className="composer"><p className="hint">{disabled}</p></div>;
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); onSend(); }}>
       <p className="composer-error" role="alert">{err}</p>
       <div className="input-card">
-        <label htmlFor="prompt" className="sr-only">Message the agent</label>
+        <label htmlFor={fieldId} className="sr-only">Message the agent</label>
         <textarea
-          id="prompt"
+          id={fieldId}
           ref={inputRef}
           rows={1}
           value={value}

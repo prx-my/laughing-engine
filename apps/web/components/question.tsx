@@ -48,7 +48,7 @@ export function Question({ q, canAct, onAnswer }: { q: Q; canAct: boolean; onAns
           <fieldset key={f.key} className="q-field" disabled={!canAct || sending}>
             {f.title && <legend className="q-title">{f.title}</legend>}
             {f.description && <p className="q-lede">{f.description}</p>}
-            {f.multiple && <p className="q-hint">Pick as many as you like. Your first pick is the main one.</p>}
+            {f.multiple && !f.description && <p className="q-hint">Pick as many as you like. Your first pick is the main one.</p>}
             <div className="q-options" role={f.multiple ? "group" : undefined}>
               {f.options.map((o) => {
                 const at = mine.indexOf(o.value);

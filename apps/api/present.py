@@ -117,7 +117,8 @@ NESTED = {
     "now": _side, "new": _side,
     "metrics": _list_of(("label", "kind", "role", "better", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "state", "reading"),
                         {"now": _side, "new": _side}),
-    "rounds": lambda r: _pick(r, ("sent", "total", "next_in_minutes")),
+    # a visitors card says how many rounds (a number); a results card says how far they got (an object)
+    "rounds": lambda r: r if isinstance(r, int) else _pick(r, ("sent", "total", "next_in_minutes")),
     "conversions_over_time": _list_of(("at", "now", "new")),
     "visitors_over_time": _list_of(("at", "now", "new")),
     "history": _list_of(("at", "visitors_now", "visitors_new", "metrics"),

@@ -82,7 +82,7 @@ def to_message(m: dict) -> dict | None:
             card = _tool_card(part.get("name") or "", state)
             if card:
                 cards.append(card)
-            else:
+            elif (part.get("name") or "") != "question":  # the question shows as its own card
                 tools.append(present.step(part.get("name") or "", state.get("status")))
     if not text and not tools and not cards:
         return None
