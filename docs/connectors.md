@@ -92,29 +92,67 @@ A linked number is another window onto the same chats as the web (`apps/api/conv
   **Submit the template in WhatsApp Manager early — review can take hours.**
 - PDF reports: `document` message from a public URL. Scheduled reports (outside the window) need a template too.
 
-## Shopify — built (theme as the repo)
+## Shopify — built (tests through the app embed)
 
-Script tags are gone: Shopify stopped accepting new ones on 1 Oct 2026 and stops running old ones on
-1 Mar 2027. So a store's **theme** plays the part of a GitHub repo (`apps/api/shopify.py`):
+One step for the merchant: Connections → type the store name → **Connect** → approve on Shopify →
+switch Twigs on in the theme editor (the link on Connections, then **Save**) → ask for changes.
 
-| Step | GitHub project | Shopify store |
-|---|---|---|
-| Connect | GitHub OAuth | Shopify OAuth (`read_themes,write_themes`), expiring tokens refreshed automatically |
-| Base | clone | git copy of the live (MAIN) theme, branch `live`, re-read at every new chat |
-| Chat | worktree branch | worktree branch from `live`; the agent edits Liquid/CSS/JSON |
-| Preview | dev server screenshots | changed files uploaded to a private copy of the theme (`themeDuplicate`, one per chat); screenshots of the store vs `?preview_theme_id=` |
-| Publish | push a branch | changed files uploaded to the live theme (`themeFilesUpsert`, 50 per call) |
-| A/B test | Flagsmith SDK in the code | Flagsmith's CDN build in `layout/theme.liquid`, same experiment tools |
-
-- **One step for the merchant:** Connections → type the store name → **Connect** → approve on Shopify →
-  you land in the store's project, ready to ask for changes.
 - Store password only when needed: if the store shows visitors a password page (development stores
   always do), the agent asks for it, and Connections has a small "Store asks visitors for a password?" link.
-- App: made in the Dev Dashboard (dev.shopify.com), not embedded, legacy install flow on,
-  redirect `<each PUBLIC_URL>/auth/shopify/callback`, distribution **Public**. Keys go in
+- App config lives in `apps/shopify-app/shopify.app.toml` (not embedded, legacy install flow, scope
+  `read_themes`, redirect `<PUBLIC_URL>/auth/shopify/callback`, compliance webhooks). Ship it and the
+  embed with `shopify app config link` (once) then `shopify app deploy`. Keys go in
   `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`.
-- **Gate for real merchants:** a public app that edits themes needs Shopify's theme-modification
-  exemption and App Store review. Until then it installs on development stores only.
+- Until App Store review passes it installs on development stores only.
+
+### Why the app embed, and how it works
+
+**Goal:** any merchant connects the way anyone connects GitHub: Connect → approve → ask for a change.
+**Why the current design can't get there:** only reviewed apps install on real stores, and writing theme
+files from a public app needs `write_themes` *plus* an exemption that Shopify keeps for rare cases. It
+steers apps to theme app extensions, and forum reports show exemption requests like ours being denied.
+So drop theme writes. Twigs ships **one app embed** and changes the page in the browser.
+
+| Step | Today (dev stores) | Plan (any store) |
+|---|---|---|
+| Connect | OAuth `read_themes,write_themes` | OAuth `read_themes` only, then one click to switch the embed on |
+| Base | git copy of the live theme | a chat repo of variant files; the live theme is copied **read-only**, so the agent knows the page's markup |
+| Chat | agent edits Liquid/CSS/JSON | agent writes `twigs/<flag>/<variant>.css` / `.js` and `twigs/<flag>/track.js` (events, both versions) |
+| Preview | private theme copy | `?twigs_preview=<signed chat id>&variant=<key>`: the embed fetches that chat's files from Twigs; "before" is `?twigs_off=1` |
+| Publish | upload to the live theme | write the experiment to an app-owned metafield (`metafieldsSet` on the app installation); no theme file changes |
+| A/B test | Flagsmith in `layout/theme.liquid` | Flagsmith loaded by the embed, which reads the metafield, picks the variant and sends `cta_click` |
+
+**The embed (`apps/shopify-app/`, deployed with `shopify app deploy`):**
+- One app embed block that reads `app.metafields.twigs.experiments`, loads Flagsmith's CDN build,
+  identifies the visitor (same anonymous ID rules as GitHub repos), applies the variant's CSS/JS and
+  wires the conversion event.
+- Anti-flicker: hide only the target elements until the variant applies, capped at about 300 ms;
+  fall back to control if Flagsmith is slow or down. Shopify checks storefront speed in review.
+- Turning it on: after OAuth, send the merchant to
+  `https://<shop>/admin/themes/current/editor?context=apps&activateAppId=<api_key>/twigs` and they
+  click Save. Twigs confirms by reading the live theme's `config/settings_data.json`; until then
+  Connections shows "Turn on Twigs in your theme". Forum reports say the link can open a draft theme
+  after a theme switch, so use the live theme's ID instead of `current`.
+
+**What this gives up:** variants run in the browser. Buttons, copy, banners, styling and hiding or
+showing sections all work. Changes to what Liquid renders on the server (new sections, product logic)
+don't. That fits CTA and copy tests, which are what Twigs runs.
+
+**App Store work (needed whatever the design):**
+- Compliance webhooks `customers/data_request`, `customers/redact`, `shop/redact`, declared in
+  `shopify.app.toml`, verifying HMAC and answering 401 to bad signatures. `shop/redact` (48 h after
+  uninstall) deletes the store's tokens, repos and chats.
+- Listing, screenshots and a test store for the reviewer. One app can be in review at a time; review
+  takes days to weeks.
+- Check before building: whether review asks a non-embedded app (Twigs runs on its own site) to also
+  open inside the Shopify admin. If it does, add a small embedded page that links to Twigs.
+
+**Status:** built and tested with Shopify faked (`apps/api/test_shopify.py`). Left: deploy the app
+(`shopify app deploy`), try it on a development store, then submit for review.
+
+**To decide:** where variant files live long-term (the metafield size limit decides whether large
+variants are served from Twigs instead), and whether the read-only theme copy is refreshed at every
+chat, as the base is now.
 
 ## WordPress — built (theme as the repo, through the Twigs plugin)
 

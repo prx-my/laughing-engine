@@ -284,6 +284,11 @@ class DB:
         with self.connect() as conn:
             conn.execute("delete from shopify_stores where user_email = ? and shop = ?", (user, shop))
 
+    def delete_shop(self, shop: str) -> None:
+        """Every user's connection to this store (Shopify's shop/redact)."""
+        with self.connect() as conn:
+            conn.execute("delete from shopify_stores where shop = ?", (shop,))
+
     # chats: one opencode session, folder and branch each
     def add_chat(self, **fields) -> None:
         cols = list(fields)

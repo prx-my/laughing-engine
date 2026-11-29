@@ -1,0 +1,27 @@
+# Twigs' Shopify app. `shopify app config link` fills client_id (the same value as SHOPIFY_CLIENT_ID);
+# `shopify app deploy` ships the theme app embed and these settings to the Dev Dashboard.
+client_id = ""
+name = "Twigs"
+# Installing or opening the app from Shopify lands here with ?shop=...; it starts OAuth straight away
+# (after Twigs sign-in), so nobody types a store address.
+application_url = "https://twig.vertexfold.com/auth/shopify"
+embedded = false
+
+[access_scopes]
+# Read only: tests run through the app embed, so Twigs never writes theme files.
+scopes = "read_themes"
+use_legacy_install_flow = true
+
+[auth]
+redirect_urls = [
+  "https://twig.vertexfold.com/auth/shopify/callback",
+  "http://localhost:3000/auth/shopify/callback",
+]
+
+[webhooks]
+api_version = "2026-10"
+
+  # Mandatory for the App Store. Twigs keeps no customer data; shop/redact deletes the store's data.
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://twig.vertexfold.com/api/shopify/webhooks"
