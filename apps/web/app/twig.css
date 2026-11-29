@@ -55,11 +55,16 @@
 
 .twig-home-layout {
   display: grid;
-  grid-template-columns: 20% minmax(0, 1fr);
-  min-height: 100svh;
+  grid-template: "home" / minmax(0, 1fr);
+  min-height: 100dvh;
 }
 
-.twig-home-sidebar { padding-inline: clamp(10px, 3.6vw, 64px); }
+.twig-home-sidebar {
+  grid-area: home;
+  place-self: start;
+  z-index: 1;
+  padding-inline: clamp(10px, 3.6vw, 64px);
+}
 
 .twig-home-sidebar .twig-brand {
   display: inline-flex;
@@ -75,10 +80,12 @@
 
 .twig-home-content {
   --arrival: 1050ms;
+  grid-area: home;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: clamp(92px, 16svh, 154px) clamp(25px, 7vw, 112px);
+  justify-content: center;
+  padding: calc(var(--twig-header-height) + var(--space-3)) var(--twig-hero-gutter);
   color: #382217;
   text-align: center;
 }
@@ -445,7 +452,6 @@ html:has(.twig-workflow, .twig-legal) { scrollbar-gutter: stable both-edges; }
     --fog-edge: 12%;
   }
   .twig-stage { --twig-hero-gutter: clamp(23px, 6.5vw, 50px); }
-  .twig-home-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--twig-header-height) 1fr; }
   .twig-home-sidebar { padding-inline: var(--twig-hero-gutter); }
   .twig-hero { padding-top: clamp(135px, 24svh, 190px); }
   .twig-hero::before {
