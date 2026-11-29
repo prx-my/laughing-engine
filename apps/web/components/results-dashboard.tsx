@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { api, type MetricResult, type ProjectResults, type TestRow } from "@/lib/api";
 import { IntervalPlot, type Interval, Sparkline, StackedArea, TimeLines } from "./charts";
 import { Bars, RoundsBar } from "./test-cards";
@@ -23,15 +23,20 @@ function perVisitor(m: { kind?: string } | undefined) {
   return (v: number) => (m?.kind === "occurrence" || !m?.kind ? pct(v, 1) : v.toLocaleString(undefined, { maximumFractionDigits: 2 }));
 }
 
+// Each metric's verdict is Flagsmith's (the server's "reading", from the chance to win), never re-judged here.
+const READING: Record<string, { verdict: Interval["verdict"]; goal: string; watch: string }> = {
+  "clearly better": { verdict: "good", goal: "clearly better", watch: "fine" },
+  "clearly worse": { verdict: "bad", goal: "clearly worse", watch: "got worse" },
+  "no clear difference yet": { verdict: "neutral", goal: "not clear yet", watch: "holding steady" },
+  "too early": { verdict: "neutral", goal: "too early", watch: "too early" },
+};
+
 function intervals(metrics: MetricResult[]): Interval[] {
   return metrics.map((m) => {
     const goal = m.role === "goal";
-    const sure = m.lift_low != null && m.lift_high != null && (m.lift_low > 0 || m.lift_high < 0);
-    const up = (m.lift ?? 0) > 0;
-    const good = m.better === "less" ? !up : up;
-    const verdict: Interval["verdict"] = !sure ? "neutral" : good ? "good" : "bad";
-    const note = !sure ? (goal ? "not clear yet" : "holding steady") : good ? (goal ? "better" : "fine") : "worse";
-    return { name: goal ? `${m.label} (main goal)` : m.label, lift: m.lift, low: m.lift_low, high: m.lift_high, verdict, note };
+    const r = READING[m.reading ?? "too early"] ?? READING["too early"];
+    return { name: goal ? `${m.label} (main goal)` : m.label, lift: m.lift, low: m.lift_low, high: m.lift_high,
+             verdict: r.verdict, note: goal ? r.goal : r.watch };
   });
 }
 
@@ -44,37 +49,41 @@ function WaitingChart({ big, note, next }: { big: string; note: string; next?: n
   );
 }
 
-function NumbersTable({ t }: { t: TestRow }) {
-  const r = t.results!;
+// One chart with its title, a line on what it shows, and its own numbers one click away (and always on paper).
+function ChartBlock({ title, note, table, children, extra }: {
+  title: string; note: string; table: ReactNode; children: ReactNode; extra?: ReactNode;
+}) {
+  const [numbers, setNumbers] = useState(false);
+  return (
+    <figure className="chart-block">
+      <figcaption>
+        <span className="chart-title">
+          <strong>{title}</strong>
+          <button type="button" className="chip no-print" onClick={() => setNumbers((n) => !n)} aria-expanded={numbers}>
+            {numbers ? "Hide numbers" : "Numbers"}
+          </button>
+        </span>
+        <span>{note}</span>
+      </figcaption>
+      {children}
+      {extra}
+      <div className={numbers ? "chart-numbers" : "chart-numbers print-only"}>{table}</div>
+    </figure>
+  );
+}
+
+function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
     <div className="table-scroll scroll-slim">
       <table className="results-table">
-        <thead>
-          <tr><th scope="col">What</th><th scope="col">Current</th><th scope="col">New version</th><th scope="col">Change</th><th scope="col">Likely range</th><th scope="col">Chance better</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Visitors</th><td>{r.now.visitors}</td><td>{r.new.visitors}</td><td colSpan={3} /></tr>
-          {(r.metrics ?? []).map((m) => {
-            const f = perVisitor(m);
-            return (
-              <tr key={m.label}>
-                <th scope="row">{m.label}{m.role === "goal" ? " (main goal)" : ""}</th>
-                <td>{m.now.per_visitor == null ? "—" : f(m.now.per_visitor)}</td>
-                <td>{m.new.per_visitor == null ? "—" : f(m.new.per_visitor)}</td>
-                <td>{signed(m.lift)}</td>
-                <td>{m.lift_low == null ? "—" : `${signed(m.lift_low)} to ${signed(m.lift_high)}`}</td>
-                <td>{pct(m.chance_to_win)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
+        <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => (j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody>
       </table>
     </div>
   );
 }
 
 function TestDetail({ t, project }: { t: TestRow; project: string }) {
-  const [numbers, setNumbers] = useState(false);
   const r = t.results;
   const history = t.history ?? [];
   const times = history.map((h) => h.at);
@@ -82,6 +91,7 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
   const goalName = goalMeta?.label ?? t.goal ?? "The main goal";
   const fmtGoal = perVisitor(goalMeta);
   const enough = history.length >= 2;
+  const at = (s: string) => new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
   return (
     <section className="test-detail" aria-label={`Test: ${t.title}`}>
@@ -93,74 +103,67 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
         {r && <span className={`badge b-${r.badge}`}>{BADGE[r.badge]}</span>}
       </header>
       {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
+      <div className="detail-links no-print">
+        <Link href={`/p/${project}/${t.chat_slug}`}>Open the chat</Link>
+        {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
+      </div>
 
-      <figure className="chart-block">
-        <figcaption>
-          <strong>Is the new version winning?</strong>
-          <span>The chance the new version is better, after each update. Above the top line it&apos;s a clear winner.</span>
-        </figcaption>
+      <ChartBlock title="Is the new version winning?"
+        note="The chance the new version is better, after each update. Above the top line it's a clear winner."
+        table={<Table head={["Update", "Chance the new version is better"]}
+          rows={history.length ? history.map((h) => [at(h.at), pct(h.metrics[0]?.chance_to_win)]) : [["Now", pct(r?.chance_to_win)]]} />}>
         {enough ? (
           <TimeLines times={times} label={`Chance the new version is better: ${pct(history.at(-1)?.metrics[0]?.chance_to_win)}`}
             series={[{ name: "Chance", tone: "s2", values: history.map((h) => h.metrics[0]?.chance_to_win ?? null) }]}
-            fmt={(v) => pct(v)} min={0} max={1} refs={[{ at: 0.95, label: "Clear winner" }, { at: 0.05, label: "Current better" }]} />
+            fmt={(v) => pct(v)} min={0} max={1} refs={[{ at: 0.95, label: "Clear winner" }, { at: 0.05, label: "Current is better" }]} />
         ) : (
           <WaitingChart big={pct(r?.chance_to_win)} note="Chance the new version is better" next={r?.next_update_minutes} />
         )}
-      </figure>
+      </ChartBlock>
 
-      <div className="chart-pair">
-        <figure className="chart-block">
-          <figcaption>
-            <strong>{goalName}, per visitor</strong>
-            <span>Each version over time.</span>
-          </figcaption>
-          {enough ? (
-            <TimeLines times={times} fmt={fmtGoal} height={200} label={`${goalName} per visitor over time`}
-              series={[
-                { name: "Current", tone: "s1", values: history.map((h) => h.metrics[0]?.now ?? null) },
-                { name: "New", tone: "s2", values: history.map((h) => h.metrics[0]?.new ?? null) },
-              ]} />
-          ) : r?.now && r?.new && r.now.visitors + r.new.visitors > 0 ? (
-            <Bars now={r.now} next={r.new} />
-          ) : (
-            <p className="chart-empty">Fills in after the first update.</p>
-          )}
-        </figure>
-        <figure className="chart-block">
-          <figcaption>
-            <strong>Were visitors split evenly?</strong>
-            <span>Visitors who saw each version, adding up.</span>
-          </figcaption>
-          {enough ? (
-            <StackedArea times={times} now={history.map((h) => h.visitors_now)} next={history.map((h) => h.visitors_new)}
-              label={`Visitors: current ${history.at(-1)?.visitors_now}, new ${history.at(-1)?.visitors_new}`} />
-          ) : (
-            <p className="chart-empty">{r ? `${r.now.visitors} saw the current version, ${r.new.visitors} the new one.` : "Fills in after the first update."}</p>
-          )}
-          {r && !r.split_ok && <p className="small warn">The split isn&apos;t even, so wait before deciding.</p>}
-        </figure>
-      </div>
+      <ChartBlock title={`${goalName}, per visitor`} note="Each version over time."
+        table={<Table head={["Update", "Current", "New version"]}
+          rows={history.length ? history.map((h) => [at(h.at), h.metrics[0]?.now == null ? "—" : fmtGoal(h.metrics[0].now),
+            h.metrics[0]?.new == null ? "—" : fmtGoal(h.metrics[0].new)])
+            : [["Now", r?.now?.rate == null ? "—" : fmtGoal(r.now.rate), r?.new?.rate == null ? "—" : fmtGoal(r.new.rate)]]} />}>
+        {enough ? (
+          <TimeLines times={times} fmt={fmtGoal} label={`${goalName} per visitor over time`}
+            series={[
+              { name: "Current", tone: "s1", values: history.map((h) => h.metrics[0]?.now ?? null) },
+              { name: "New", tone: "s2", values: history.map((h) => h.metrics[0]?.new ?? null) },
+            ]} />
+        ) : r?.now && r?.new && r.now.visitors + r.new.visitors > 0 ? (
+          <Bars now={r.now} next={r.new} />
+        ) : (
+          <p className="chart-empty">Fills in after the first update.</p>
+        )}
+      </ChartBlock>
 
       {r?.metrics && r.metrics.length > 0 && (
-        <figure className="chart-block">
-          <figcaption>
-            <strong>{r.metrics.length > 1 ? "Did anything get worse?" : "How big is the change?"}</strong>
-            <span>The change with the new version. The bar is where the real change most likely sits; if it crosses the middle line, it isn&apos;t clear yet.</span>
-          </figcaption>
+        <ChartBlock title={r.metrics.length > 1 ? "Did anything get worse?" : "How big is the change?"}
+          note="The change with the new version, and where the real change most likely sits. Whether it's clear comes from Flagsmith's chance."
+          table={<Table head={["What", "Current", "New version", "Change", "Likely range", "Chance better"]}
+            rows={r.metrics.map((m) => {
+              const f = perVisitor(m);
+              return [`${m.label}${m.role === "goal" ? " (main goal)" : ""}`, m.now.per_visitor == null ? "—" : f(m.now.per_visitor),
+                m.new.per_visitor == null ? "—" : f(m.new.per_visitor), signed(m.lift),
+                m.lift_low == null ? "—" : `${signed(m.lift_low)} to ${signed(m.lift_high)}`, pct(m.chance_to_win)];
+            })} />}>
           <IntervalPlot rows={intervals(r.metrics)} label="Change per metric with the new version" />
-        </figure>
+        </ChartBlock>
       )}
 
-      <div className="detail-foot no-print">
-        <Link href={`/p/${project}/${t.chat_slug}`}>Open the chat</Link>
-        {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
-        {r && (
-          <button type="button" className="chip" onClick={() => setNumbers((n) => !n)} aria-expanded={numbers}>
-            {numbers ? "Hide the numbers" : "Show the numbers"}
-          </button>
+      <ChartBlock title="Were visitors split evenly?" note="Visitors who saw each version, adding up."
+        table={<Table head={["Update", "Current", "New version"]}
+          rows={history.length ? history.map((h) => [at(h.at), h.visitors_now, h.visitors_new]) : [["Now", r?.now?.visitors ?? 0, r?.new?.visitors ?? 0]]} />}
+        extra={r && !r.split_ok ? <p className="small warn">The split isn&apos;t even, so wait before deciding.</p> : null}>
+        {enough ? (
+          <StackedArea times={times} now={history.map((h) => h.visitors_now)} next={history.map((h) => h.visitors_new)}
+            label={`Visitors: current ${history.at(-1)?.visitors_now}, new ${history.at(-1)?.visitors_new}`} />
+        ) : (
+          <p className="chart-empty">{r ? `${r.now.visitors} saw the current version, ${r.new.visitors} the new one.` : "Fills in after the first update."}</p>
         )}
-      </div>
-      {r && <div className={numbers ? undefined : "print-only"}><NumbersTable t={t} /></div>}
+      </ChartBlock>
     </section>
   );
 }

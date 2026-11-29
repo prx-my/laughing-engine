@@ -67,7 +67,8 @@ export function TimeLines({ times, series, fmt, min, max, refs = [], height = 22
         {refs.map((r) => r.at >= lo && r.at <= hi && (
           <g key={r.label}>
             <line x1={L} x2={W - R} y1={y(r.at)} y2={y(r.at)} className="ref" />
-            <text x={W - R + 8} y={y(r.at) + 4} className="ref-label">{r.label}</text>
+            {/* inside the plot, above its line, so it never collides with the lines' end labels */}
+            <text x={L + 6} y={y(r.at) + (r.at > (lo + hi) / 2 ? 14 : -6)} className="ref-label">{r.label}</text>
           </g>
         ))}
         <text x={L} y={H - 6} className="axis">{shortTime(times[0])}</text>
@@ -98,7 +99,12 @@ export type Interval = { name: string; lift: number | null; low: number | null; 
 /** The change per metric with its likely range, around "no change" (0). */
 export function IntervalPlot({ rows, label }: { rows: Interval[]; label: string }) {
   const known = rows.filter((r) => r.lift != null);
-  const span = Math.max(0.1, ...known.flatMap((r) => [Math.abs(r.low ?? r.lift!), Math.abs(r.high ?? r.lift!)])) * 1.1;
+  // The axis fits the data, but one very wide range mustn't squash the rest: past ~2x the biggest change
+  // a range is cut at the edge and marked with an arrow.
+  const reach = Math.max(0.1, ...known.flatMap((r) => [Math.abs(r.low ?? r.lift!), Math.abs(r.high ?? r.lift!)]));
+  const biggest = Math.max(0.1, ...known.map((r) => Math.abs(r.lift!)));
+  const span = Math.min(reach, Math.max(0.5, biggest * 2)) * 1.1;
+  const clip = (v: number) => Math.max(-span, Math.min(span, v));
   const RW = 640, left = 170, right = 120, rowH = 38, H = rows.length * rowH + 30;
   const x = scale(-span, span, left, RW - right);
   const pctOf = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(0)}%`;
@@ -118,8 +124,10 @@ export function IntervalPlot({ rows, label }: { rows: Interval[]; label: string 
                 <text x={x(0)} y={cy + 4} className="axis" textAnchor="middle">still counting</text>
               ) : (
                 <>
-                  {r.low != null && r.high != null && <line x1={x(r.low)} x2={x(r.high)} y1={cy} y2={cy} className="range" />}
-                  <circle cx={x(r.lift)} cy={cy} r={5} className="point" />
+                  {r.low != null && r.high != null && <line x1={x(clip(r.low))} x2={x(clip(r.high))} y1={cy} y2={cy} className="range" />}
+                  {r.low != null && r.low < -span && <path d={`M${x(-span) + 6},${cy - 5}L${x(-span)},${cy}L${x(-span) + 6},${cy + 5}`} className="cut" />}
+                  {r.high != null && r.high > span && <path d={`M${x(span) - 6},${cy - 5}L${x(span)},${cy}L${x(span) - 6},${cy + 5}`} className="cut" />}
+                  <circle cx={x(clip(r.lift))} cy={cy} r={5} className="point" />
                   <text x={RW - right + 12} y={cy + 4} className="end-label">{pctOf(r.lift)}, {r.note}</text>
                 </>
               )}

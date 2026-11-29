@@ -59,7 +59,7 @@ def two_metrics(watch_low, watch_high):
         {"metric_id": 7, "variants": {"control": {"n": 300, "sum": 30}, "short": {"n": 300, "sum": 60}},
          "inference": {"short": {"lift": 1.0, "ci_low": 0.4, "ci_high": 1.6, "chance_to_win": 0.99}}},
         {"metric_id": 9, "variants": {"control": {"n": 300, "sum": 1200.0}, "short": {"n": 300, "sum": 900.0}},
-         "inference": {"short": {"lift": -0.25, "ci_low": watch_low, "ci_high": watch_high, "chance_to_win": 0.02}}},
+         "inference": {"short": {"lift": -0.25, "ci_low": watch_low, "ci_high": watch_high, "chance_to_win": 0.02 if watch_high < 0 else 0.3}}},
     ]}}}
 
 
@@ -138,10 +138,17 @@ from chat import to_message  # noqa: E402
 
 def test_too_early_follows_flagsmith_exactly():
     # Flagsmith: 50+ visitors per version, and 5+ conversions for yes/no metrics; nothing stricter of ours
-    assert state_of("occurrence", "more", {"n": 49, "sum": 9}, {"n": 300, "sum": 30}, 0.1, 0.5) == "too early"
-    assert state_of("occurrence", "more", {"n": 60, "sum": 4}, {"n": 60, "sum": 9}, 0.1, 0.5) == "too early"
-    assert state_of("occurrence", "more", {"n": 50, "sum": 5}, {"n": 50, "sum": 9}, 0.1, 0.5) == "clearly better"
-    assert state_of("sum", "more", {"n": 50, "sum": 0}, {"n": 50, "sum": 0}, -0.4, -0.1) == "clearly worse"  # no conversion bar for amounts
+    assert state_of("occurrence", "more", {"n": 49, "sum": 9}, {"n": 300, "sum": 30}, 0.99) == "too early"
+    assert state_of("occurrence", "more", {"n": 60, "sum": 4}, {"n": 60, "sum": 9}, 0.99) == "too early"
+    assert state_of("occurrence", "more", {"n": 50, "sum": 5}, {"n": 50, "sum": 9}, 0.95) == "clearly better"
+    assert state_of("sum", "more", {"n": 50, "sum": 0}, {"n": 50, "sum": 0}, 0.04) == "clearly worse"  # no conversion bar for amounts
+    assert state_of("count", "less", {"n": 50, "sum": 9}, {"n": 50, "sum": 3}, 0.02) == "clearly better"  # fewer is better
+
+
+def test_clear_comes_from_flagsmith_chance_not_from_the_range():
+    # the live case: 95.3% chance (Flagsmith says winning) while the 95% range still just crosses zero
+    assert state_of("occurrence", "more", {"n": 205, "sum": 13}, {"n": 195, "sum": 27}, 0.953) == "clearly better"
+    assert state_of("occurrence", "more", {"n": 205, "sum": 13}, {"n": 195, "sum": 27}, 0.80) == "no clear difference yet"
 
 
 def test_no_clear_difference_is_not_too_early_and_keeps_its_numbers():
@@ -177,7 +184,7 @@ def test_numbers_in_a_results_reply_are_checked_against_the_results():
 
 
 def test_replies_without_results_are_not_checked():
-    turn = [{"who": "you", "text": "remove two fields"}, {"who": "bot", "text": "I removed 2 fields, so the form has 4 now.", "cards": []}]
+    turn = [{"who": "you", "text": "remove two fields"}, {"who": "bot", "text": "I removed 2 fields, so the form has 40% fewer now.", "cards": []}]
     present.check_numbers(turn)
     assert "check" not in turn[-1]
 
@@ -187,3 +194,14 @@ def test_explain_results_draws_a_results_card():
         {"type": "tool", "name": "laughing-engine_explain_results", "state": {"status": "completed", "content": [
             {"type": "text", "text": json.dumps({"badge": "winner", "facts": {"cannot_tell": ["x"]}})}]}}]})
     assert m["cards"] == [{"kind": "results", "status": "completed", "badge": "winner"}]
+
+
+def test_counts_and_percent_forms_are_not_flagged_but_a_made_up_percent_is():
+    s = summarize(two_metrics(-0.4, 0.2), "short", METRICS)
+    ok = _turn("Both versions ran (2 versions, 600 visitors). Signups are at 10.0% vs 20.0%, about 20% for the new one, "
+               "+100% overall; a 0.99 chance.", s)
+    present.check_numbers(ok)
+    assert "check" not in ok[-1]
+    made_up = _turn("Signups rose 37% for the new version.", s)
+    present.check_numbers(made_up)
+    assert made_up[-1]["check"]

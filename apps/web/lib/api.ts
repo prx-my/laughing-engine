@@ -21,7 +21,7 @@ export type MetricName = { label: string; role: "goal" | "watch"; kind?: "occurr
 export type MetricSide = { visitors: number; total: number; per_visitor: number | null };
 export type MetricResult = MetricName & {
   now: MetricSide; new: MetricSide; chance_to_win: number | null; lift: number | null;
-  lift_low: number | null; lift_high: number | null; state: string;
+  lift_low: number | null; lift_high: number | null; state: string; reading?: string;
 };
 export type Rounds = { sent: number; total: number; next_in_minutes: number | null };
 export type Snapshot = {

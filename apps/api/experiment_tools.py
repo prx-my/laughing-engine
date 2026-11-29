@@ -52,14 +52,18 @@ def ready(kind: str | None, now: dict, new: dict) -> bool:
     return True
 
 
-def state_of(kind: str | None, better: str | None, now: dict, new: dict, low: float | None, high: float | None) -> str:
-    """One metric's state. "too early": Flagsmith hasn't enough data. "no clear difference yet": the likely
-    range includes no change (the numbers still stand). Otherwise clearly better or worse for the new version."""
-    if not ready(kind, now, new) or low is None or high is None:
+WINNING, LOSING = 0.95, 0.05  # Flagsmith: a variant is winning above 95% chance to win, losing below 5%
+
+
+def state_of(kind: str | None, better: str | None, now: dict, new: dict, chance: float | None) -> str:
+    """One metric's state, by Flagsmith's own rules. "too early": not enough data yet. Then from the chance the
+    new version is higher: above 95% or below 5% is clear; anything between is "no clear difference yet"
+    (the numbers still stand). Flipped for metrics where less is better."""
+    if not ready(kind, now, new) or chance is None:
         return "too early"
-    if low <= 0 <= high:
+    if LOSING < chance < WINNING:
         return "no clear difference yet"
-    return "clearly better" if (low > 0) == (better != "less") else "clearly worse"
+    return "clearly better" if (chance >= WINNING) == (better != "less") else "clearly worse"
 
 
 def _verdict(n_new: int, n_now: int, chance: float | None, enough: bool = True) -> tuple[str, str]:
@@ -84,7 +88,7 @@ def _side(v: dict) -> dict:
 
 def _watch(metric: dict, inf: dict, now: dict, new: dict) -> str:
     """A watch-out's state: fine, worse (clearly moved the wrong way) or collecting."""
-    st = state_of(metric.get("kind"), metric.get("better"), now, new, inf.get("ci_low"), inf.get("ci_high"))
+    st = state_of(metric.get("kind"), metric.get("better"), now, new, inf.get("chance_to_win"))
     return {"too early": "collecting", "clearly worse": "worse"}.get(st, "fine")
 
 
@@ -148,7 +152,7 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
         every.append({"label": m.get("label"), "kind": m.get("kind"), "role": m.get("role"), "better": m.get("better"),
                       "now": a, "new": b, "chance_to_win": mi.get("chance_to_win"), "lift": mi.get("lift"),
                       "lift_low": mi.get("ci_low"), "lift_high": mi.get("ci_high"),
-                      "reading": state_of(m.get("kind"), m.get("better"), raw_now, raw_new, mi.get("ci_low"), mi.get("ci_high")),
+                      "reading": state_of(m.get("kind"), m.get("better"), raw_now, raw_new, mi.get("chance_to_win")),
                       "state": _watch(m, mi, raw_now, raw_new) if m.get("role") == "watch" else badge})
     worse = [w["label"] for w in every if w["role"] == "watch" and w["state"] == "worse"]
     if worse and badge in ("winner", "leaning"):
@@ -228,7 +232,8 @@ def fact_sheet(numbers: dict, test_status: str, rounds: dict | None = None) -> d
     return {
         "test": {"ready": "not started", "running": "running", "shipped": "finished"}.get(test_status, test_status),
         "verdict": numbers.get("sentence"),
-        "visitors": {"current_version": numbers["now"]["visitors"], "new_version": numbers["new"]["visitors"]},
+        "visitors": {"current_version": numbers["now"]["visitors"], "new_version": numbers["new"]["visitors"],
+                     "total": numbers["now"]["visitors"] + numbers["new"]["visitors"]},
         "split": "even" if numbers.get("split_ok", True) else "uneven, so don't trust the numbers yet",
         "visitors_still_arriving": f"{rounds['sent']} of {rounds['total']} rounds in" if arriving else None,
         "metrics": metrics,

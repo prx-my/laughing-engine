@@ -183,12 +183,21 @@ def _values(obj, out: set[float]) -> None:
 
 
 def _numbers_in(text: str) -> list[tuple[float, int]]:
-    """Numbers written in a text, with how many decimals each was written with."""
+    """Numbers written in a text that claim a result, with how many decimals each was written with.
+
+    Plain small counts ("2 versions", "3 fields", "in 5 minutes") are left out: they aren't measurements.
+    A number with a %, a decimal point or a sign, or one above 12, is always checked."""
     found = []
-    for raw in _NUMBER.findall(text or ""):
+    for m in _NUMBER.finditer(text or ""):
+        raw = m.group(0)
         clean = raw.replace(",", "").replace("−", "-").lstrip("+-")
         decimals = len(clean.split(".")[1]) if "." in clean else 0
-        found.append((float(clean), decimals))
+        value = float(clean)
+        percent = (text or "")[m.end():m.end() + 2].lstrip().startswith("%")
+        signed = raw[:1] in "+-−"
+        if not percent and not signed and decimals == 0 and value <= 12:
+            continue
+        found.append((value, decimals))
     return found
 
 
@@ -218,6 +227,9 @@ def check_numbers(messages: list[dict]) -> None:
             if c.get("kind") in ("results", "visitors") and not c.get("error"):
                 results_seen = results_seen or c.get("kind") == "results"
                 _values(c, allowed)
+                both = [(c.get(side) or {}).get("visitors") for side in ("now", "new")]
+                if all(isinstance(v, int) for v in both):
+                    allowed.add(float(sum(both)))  # "600 visitors so far" is on the fact sheet too
         if results_seen and m.get("text"):
             stray = [x for x, d in _numbers_in(m["text"]) if not _on_sheet(x, d, allowed)]
             if stray:
