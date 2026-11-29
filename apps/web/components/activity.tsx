@@ -90,6 +90,45 @@ function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
 }
 
 /** `onStart` (Flagsmith, test set up, for the chat's owner while the agent is free) asks the agent to start it. */
+/** Visitors in so far, out of all planned, moving live while a round arrives. */
+export function VisitorsBar({ status, compact = false }: { status: ActivityStatus; compact?: boolean }) {
+  const p = status.progress;
+  if (!p || !p.total) return null;
+  const a = status.arriving;
+  const share = Math.min(1, p.done / p.total);
+  return (
+    <div className={`visitors-bar${compact ? " compact" : ""}`}>
+      <div className="visitors-track" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}
+        aria-label={`${p.done} of ${p.total} ${p.label}`}>
+        <span className={`visitors-fill${a ? " arriving" : ""}`} style={{ width: `${share * 100}%` }} />
+      </div>
+      <p className="visitors-note">
+        <strong>{p.done.toLocaleString()} of {p.total.toLocaleString()} {p.label}</strong>
+        {a ? <> · round {a.round} of {a.rounds} arriving now: {a.done} of {a.of}</>
+          : p.rounds ? <> · {p.rounds_done} of {p.rounds} rounds</> : null}
+      </p>
+    </div>
+  );
+}
+
+/** The live status, pinned just above the message box while background work runs (the full card is in the thread). */
+export function LiveStrip({ status, onOpen }: { status: ActivityStatus; onOpen?: () => void }) {
+  const now = useNow(true);
+  const left = status.eta && now != null ? status.eta.final_at - now : null;
+  return (
+    <div className="live-strip" role="status" aria-live="polite">
+      <span className="live-strip-head">
+        <BrandMark source={status.source} size={16} />
+        <span className="activity-dot live" aria-hidden />
+        <span className="live-strip-text">{status.headline}</span>
+        {left != null && <span className="live-strip-eta">{left > 0 ? minutes(left).toLowerCase() + " left" : "finishing now"}</span>}
+        {onOpen && <button type="button" className="live-strip-open" onClick={onOpen}>Details</button>}
+      </span>
+      <VisitorsBar status={status} compact />
+    </div>
+  );
+}
+
 export function ActivityCard({ status, onStart }: { status: ActivityStatus; onStart?: () => void }) {
   const live = status.state === "working" || status.state === "waiting";
   const now = useNow(live);
@@ -98,7 +137,7 @@ export function ActivityCard({ status, onStart }: { status: ActivityStatus; onSt
   const shown = first ? [first, ...rest.slice(0, 3)] : [];
   const older = rest.slice(3);
   return (
-    <section className={`card activity a-${status.state}`} aria-label={`${NAME[status.source]}: ${status.headline}`}>
+    <section id={`activity-${status.source}`} className={`card activity a-${status.state}`} aria-label={`${NAME[status.source]}: ${status.headline}`}>
       <header className="activity-head">
         {status.dashboard_url ? (
           <a className="activity-brand" href={status.dashboard_url} target="_blank" rel="noreferrer" title="Open this test in Flagsmith">
@@ -120,13 +159,7 @@ export function ActivityCard({ status, onStart }: { status: ActivityStatus; onSt
       <p className="activity-headline" aria-live="polite">{status.headline}</p>
       <Eta status={status} now={now} />
 
-      {status.progress && (
-        <div className="rounds" role="progressbar" aria-valuemin={0} aria-valuemax={status.progress.total} aria-valuenow={status.progress.done}
-          aria-label={`${status.progress.done} of ${status.progress.total} ${status.progress.label}`}>
-          {Array.from({ length: status.progress.total }, (_, i) => <span key={i} className={i < status.progress!.done ? "in" : ""} />)}
-          <span className="rounds-note">{status.progress.done} of {status.progress.total} {status.progress.label}</span>
-        </div>
-      )}
+      {status.progress && <VisitorsBar status={status} />}
 
       {live && now != null && status.next.length > 0 && (
         <ul className="activity-next">

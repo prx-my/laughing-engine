@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
-import { ActivityCard } from "./activity";
+import { ActivityCard, LiveStrip } from "./activity";
 import { Live, Merged, Preview } from "./cards";
 import { CoffeeProgress } from "./coffee-progress";
 import { ArrowUp, Square } from "./icons";
@@ -396,6 +396,10 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
           {!chat.busy && finishedReply && <CoffeeProgress key={finishedReply} complete />}
         </div>
       </div>
+      {[activity?.flagsmith, activity?.build].filter((s) => s?.state === "working").map((s) => (
+        <LiveStrip key={s!.source} status={s!}
+          onOpen={() => document.getElementById(`activity-${s!.source}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+      ))}
       <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}
         placeholder="Reply, or ask for something different" err={err} inputRef={input}
         disabled={meta && !canWrite ? "Viewing only" : undefined} />

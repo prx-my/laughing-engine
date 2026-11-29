@@ -51,7 +51,7 @@ def tools_with_log():
 
 
 def test_each_round_is_said_in_the_chat_and_pushed(monkeypatch):
-    monkeypatch.setattr("experiment_tools.simulate", lambda env, flag, metrics, n, effect, prefix:
+    monkeypatch.setattr("experiment_tools.simulate", lambda env, flag, metrics, n, effect, prefix, on_visit=None:
                         {"control": {"visitors": n // 2, "conversions": 1}, "short": {"visitors": n // 2, "conversions": 2}})
     db, bus, tools = tools_with_log()
     db.exp = {"status": "running", "flag": "f", "variant_key": "short", "event": "e", "metric_id": 1, "rounds": None}
@@ -69,7 +69,9 @@ def test_the_status_says_when_the_run_finishes():
     db.exp = {"status": "running", "variant_key": "short", "event": "e",
               "rounds": {"total": 4, "sent": 1, "next_at": t + ROUND_GAP, "last_at": t, "per_round": 100}, "results": None}
     st = tools.status("c1")
-    assert st["state"] == "working" and st["progress"] == {"done": 1, "total": 4, "label": "rounds of visitors"}
+    assert st["state"] == "working"
+    assert st["progress"] == {"done": 100, "total": 400, "label": "visitors in", "rounds_done": 1, "rounds": 4}
+    assert "arriving" not in st  # nothing is being sent this moment
     # 3 more rounds, 5 min 20 s apart: all visitors in about 16 minutes from now, the final numbers a minute after
     assert st["eta"]["visitors_in_at"] == pytest.approx(t + 3 * ROUND_GAP, abs=1)
     assert st["eta"]["final_at"] == pytest.approx(t + 3 * ROUND_GAP + SETTLE + 20, abs=1)
@@ -106,3 +108,13 @@ def test_a_failed_step_shows_as_failed():
 def test_no_status_before_anything_happened():
     _, _, tools = tools_with_log()
     assert tools.status("c1") is None
+
+
+def test_a_round_being_sent_shows_live_in_the_status():
+    db, _, tools = tools_with_log()
+    t = time.time()
+    db.exp = {"status": "running", "variant_key": "short", "event": "e",
+              "rounds": {"total": 4, "sent": 1, "next_at": t, "last_at": t - ROUND_GAP, "per_round": 100}, "results": None}
+    tools.arriving["c1"] = {"round": 2, "done": 37, "of": 100, "pushed": 0}
+    st = tools.status("c1")
+    assert st["progress"]["done"] == 137 and st["arriving"] == {"round": 2, "rounds": 4, "done": 37, "of": 100}

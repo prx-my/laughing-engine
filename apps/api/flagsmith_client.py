@@ -103,7 +103,8 @@ class Flagsmith:
         return await self._call("POST", f"/environments/{env_key}/experiments/{experiment_id}/complete/", json=body)
 
 
-def simulate(env_key: str, flag: str, metrics: list[dict], visitors: int, effect: dict[str, float], prefix: str | None = None) -> dict:
+def simulate(env_key: str, flag: str, metrics: list[dict], visitors: int, effect: dict[str, float], prefix: str | None = None,
+             on_visit=None) -> dict:
     """Send simulated visitors through a running experiment (the hackathon allows simulated traffic).
 
     Each visitor is a new identity and is served the flag (an exposure). Then, for every metric:
@@ -142,7 +143,9 @@ def simulate(env_key: str, flag: str, metrics: list[dict], visitors: int, effect
 
     seen: dict[str, list[int]] = {}
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for version, converted in pool.map(visit, range(visitors)):
+        for done, (version, converted) in enumerate(pool.map(visit, range(visitors)), 1):
+            if on_visit:
+                on_visit(done)  # how many of this round are in, for the live bar
             if version is not None:
                 seen.setdefault(version, [0, 0])
                 seen[version][0] += 1

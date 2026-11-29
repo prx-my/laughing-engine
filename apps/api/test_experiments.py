@@ -118,7 +118,7 @@ class FakeDB:
 
 def test_visitors_arrive_in_rounds(monkeypatch):
     sent = []
-    monkeypatch.setattr("experiment_tools.simulate", lambda env, flag, metrics, n, effect, prefix: sent.append(n) or
+    monkeypatch.setattr("experiment_tools.simulate", lambda env, flag, metrics, n, effect, prefix, on_visit=None: sent.append(n) or
                         {"control": {"visitors": n // 2, "conversions": 1}, "short": {"visitors": n // 2, "conversions": 2}})
     db = FakeDB()
     tools = ExperimentTools(db, fs=None)

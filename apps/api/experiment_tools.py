@@ -341,6 +341,7 @@ class ExperimentTools:
         self.simulated: dict[str, float] = {}   # chat id → when visitors were last sent
         self.sending: set[str] = set()
         self.activity = None  # watcher.Activity, set by main: says in the chat what happens in Flagsmith
+        self.arriving: dict[str, dict] = {}  # chat id → the round being sent right now: {"round", "done", "of"}
 
     def _note(self, chat_id: str, text: str) -> None:
         if self.activity:
@@ -475,8 +476,21 @@ class ExperimentTools:
         self.sending.add(chat_id)
         try:
             env = await self.environment(project, chat)
-            seen = await asyncio.to_thread(simulate, env["environment_key"], exp["flag"], self.metrics_of(exp),
-                                           plan["per_round"], plan["effect"], f"sim-{uuid.uuid4().hex[:6]}")
+            loop = asyncio.get_running_loop()
+            arriving = {"round": plan["sent"] + 1, "done": 0, "of": plan["per_round"], "pushed": 0.0}
+            self.arriving[chat_id] = arriving
+
+            def on_visit(done: int) -> None:  # runs in the sender's thread
+                arriving["done"] = done
+                if self.activity and (time.monotonic() - arriving["pushed"] > 1 or done == arriving["of"]):
+                    arriving["pushed"] = time.monotonic()  # about once a second: the open chat's bar moves live
+                    loop.call_soon_threadsafe(self.activity.bus.publish, chat_id, {"type": "le.activity"})
+
+            try:
+                seen = await asyncio.to_thread(simulate, env["environment_key"], exp["flag"], self.metrics_of(exp),
+                                               plan["per_round"], plan["effect"], f"sim-{uuid.uuid4().hex[:6]}", on_visit)
+            finally:
+                self.arriving.pop(chat_id, None)
             self.simulated[chat_id] = time.monotonic()
             plan = {**plan, "sent": plan["sent"] + 1, "next_at": time.time() + ROUND_GAP, "last_at": time.time()}
             self.db.save_experiment(chat_id, rounds=plan)
@@ -666,7 +680,12 @@ class ExperimentTools:
                 out["next"].append({"label": "Next update from Flagsmith", "at": next_check})
             return out
 
-        out["progress"] = {"done": sent, "total": total, "label": "rounds of visitors"}
+        per_round = plan.get("per_round", 0)
+        live = self.arriving.get(chat_id)
+        out["progress"] = {"done": per_round * sent + (live["done"] if live else 0), "total": per_round * total,
+                           "label": "visitors in", "rounds_done": sent, "rounds": total}
+        if live:  # a round is arriving right now
+            out["arriving"] = {"round": live["round"], "rounds": total, "done": live["done"], "of": live["of"]}
         if sent < total:
             visitors_in = plan.get("next_at", now) + (total - sent - 1) * ROUND_GAP
             out["next"].append({"label": f"Round {sent + 1} of {total}", "at": max(plan.get("next_at", now), now)})

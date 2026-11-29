@@ -90,7 +90,8 @@ export type ActivityStatus = {
   headline: string;
   log: { at: number; text: string }[]; // newest first
   next: { label: string; at: number }[];
-  progress: { done: number; total: number; label: string } | null;
+  progress: { done: number; total: number; label: string; rounds_done?: number; rounds?: number } | null;
+  arriving?: { round: number; rounds: number; done: number; of: number }; // a round of visitors coming in right now
   eta: { visitors_in_at?: number; final_at: number; label?: string } | null;
   started_at?: number | null;
   dashboard_url?: string; // Flagsmith: the flag in the team's dashboard
