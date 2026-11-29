@@ -21,8 +21,6 @@ From a chat app instead: on **Connections**, click **Add to Slack** (then messag
 
 ## Run it locally
 
-### Option A: the web app on your machine, the live server behind it (no keys)
-
 You need Node 24 and pnpm 10 (`corepack enable` sets up pnpm).
 
 ```bash
@@ -35,40 +33,6 @@ API_URL=https://twig.vertexfold.com pnpm dev
 ```
 
 Open **http://localhost:3000** (3000 or 3001; sign-in comes back to those) and sign in with Google. Your laptop serves the pages, and `/api` and `/auth` go to the live server, so you get the same account, projects and chats as on the live site. Connect Slack, Discord, Shopify or WhatsApp on the live site.
-
-### Option B: everything on your machine
-
-You need Node 24, pnpm 10, [uv](https://docs.astral.sh/uv/), git, and [opencode](https://opencode.ai) 2.3.0 signed in to a model provider.
-
-```bash
-git clone https://github.com/prx-my/laughing-engine.git
-cd laughing-engine
-cp .env.example .env      # then fill it in (below)
-pnpm install
-pnpm dev                  # web :3000 · API :8000 · opencode :4097
-```
-
-Open **http://localhost:3000**. In `.env`, the minimum is:
-
-| Key | What to put |
-|---|---|
-| `SESSION_SECRET` | any long random string |
-| `OPENCODE_PASSWORD` | any password; the API and opencode share it |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | a Google OAuth client with the redirect `http://localhost:3000/auth/google/callback` |
-| `FLAGSMITH_API_KEY`, `FLAGSMITH_PROJECT_ID` | a Flagsmith organisation API key and project, for the tests |
-| `TOKEN_ENCRYPTION_KEY` | for saved connections: `uv run --with cryptography python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-
-`SEED_REPO` gives every account the demo project. GitHub, Vercel, Shopify, WordPress, WhatsApp, Slack and Discord each need their own keys: they're listed in [`.env.example`](.env.example), and the setup for each is in [`docs/connectors.md`](docs/connectors.md). More detail: [`docs/setup.md`](docs/setup.md).
-
-Run the tests:
-
-```bash
-cd apps/api && uv run pytest                     # API: connectors, chats, tests, channels
-pnpm --filter web build                          # web app (from the repo root)
-node apps/shopify-app/embed-check.js apps/shopify-app/extensions/twigs-embed/assets/twigs.js
-```
-
----
 
 ---
 
