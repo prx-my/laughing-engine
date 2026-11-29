@@ -39,6 +39,8 @@ class FakeOpencode:
         self.log: dict[str, list[dict]] = {}
         self.perms: list[dict] = []
         self.replies: list[tuple] = []
+        self.questions: list[dict] = []
+        self.answers: list[tuple] = []
 
     async def messages(self, sid):
         return list(self.log.get(sid, []))
@@ -49,8 +51,18 @@ class FakeOpencode:
     async def reply_permission(self, sid, request_id, decision):
         self.replies.append((request_id, decision))
 
+    async def forms(self, sid):
+        return self.questions
+
+    async def reply_form(self, sid, form_id, answer):
+        self.answers.append((form_id, answer))
+        self.questions = []
+
 
 class FakeChats:
+    async def wire_agent(self, chat):
+        pass
+
     def __init__(self, db, oc):
         self.db, self.oc = db, oc
         self.turn: list[dict] = []  # what the agent does on the next prompt
@@ -329,7 +341,7 @@ def test_approve_sends_the_same_message_as_the_web_and_relays_the_live_link(conv
     assert convo.chats.said[-1] == APPROVE
     assert body(sent[-1]) == ("It's live on its own link. Your real site hasn't changed."
                               "\n\nLive preview: https://demo-git-le-c0ffee00.vercel.app")
-    assert sent[-1]["interactive"]["action"]["buttons"][0]["reply"]["id"] == "new"
+    assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["start", "new"]  # next: the A/B test
 
 
 def test_follow_up_text_continues_the_same_chat(convo, db, sent):
@@ -394,3 +406,46 @@ def test_a_newly_added_project_is_used_for_the_next_change(convo, db, sent, tmp_
                      "values ('mine', 'My site', 'https://github.com/me/site.git', '/tmp/mine', ?, datetime('now', '+1 minute'))", (ME,))
     run(convo, Message("whatsapp", PHONE, "New change", button="new"))
     assert convo.pick_project(ME)["slug"] == "mine"
+
+
+def test_the_agents_question_becomes_buttons_after_what_it_showed(convo, db, oc, sent):
+    linked(db)
+    oc.questions = [{"id": "frm_1", "fields": [{"key": "colour", "title": "Which colour?", "custom": False,
+                                                "options": [{"value": "green", "label": "Green"}, {"value": "blue", "label": "Blue"}]}]}]
+    convo.chats.turn = [PREVIEW]
+    run(convo, Message("whatsapp", PHONE, "make the button pop"))
+    q = next(m for m in sent if body(m) == "Which colour?")
+    assert sent.index(q) > max(i for i, m in enumerate(sent) if m.get("type") == "image")  # preview first, then the question
+    assert [(b["reply"]["id"], b["reply"]["title"]) for b in q["interactive"]["action"]["buttons"]] == [("q:0", "Green"), ("q:1", "Blue")]
+
+    run(convo, Message("whatsapp", PHONE, "Blue", button="q:1"))
+    assert oc.answers == [("frm_1", {"colour": "blue"})]
+    assert convo.chats.said == ["make the button pop"]  # an answer is not a new message to the agent
+
+
+def test_many_options_become_a_list_and_free_text_answers(convo, db, oc, sent):
+    linked(db)
+    opts = [{"value": f"v{i}", "label": f"Option {i}"} for i in range(5)]
+    oc.questions = [{"id": "frm_2", "fields": [{"key": "pick", "title": "Pick one", "custom": True, "options": opts}]}]
+    convo.chats.turn = [says("ok")]
+    run(convo, Message("whatsapp", PHONE, "test the headline"))
+    lst = next(m for m in sent if m.get("interactive", {}).get("type") == "list")
+    assert len(lst["interactive"]["action"]["sections"][0]["rows"]) == 5
+    run(convo, Message("whatsapp", PHONE, "something else entirely"))
+    assert oc.answers == [("frm_2", {"pick": "something else entirely"})]
+
+
+def test_results_come_back_as_a_summary_with_next_steps(convo, db, sent):
+    linked(db)
+    convo.chats.turn = [{"type": "assistant", "content": [
+        tool("show_results", {"kind": "results", "sentence": "The new version is ahead.", "chance_to_win": 0.98,
+                              "now": {"visitors": 400, "conversions": 40, "rate": 0.10},
+                              "new": {"visitors": 400, "conversions": 67, "rate": 0.1675}}),
+        {"type": "text", "text": "Here's where the test stands."},
+    ]}]
+    run(convo, Message("whatsapp", PHONE, "how is it going?"))
+    assert body(sent[-1]) == ("Here's where the test stands.\n\nThe new version is ahead.\n"
+                              "Current version: 10% (40 of 400)\nNew version: 17% (67 of 400)\nChance the new version wins: 98%")
+    assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["ship", "more", "new"]
+    run(convo, Message("whatsapp", PHONE, "Ship the winner", button="ship"))
+    assert convo.chats.said[-1] == "Ship the winner."

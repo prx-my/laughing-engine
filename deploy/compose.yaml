@@ -6,10 +6,12 @@ services:
   app:
     build: { context: .., dockerfile: deploy/Dockerfile }
     restart: unless-stopped
+    environment:
+      WORKSPACES_DIR: /workspaces                # outside /app, so the agent doesn't land next to the app's code
     volumes:
       - ../.env:/app/.env:ro                     # the app reads the repo-root .env itself
       - data:/app/apps/api/data                  # SQLite, screenshots, dev-server logs
-      - workspaces:/app/.workspaces              # clones and one folder per chat
+      - workspaces:/workspaces                   # clones and one folder per chat
       - opencode:/root/.local/share/opencode     # opencode's login and sessions
 
   tunnel:

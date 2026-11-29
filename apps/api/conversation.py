@@ -24,13 +24,19 @@ APPROVE = "Looks good, publish it."  # what the web's approve button sends
 POLL_SECONDS = 3
 WATCH_MINUTES = 15
 AFTER_PREVIEW = [("approve", "Looks good, publish"), ("tweak", "Change something"), ("new", "New change")]
-AFTER_LIVE = [("new", "New change")]
+AFTER_LIVE = [("start", "Start the test"), ("new", "New change")]
+AFTER_RESULTS = [("ship", "Ship the winner"), ("more", "More visitors"), ("new", "New change")]
+AFTER_SHIPPED = [("new", "New change")]
+# buttons that just send the agent a plain message, like typing it; the agent decides what to do
+SAYS = {"approve": APPROVE, "start": "Start the test.", "ship": "Ship the winner.", "more": "Send more visitors."}
 
 
 class Conversation:
     def __init__(self, db: DB, chats: Chats, oc: Opencode, tools: Tools, app_url: str):
         self.db, self.chats, self.oc, self.tools, self.app_url = db, chats, oc, tools, app_url
         self.watching: set[str] = set()  # chat ids with a relay running
+        # chat id -> the agent's open question: form id, field key, option values, whether free text is ok
+        self.pending: dict[str, dict] = {}
         self.send = whatsapp.send
 
     async def handle(self, msg: Message) -> None:
@@ -53,8 +59,9 @@ class Conversation:
             if chat:
                 await self.oc.reply_permission(chat["session_id"], request_id, decision)
             return
-        if msg.button == "approve":
-            text = APPROVE
+        if await self.answer(msg):
+            return
+        text = SAYS.get(msg.button or "", text)
         if not text:
             await self.send(msg.user, "I can only read text for now.")
             return
@@ -78,6 +85,24 @@ class Conversation:
             return
         if chat["id"] not in self.watching:
             asyncio.create_task(self.relay(msg.user, chat, seen))
+
+    async def answer(self, msg: Message) -> bool:
+        """If the agent is waiting on a question in this chat, take this message as the answer."""
+        chat = self.db.current_chat(msg.channel, msg.user)
+        q = chat and self.pending.get(chat["id"])
+        if not q:
+            return False
+        if (msg.button or "").startswith("q:"):
+            value = q["values"][int(msg.button[2:])]
+        elif msg.text and not msg.button and (q["custom"] or not q["values"]):
+            value = msg.text
+        else:
+            await self.send(msg.user, "Please pick one of the options above first.")
+            return True
+        self.pending.pop(chat["id"])
+        await self.chats.wire_agent(chat)  # the agent may call our tools right after the answer
+        await self.oc.reply_form(chat["session_id"], q["form"], {q["key"]: value})
+        return True
 
     async def link(self, msg: Message) -> None:
         # ordinary words can look like codes ("PLEASE"), so try each candidate
@@ -108,6 +133,14 @@ class Conversation:
                         await self.send(to, f"The assistant wants to: {what}. Allow it?",
                                         buttons=[(f"perm:{req['id']}:once", "Allow"), (f"perm:{req['id']}:reject", "Reject")])
                 raw = await self.oc.messages(chat["session_id"])
+                forms = [f for f in await self.oc.forms(chat["session_id"]) if f["id"] not in asked]
+                if forms:
+                    # send what the agent showed so far first, so a preview arrives before the question about it
+                    await self.deliver(to, chat, [x for x in (to_message(m) for m in raw if m["id"] not in seen) if x], closing=False)
+                    seen |= {m["id"] for m in raw}
+                    for form in forms:
+                        asked.add(form["id"])
+                        await self.ask(to, chat, form)
                 last = next((m for m in reversed(raw) if m.get("type") in ("user", "idle")), None)
                 if last and last.get("type") == "idle" and last["id"] not in seen:
                     await self.deliver(to, chat, [x for x in (to_message(m) for m in raw if m["id"] not in seen) if x])
@@ -119,28 +152,71 @@ class Conversation:
         finally:
             self.watching.discard(chat["id"])
 
-    async def deliver(self, to: str, chat: dict, msgs: list[dict]) -> None:
-        bot = [m for m in msgs if m["who"] == "bot"]
-        text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((f"Something went wrong: {m['error']}" for m in bot if m.get("error")), "Done.")
-        cards = [c for m in bot for c in m.get("cards", [])]
-        preview = next((c for c in reversed(cards) if c["kind"] == "preview" and c.get("shots")), None)
-        live = next((c for c in reversed(cards) if c["kind"] == "live" and not c.get("error")), None)  # a failed publish is just text
+    async def ask(self, to: str, chat: dict, form: dict) -> None:
+        """The agent's question (opencode's question tool) as buttons, a pick-list, or a typed answer."""
+        fields = form.get("fields") or []
+        if len(fields) != 1 or fields[0].get("type") == "array":  # several parts or several picks: the app does it better
+            project = self.db.project(chat["project"])
+            await self.send(to, f"The assistant has a question with several parts. Answer it here: "
+                                f"{self.app_url}/p/{project['slug']}/{chat_slug(chat)}")
+            return
+        f = fields[0]
+        options = f.get("options") or []
+        self.pending[chat["id"]] = {"form": form["id"], "key": f["key"], "values": [o["value"] for o in options], "custom": bool(f.get("custom"))}
+        body = "\n".join(x for x in (f.get("title") or "The assistant asks:", f.get("description")) if x)
+        if not options:
+            await self.send(to, body + "\n\nType your answer.")
+        elif len(options) <= 3:
+            await self.send(to, body + ("\n\nOr type your own answer." if f.get("custom") else ""),
+                            buttons=[(f"q:{i}", o.get("label") or o["value"]) for i, o in enumerate(options)])
+        else:
+            await whatsapp.send_list(to, body + ("\n\nOr type your own answer." if f.get("custom") else ""),
+                                     [(f"q:{i}", o.get("label") or o["value"], o.get("description") or "") for i, o in enumerate(options)])
 
-        if live:
-            link = live.get("live_url")
-            await self.send(to, (text + (f"\n\nLive preview: {link}" if link else ""))[:1024], buttons=AFTER_LIVE)
-            if not link and live.get("state") not in ("failed", None) and live.get("branch"):
-                asyncio.create_task(self.send_link_when_ready(to, chat))
-        elif preview:
+    async def deliver(self, to: str, chat: dict, msgs: list[dict], closing: bool = True) -> None:
+        """Send the agent's text and cards. closing=False: more is coming (a question), so no next-step buttons."""
+        bot = [m for m in msgs if m["who"] == "bot"]
+        text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((f"Something went wrong: {m['error']}" for m in bot if m.get("error")), "")
+        cards = [c for m in bot for c in m.get("cards", []) if not c.get("error")]  # a failed tool is just text
+        last = lambda kind: next((c for c in reversed(cards) if c["kind"] == kind), None)  # noqa: E731
+        preview, live, results = last("preview"), last("live"), last("results")
+
+        if preview and preview.get("shots"):
             for side in ("before", "after"):
                 path = self.tools.shot_file(chat["id"], preview["shots"][side]["mobile"].rsplit("/", 1)[1])
                 if path:
                     await whatsapp.send_image_file(to, path, "Before" if side == "before" else f"After: {preview.get('summary', '')}".strip(": "))
-            await self.send(to, text[:1024], buttons=AFTER_PREVIEW)
-        else:
-            await self.send(to, text[:4096])
+        if live and live.get("live_url"):
+            text += f"\n\nLive preview: {live['live_url']}"
+        if results:
+            text += "\n\n" + results_summary(results)
+        text = text.strip()
+        # the next step follows the newest card
+        newest = next((c["kind"] for c in reversed(cards) if c["kind"] in ("preview", "live", "results", "shipped")), None)
+        buttons = {"preview": AFTER_PREVIEW, "live": AFTER_LIVE, "results": AFTER_RESULTS, "shipped": AFTER_SHIPPED}.get(newest) if closing else None
+        if buttons:
+            await self.send(to, (text or "What next?")[:1024], buttons=buttons)
+        elif text or closing:
+            await self.send(to, (text or "Done.")[:4096])
+        if closing and live and not live.get("live_url") and live.get("state") not in ("failed", None) and live.get("branch"):
+            asyncio.create_task(self.send_link_when_ready(to, chat))
 
     async def send_link_when_ready(self, to: str, chat: dict) -> None:
         live = await self.tools.live(chat["id"], wait=300)
         if live.get("live_url"):
             await self.send(to, f"Your preview link is ready: {live['live_url']}")
+
+
+def results_summary(r: dict) -> str:
+    """The results card in a few lines: the sentence, both rates, the chance the new version wins."""
+    def pct(x):
+        return "–" if x is None else f"{x * 100 if abs(x) <= 1 else x:.0f}%"
+
+    def side(name, d):
+        d = d or {}
+        return f"{name}: {pct(d.get('rate'))} ({d.get('conversions', 0)} of {d.get('visitors', 0)})"
+
+    lines = [r.get("sentence") or "Results so far:", side("Current version", r.get("now")), side("New version", r.get("new"))]
+    if r.get("chance_to_win") is not None:
+        lines.append(f"Chance the new version wins: {pct(r['chance_to_win'])}")
+    return "\n".join(lines)
