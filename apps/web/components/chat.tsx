@@ -174,17 +174,18 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     }
   }, [base, project]);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((delay = 400) => {
     if (timer.current) return;
     timer.current = setTimeout(() => {
       timer.current = null;
       void load();
-    }, 400);
+    }, delay);
   }, [load]);
 
   useEffect(() => {
-    void load();
+    refresh(0);
     const es = new EventSource(`${base}/events`);
+    es.onopen = () => refresh();
     es.onmessage = (e) => {
       const ev = JSON.parse(e.data) as { type: string; message?: string; text?: string };
       if (ev.type === "delta" && ev.message) {
@@ -199,7 +200,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [base, load, refresh]);
+  }, [base, refresh]);
 
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });

@@ -118,6 +118,20 @@
 .twig-workspace .card-error { background: rgb(243 213 202 / 0.55); }
 .twig-workspace .connect-item { padding-block: 1rem; }
 
+.twig-workspace .card.test { --s1: #6e523b; --s2: #a76027; }
+.twig-workspace :is(.badge, .tiles > div, .q-option, .q-own input) {
+  border: 0;
+  background: var(--surface-hover);
+}
+.twig-workspace .results-table :is(th, td) { border: 0; }
+.twig-workspace .results-table tbody tr:nth-child(odd) { background: var(--surface-hover); }
+.twig-workspace .q-option { transition: background 180ms ease; }
+.twig-workspace :is(.q-option:hover:not(:disabled), .q-option.on, .q-own input:focus) {
+  background: var(--surface-active);
+}
+.twig-workspace .q-own input { color: var(--ink); }
+.twig-workspace .q-own input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
 .twig-workspace .stages { display: block; width: clamp(48px, 5.2vw, 82px); background: transparent; }
 .twig-workspace .stage-trigger {
   position: relative;
