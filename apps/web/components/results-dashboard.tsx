@@ -244,7 +244,7 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
         <span className="report-project">{title}</span>
         <span className="pagebar-actions">
           <ShareButton />
-          <button type="button" className="chip report-control" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
+          <button type="button" className="chip report-control report-export" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
         </span>
       </header>
       <div className="scroll">

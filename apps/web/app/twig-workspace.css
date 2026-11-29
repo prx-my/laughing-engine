@@ -124,6 +124,8 @@
 }
 .twig-workspace .share-button:hover { background: #43291b; color: #fff3dd; }
 .twig-workspace .share-button:focus-visible { outline-color: #805333; }
+.twig-workspace .report-export { background: #edddc6; }
+.twig-workspace .report-export:disabled { color: var(--muted); opacity: 1; }
 .twig-workspace .pagebar:has(.share-button) > .muted {
   min-width: 0;
   overflow: hidden;
