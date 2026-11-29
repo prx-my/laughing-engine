@@ -23,6 +23,20 @@ The team's Flagsmith organisation `qwerty` (42406) is on the **free plan: one pr
 
 The wiring the tool asks for: `@flagsmith/flagsmith`, `environmentID` = the environment's client key, a stable visitor identity, `enableEvents: true`, `getExperimentFlag(flag).variant` to choose the version, `trackEvent(event)` on success, and `?variant=<key>` to force the new version for preview screenshots.
 
+## What a test counts
+
+The person picks it: the agent asks one multi-select question, then `setup_experiment` gets `metrics` (the main goal first, up to three watch-outs). Each metric is an event counted one of Flagsmith's four ways: `occurrence` (did it), `count` (how many times), `sum` and `mean` (of a number sent with the event: `trackEvent(name, { value })`). Proven by hand:
+
+- Metric `direction`: `up` / `down`.
+- Experiment `expected_direction`: goal `increase` / `decrease`; watch-outs `not_decrease` / `not_increase` (the hyphenated spellings in the docs are refused).
+- Results come back per metric under `payload.metrics[]` with its `metric_id`, per-version `n` / `sum` / `sum_squares`, and `inference.<variant>.{lift, ci_low, ci_high, chance_to_win}`.
+
+States copy Flagsmith's rules: too early under 50 visitors per version (or 5 conversions for occurrence metrics); clearly better/worse when chance to win is above 95% / below 5%; otherwise "no clear difference yet". `explain_results` turns all of it into a fact sheet for the agent.
+
+## Visitors in rounds, and snapshots for the charts
+
+`simulate_visitors` sends a first round at once and the watcher sends the rest, one round per recalculation (`ROUND_GAP` = 5 min 20 s), so results build up like real traffic. Flagsmith's own time series is hourly, so the charts draw our own snapshot taken at every recalculation (`experiments.history`).
+
 ## Results, without anyone polling
 
 Flagsmith has **no webhook or stream for results**, and recalculates them **at most once every 5 minutes** (it returns `429 … available in N seconds` otherwise). So:

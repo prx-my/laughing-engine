@@ -4,7 +4,7 @@
 
 **Connections belong to the workspace**, one popup (or one code) each; tokens are stored encrypted with `TOKEN_ENCRYPTION_KEY` and can be disconnected in one click.
 - **GitHub: OAuth App.** The agent clones and pushes as you, so every commit is yours. Chosen for its simple setup, accepting that `repo` scope reaches all your repos.
-- **Vercel: Integration (`twig-bot`).** Vercel has no plain OAuth login. With it we create each repo's Vercel project in your account and read preview addresses from Vercel's API. *Not built yet.*
+- **Vercel: Integration (`twig-bot`).** Vercel has no plain OAuth login. With it we create each repo's Vercel project in your account and read preview addresses from Vercel's API. Built (`apps/api/vercel.py`): reuse the Vercel project already linked to the repo, else create one; previews are made public (Deployment Protection off for previews) so links, screenshots and simulated visitors get through. Repos added before connecting are linked on connect; a seeded repo in your own GitHub is linked too.
 - **Shopify and WordPress: the theme is the repo** — a git copy of the live theme, a branch per chat, previews on a private theme copy, publish writes the live theme. See [connectors.md](connectors.md).
 - **WhatsApp: another window onto the same chats**, linked to your account with a short code.
 
@@ -34,3 +34,13 @@
 **Design: Twig.** The design language and overall layout are set (ivory fog background, Cormorant Garamond titles, the project rail, chat and cards); new screens follow it. Plain words for a non-technical audience; technical steps fold away.
 
 **No time pressure.** Plans follow the ideal flow; deadlines never cut scope.
+
+**One boundary for what a person sees (`apps/api/present.py`).** Allowlist, not blocklist: only named fields of our tools' cards reach the browser and WhatsApp. opencode's tool names and inputs (paths, commands), its reasoning, raw errors, flag and environment keys stay on the server; steps show what *kind* of work was done. Errors are shown as written only when written for people (`PersonError` or `"plain": True`); anything else is a fixed sentence with a log reference. A leak test in CI pushes paths, commands, keys and tracebacks through every mapper. Follows OWASP (allowlisted responses; generic errors, details in the log).
+
+**The person picks what a test counts.** Before a test the agent asks one multi-select question, offering only what a visitor can do on that page (it adds the tracking itself), counted the four ways Flagsmith can: did it, how many times, total, average. First pick = main goal; the rest are watch-outs that mustn't get worse.
+
+**Verdicts are Flagsmith's, never ours.** "Too early" = Flagsmith's bar (50+ visitors per version, 5+ conversions for yes/no metrics). Clear = Flagsmith's chance to win above 95% (or below 5%); between = "no clear difference yet", with the numbers still reported. No thresholds of our own.
+
+**Answers about results are grounded** ([results-qa-guardrails.md](results-qa-guardrails.md)): numbers are computed in code (`explain_results`), the agent only writes sentences, and every number in its reply is checked against the results.
+
+**Preview links show the named version at once.** The test wiring tells the agent to show the new version straight away when the URL says `?variant=…`, without waiting for Flagsmith: previews are taken where Flagsmith may be slow. Screenshots also wait until the page stops changing.

@@ -332,7 +332,11 @@ class ExperimentTools:
                 "fine to put in the code), a stable visitor identity, and enableEvents: true. Read the flag with "
                 f"getExperimentFlag('{flag}'): when its .variant is '{variant}', show the new version; otherwise the current one. "
                 "Send these events from both versions: " + "; ".join(_wiring(m) for m in metrics) + ". "
-                f"For previews, also show the new version when the URL has ?variant={variant}, then call show_preview with query '?variant={variant}'."
+                f"For previews, show the new version when the URL has ?variant={variant}, straight away: read the URL before "
+                "anything else and don't wait for Flagsmith to load in that case (previews are taken where Flagsmith may be slow "
+                "or unreachable). Without the URL setting, never leave the page empty while Flagsmith loads: show the current "
+                "version until the flag arrives. Then call show_preview with query "
+                f"'?variant={variant}' and check the new version appears in it."
             ),
         }
 

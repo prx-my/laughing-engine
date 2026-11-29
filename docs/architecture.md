@@ -19,7 +19,7 @@ internet ─▶ Cloudflare ─▶ cloudflared (container) ─▶ app container o
 
 ```text
 workspace (your email)
-  ├─ connections: GitHub · Shopify stores · WordPress sites · WhatsApp number · (Vercel, next)
+  ├─ connections: GitHub · Vercel · Shopify stores · WordPress sites · WhatsApp number
   └─ projects (one per repo, store or site)
        ├─ Flagsmith environment (inside the team's one Flagsmith project)
        └─ chats: opencode session · folder · branch le/<id> · status · live link · its test
@@ -43,7 +43,7 @@ opencode session (location = the chat folder)
 - A new chat refreshes the base, adds a worktree and branch, starts a session there, registers our tools for that folder, sets our instructions and sends the first message. Registration and instructions are repeated before every message (opencode keeps them in memory).
 - **Watcher** (`apps/api/watcher.py`): every 15 s it refreshes running tests (when Flagsmith allows) and published branches' live links, saves them, and pushes `le.results` / `le.live` down each chat's event stream, merged with opencode's events.
 - **WhatsApp** (`apps/api/conversation.py`) drives the same chats: messages start or continue a chat; previews, live links, questions and results come back as WhatsApp messages and buttons.
-- The live link comes from what the repo's host reports to GitHub (deployments, or Vercel's commit status → its branch address, checked before use). With Connect Vercel it will come from Vercel's API.
+- With Vercel connected, the live link is the branch's newest deployment, read from Vercel's API (its stable branch address). Without it, it comes from what the repo's host reports to GitHub (deployments, or Vercel's commit status → its branch address, checked before use).
 
 ## GitHub
 

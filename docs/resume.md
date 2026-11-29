@@ -5,17 +5,18 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 ## Where we are
 
 - **Live at https://twig.vertexfold.com** (VPS, one container + cloudflared). Every push to `main` is tested and deployed.
-- **The whole loop works from the chat:** ask → edits on the chat's own branch → before/after screenshots → tweak → "looks good, publish it" → live link → test in Flagsmith (flag, metric, 50/50) → simulated visitors → results card → "ship it". Proven on `signup-demo` locally: 800 visitors, new version 15.1% vs 9.0%, 98% chance to win, +67%.
-- **Connections:** GitHub, Shopify, WordPress, WhatsApp built ([connectors.md](connectors.md)). Vercel not built.
-- **Web UI:** Twig's design language and layout are in; many screens and details are still missing.
+- **Verified live (2026-11-29, chat `shorter-signup-form-fields-20bb76fb` on `signup-demo`):** ask → edit → before/after preview → the agent asks what to measure (multi-select: it offered Signups, Started the form, Form errors) → test set up with Signups as the goal and Form errors as a watch-out (less is better) → "put it live" → live link on Vercel → test running → first round of 100 simulated visitors.
+- **Built, not yet verified live:** rounds 2–4 (sent by the watcher) and the charts filling in; questions about results in the chat (`explain_results` + number check); "ship it" → clean-up → publish; Export to PDF.
+- **Connections:** GitHub, Shopify, WordPress, WhatsApp built ([connectors.md](connectors.md)). **Vercel built** (`apps/api/vercel.py`, unit-tested) but not live: the VPS `.env` lacks the `VERCEL_*` keys.
+- **What a person sees** goes through one allowlist boundary, `apps/api/present.py` (no paths, commands, keys, reasoning or raw errors; leak test in CI).
+- **Web UI:** in Twig's design language. Cosmetic polish is handed to the UI side; this track is functionality.
 
 ## Next, in order
 
-1. **Verify Gate 2's clean-up on the live app:** after `ship_winner`, the agent removes the losing version, previews and publishes. Locally this failed once: the first preview after moving workspaces raced an unfinished `pnpm install`. Fixed (install counts as done only when the package manager's completion file exists; dev servers get 5 minutes to start), not yet re-run.
-2. **Connect Vercel** (Integration slug `twig-bot`; keys in `.env` as `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG`). Install link: `https://vercel.com/integrations/twig-bot/new`; the redirect URL must be `https://twig.vertexfold.com/auth/vercel/callback`. Build: callback (exchange `code` at `POST https://api.vercel.com/v2/oauth/access_token`), store the token encrypted per workspace, create a Vercel project when a repo is added (`POST /v11/projects` with `gitRepository`), read each branch's preview URL from Vercel's API, Connections row. The `.env.example` Vercel block is ready to commit with it.
-3. **Results dashboard** per project (greyed out until a test has data; Export to PDF).
-4. **Fill in the web UI** within the design language.
-5. **Submission:** README setup + Flagsmith usage, demo video.
+1. **Finish the live run** in the chat above: confirm rounds 2–4 arrive and numbers/charts update (`/p/signup-demo/results`), ask results questions in the chat ("how much did signups go up?", "why did form errors change?", "how is it on mobile?") and check the replies pass the number check, then "ship it" and check the agent removes the losing version, previews and publishes. Its preview of the new version was blank: the agent's code waited for Flagsmith before drawing the form. The wiring instruction now says to show the named version at once (commit with this doc); a new test picks it up.
+2. **Connect Vercel live:** add `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG` to the VPS `.env` and redeploy; in the Integrations Console set the redirect `https://twig.vertexfold.com/auth/vercel/callback` and Projects (read/write) + Deployments (read). Then Connections → Connect Vercel → check `signup-demo` gets its Vercel project and a chat's live link comes from Vercel.
+3. **Submission:** README setup + Flagsmith usage, demo video.
+4. Not built (README's later layers): "about N more days", money per month, invoice, report over WhatsApp.
 
 ## Rules we agreed (also in memory)
 

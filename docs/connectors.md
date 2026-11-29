@@ -48,7 +48,7 @@ need no extra routing. Each webhook checks its own signature instead of a sessio
 
 ## Previews
 
-- **GitHub repo + Vercel connected (Vercel OAuth in the profile):** Vercel builds the branch, we send its preview URL.
+- **GitHub repo + Vercel connected (the Twig Bot integration, on the Connections page):** each repo gets its own Vercel project in your account (the one already linked to it, or a new one), Vercel builds the chat's branch, and the live link is read from Vercel's API.
 - **No Vercel:** we send screenshots (before / after) in the chat, and the same screenshots appear on the web.
 - **Shopify / WordPress:** the live site URL with `?twigs_preview=<variant>` — the snippet renders that
   variant for that visitor only and records no exposure. Plus screenshots.
