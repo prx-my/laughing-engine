@@ -22,6 +22,7 @@ export type MetricSide = { visitors: number; total: number; per_visitor: number 
 export type MetricResult = MetricName & {
   now: MetricSide; new: MetricSide; chance_to_win: number | null; lift: number | null;
   lift_low: number | null; lift_high: number | null; state: string; reading?: string;
+  unit?: string | null; money?: { unit: string; per_visitor: number; per_1000: number; per_month?: number; text: string } | null;
 };
 export type Rounds = { sent: number; total: number; next_in_minutes: number | null };
 export type Snapshot = {
@@ -41,6 +42,7 @@ export type Results = {
   split_ok: boolean;
   as_of: string | null;
   metrics?: MetricResult[];
+  outlook?: { text: string; towards: "new" | "current" | null; visitors?: number; minutes?: number } | null;
 };
 export type Over = { at: string; now: number; new: number };
 export type TestRow = {

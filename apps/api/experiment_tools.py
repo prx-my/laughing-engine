@@ -17,6 +17,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import NormalDist
 
 import mcp_server
 from db import DB
@@ -114,6 +115,8 @@ def normalize_metrics(raw, event: str | None = None) -> list[dict]:
                 "role": "goal" if not out else "watch", "label": str(m.get("label") or ev.replace("_", " "))[:60]}
         if kind in ("sum", "mean"):
             item["typical_value"] = float(m.get("typical_value") or 1)
+            if m.get("unit"):
+                item["unit"] = str(m["unit"]).strip()[:5]  # e.g. "$", "€", "₹": money gets a per-month estimate
         if item["role"] == "watch":
             item["rate"] = min(max(float(m.get("rate") or 0.3), 0.01), 1.0)
         out.append(item)
@@ -151,7 +154,7 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
         mi = (x.get("inference") or {}).get(variant_key) or {}
         raw_now, raw_new = v.get("control", {}), v.get(variant_key, {})
         a, b = _side(raw_now), _side(raw_new)
-        every.append({"label": m.get("label"), "kind": m.get("kind"), "role": m.get("role"), "better": m.get("better"),
+        every.append({"label": m.get("label"), "kind": m.get("kind"), "role": m.get("role"), "better": m.get("better"), "unit": m.get("unit"),
                       "now": a, "new": b, "chance_to_win": mi.get("chance_to_win"), "lift": mi.get("lift"),
                       "lift_low": mi.get("ci_low"), "lift_high": mi.get("ci_high"),
                       "reading": state_of(m.get("kind"), m.get("better"), raw_now, raw_new, mi.get("chance_to_win")),
@@ -183,6 +186,72 @@ def summarize(raw: dict, variant_key: str, metrics: list[dict] | None = None) ->
         "as_of": (raw.get("results") or {}).get("as_of"), "metrics": every,
         "conversions_over_time": timeline, "visitors_over_time": exposures,
     }
+
+
+def _pace(history: list[dict]) -> float | None:
+    """Visitors per minute over the snapshots so far (None until two snapshots exist)."""
+    if len(history) < 2:
+        return None
+    first, last = _when(history[0].get("at")), _when(history[-1].get("at"))
+    n0 = history[0]["visitors_now"] + history[0]["visitors_new"]
+    n1 = history[-1]["visitors_now"] + history[-1]["visitors_new"]
+    minutes = (last - first).total_seconds() / 60 if first and last else 0
+    return (n1 - n0) / minutes if minutes > 0 and n1 > n0 else None
+
+
+def _span(minutes: float) -> str:
+    if minutes < 90:
+        return f"about {max(1, round(minutes))} minutes"
+    if minutes < 48 * 60:
+        return f"about {round(minutes / 60)} hours"
+    if minutes < 90 * 24 * 60:
+        return f"about {round(minutes / 1440)} days"
+    return "more than three months"
+
+
+def outlook(numbers: dict, history: list[dict]) -> dict | None:
+    """An estimate of how long until the main goal is clear, at the pace visitors have arrived so far.
+
+    Flagsmith's chance to win implies how strong the evidence is now (z = inverse normal of the chance);
+    evidence grows with the square root of visitors, so reaching Flagsmith's 95% line needs about
+    n * (1.645 / z)^2 visitors. An estimate: it assumes the difference and the pace hold. None when the
+    goal is already clear or there's nothing to go on."""
+    goal = (numbers.get("metrics") or [{}])[0]
+    chance = goal.get("chance_to_win")
+    n = numbers["now"]["visitors"] + numbers["new"]["visitors"]
+    if chance is None or not n or chance >= WINNING or chance <= LOSING:
+        return None
+    z = NormalDist().inv_cdf(min(max(chance, 1e-6), 1 - 1e-6))
+    if abs(z) < 0.15:
+        return {"text": "Too close to estimate: the two versions are nearly level.", "towards": None}
+    more = max(0, n * (NormalDist().inv_cdf(WINNING) / abs(z)) ** 2 - n)
+    towards = "new" if z > 0 else "current"
+    pace = _pace(history)
+    if not pace:
+        return {"text": f"About {round(more):,} more visitors until it's clear, if the difference holds.",
+                "towards": towards, "visitors": round(more)}
+    when = _span(more / pace)
+    return {"text": f"{when[0].upper()}{when[1:]} more at this pace (about {round(more):,} visitors), if the difference holds.",
+            "towards": towards, "visitors": round(more), "minutes": round(more / pace)}
+
+
+def money(metric: dict, history: list[dict]) -> dict | None:
+    """For a "total" metric with a currency: extra per visitor, per 1,000 visitors and per month at this pace."""
+    if metric.get("kind") != "sum" or not metric.get("unit"):
+        return None
+    a, b = metric["now"].get("per_visitor"), metric["new"].get("per_visitor")
+    if a is None or b is None:
+        return None
+    extra, unit = b - a, metric["unit"]
+    sign = "" if extra >= 0 else "-"
+    out = {"unit": unit, "per_visitor": round(extra, 2), "per_1000": round(extra * 1000),
+           "text": f"{sign}{unit}{abs(extra * 1000):,.0f} per 1,000 visitors"}
+    pace = _pace(history)
+    if pace:
+        out["per_month"] = round(extra * pace * 60 * 24 * 30)
+        out["text"] += f", about {sign}{unit}{abs(out['per_month']):,} a month at this pace"
+    out["text"] += ", if the difference holds"
+    return out
 
 
 CANNOT_TELL = [
@@ -229,6 +298,7 @@ def fact_sheet(numbers: dict, test_status: str, rounds: dict | None = None) -> d
         "likely_range": None if m.get("lift_low") is None else [_signed(m["lift_low"]), _signed(m["lift_high"])],
         "chance_new_is_better": _pct(m.get("chance_to_win"), 0),
         "state": m.get("reading"),
+        "money_estimate": (m.get("money") or {}).get("text"),
     } for m in numbers.get("metrics", [])]
     arriving = rounds and rounds.get("sent", 0) < rounds.get("total", 0)
     return {
@@ -238,6 +308,7 @@ def fact_sheet(numbers: dict, test_status: str, rounds: dict | None = None) -> d
                      "total": numbers["now"]["visitors"] + numbers["new"]["visitors"]},
         "split": "even" if numbers.get("split_ok", True) else "uneven, so don't trust the numbers yet",
         "visitors_still_arriving": f"{rounds['sent']} of {rounds['total']} rounds in" if arriving else None,
+        "time_to_clear_estimate": (numbers.get("outlook") or {}).get("text"),
         "metrics": metrics,
         "states_mean": STATES_MEAN,
         "cannot_tell": CANNOT_TELL,
@@ -451,6 +522,11 @@ class ExperimentTools:
         history = list(exp.get("history") or [])
         if numbers["as_of"] and numbers["now"]["visitors"] + numbers["new"]["visitors"] and (not history or history[-1]["at"] != numbers["as_of"]):
             history = (history + [snapshot(numbers)])[-HISTORY_MAX:]
+        # estimates from the same numbers: time until it's clear, and money for "total" metrics with a currency
+        if exp["status"] == "running":
+            numbers["outlook"] = outlook(numbers, history)
+        for m in numbers["metrics"]:
+            m["money"] = money(m, history)
         next_minutes = max(1, math.ceil((REFRESH_EVERY - (since or 0)) / 60))
         self.db.save_experiment(chat_id, results={**numbers, "next_update_minutes": next_minutes}, history=history)
         # "test" (not "status"): a card's own status is its tool call's state
@@ -504,6 +580,7 @@ class ExperimentTools:
             "better": {"type": "string", "enum": ["more", "less"], "description": "Whether more or less is better. Default more."},
             "label": {"type": "string", "description": "What the person picked, in their words, e.g. \"Signups\"."},
             "typical_value": {"type": "number", "description": "sum/mean only: a typical value, for simulated visitors."},
+            "unit": {"type": "string", "description": "sum/mean of money only: the currency symbol, e.g. \"$\". Gives a per-month estimate."},
             "rate": {"type": "number", "description": "Watch-outs only: share of visitors who send it, for simulated visitors."},
         }, "required": ["event", "kind", "label"]}
         return [

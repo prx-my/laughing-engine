@@ -207,3 +207,32 @@ def test_counts_and_percent_forms_are_not_flagged_but_a_made_up_percent_is():
     made_up = _turn("Signups rose 37% for the new version.", s)
     present.check_numbers(made_up)
     assert made_up[-1]["check"]
+
+
+# ---------------------------------------------------------------- estimates: time to clear, money
+
+from experiment_tools import money, outlook  # noqa: E402
+
+
+def _hist(*points):
+    return [{"at": at, "visitors_now": n // 2, "visitors_new": n - n // 2, "metrics": []} for at, n in points]
+
+
+def test_time_to_clear_is_estimated_from_flagsmith_chance_and_the_pace():
+    s = summarize(payload(200, 16, 200, 30, 0.87), "short")  # leaning: 87%
+    two = _hist(("2026-11-29T10:00:00Z", 200), ("2026-11-29T10:10:00Z", 400))  # 20 visitors a minute
+    o = outlook(s, two)
+    assert o["towards"] == "new" and o["visitors"] > 0 and o["minutes"] == round(o["visitors"] / 20)
+    assert o["text"].startswith("About") and "if the difference holds" in o["text"]
+    assert outlook(summarize(payload(300, 30, 300, 60, 0.99), "short"), two) is None  # already clear
+    assert "visitors" in outlook(s, two[:1])["text"]  # one snapshot: no pace, still a visitor estimate
+    assert outlook(summarize(payload(200, 20, 200, 20, 0.52), "short"), two)["text"].startswith("Too close")
+
+
+def test_money_only_for_totals_with_a_currency():
+    m = {"kind": "sum", "unit": "$", "now": {"per_visitor": 4.0}, "new": {"per_visitor": 4.5}}
+    two = _hist(("2026-11-29T10:00:00Z", 200), ("2026-11-29T10:10:00Z", 400))
+    out = money(m, two)
+    assert out["per_1000"] == 500 and out["per_month"] == round(0.5 * 20 * 60 * 24 * 30)
+    assert out["text"].startswith("$500 per 1,000 visitors")
+    assert money({**m, "unit": None}, two) is None and money({**m, "kind": "occurrence"}, two) is None

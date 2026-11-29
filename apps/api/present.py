@@ -53,7 +53,7 @@ CARD_FIELDS: dict[str, tuple[str, ...]] = {
     "experiment": ("state", "goal", "metrics"),
     "visitors": ("sent", "planned", "simulated", "now", "new", "round", "rounds", "minutes_left"),
     "results": ("badge", "sentence", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "split_ok",
-                "final", "as_of", "next_update_minutes", "updated_now", "test", "goal", "metrics", "rounds",
+                "final", "as_of", "next_update_minutes", "updated_now", "test", "goal", "metrics", "rounds", "outlook",
                 "conversions_over_time", "visitors_over_time"),
     "shipped": ("winner",),
 }
@@ -115,8 +115,10 @@ _SIDE = ("visitors", "conversions", "rate", "total", "per_visitor")
 _side = lambda v: _pick(v, _SIDE)  # noqa: E731
 NESTED = {
     "now": _side, "new": _side,
-    "metrics": _list_of(("label", "kind", "role", "better", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high", "state", "reading"),
-                        {"now": _side, "new": _side}),
+    "metrics": _list_of(("label", "kind", "role", "better", "unit", "now", "new", "chance_to_win", "lift", "lift_low", "lift_high",
+                         "state", "reading", "money"),
+                        {"now": _side, "new": _side, "money": lambda v: _pick(v, ("unit", "per_visitor", "per_1000", "per_month", "text"))}),
+    "outlook": lambda v: _pick(v, ("text", "towards", "visitors", "minutes")),
     # a visitors card says how many rounds (a number); a results card says how far they got (an object)
     "rounds": lambda r: r if isinstance(r, int) else _pick(r, ("sent", "total", "next_in_minutes")),
     "conversions_over_time": _list_of(("at", "now", "new")),

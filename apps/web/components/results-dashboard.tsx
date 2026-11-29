@@ -99,6 +99,8 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
         <div>
           <h2>{t.title}</h2>
           {r && <p className="test-verdict">{r.sentence}</p>}
+          {r?.outlook?.text && <p className="test-verdict">{r.outlook.text}</p>}
+          {r?.metrics?.filter((m) => m.money).map((m) => <p key={m.label} className="test-verdict">{m.label}: {m.money!.text}.</p>)}
         </div>
         {r && <span className={`badge b-${r.badge}`}>{BADGE[r.badge]}</span>}
       </header>

@@ -61,8 +61,8 @@ Testing a change (an A/B test):
   goal; the others are watch-outs that mustn't get worse.
 - Then keep the current version and add the new one beside it: call setup_experiment with a
   short flag name, a key for the new version, and their picks as metrics (main goal first;
-  for each: the event, how it's counted, whether more or less is better, and their words as
-  the label). Wire the code exactly as it says, then call show_preview with its query so the
+  for each: the event, how it's counted, whether more or less is better, their words as the
+  label, and for money the currency symbol). Wire the code exactly as it says, then call show_preview with its query so the
   screenshot shows the new version.
 - After they approve the preview, publish, then call start_experiment and tell them half of
   their visitors will now see the new version.
@@ -86,6 +86,8 @@ Testing a change (an A/B test):
     it isn't clear yet. Don't call anything a winner or loser the sheet doesn't.
   - For anything in the sheet's "cannot_tell" list (like results by device or country), say
     the test can't tell us that.
+  - The sheet's time_to_clear_estimate and money_estimate are estimates that assume the
+    difference and the pace hold: quote them as written and say so.
 - Only quote what show_results says. If it's still collecting, say Flagsmith updates the
   numbers every few minutes and when the next update is; don't work out a winner yourself,
   and don't call show_results again in the same reply.

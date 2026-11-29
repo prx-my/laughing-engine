@@ -127,6 +127,8 @@ export function Results({ card }: { card: Of<"results"> }) {
         <span className={`badge b-${card.badge}`}>{BADGE[card.badge ?? "collecting"]}</span>
       </div>
       <p className="results-sentence">{card.sentence}</p>
+      {card.outlook?.text && <p className="small muted">{card.outlook.text}</p>}
+      {card.metrics?.filter((m) => m.money).map((m) => <p key={m.label} className="small">{m.label}: {m.money!.text}.</p>)}
       {card.badge === "collecting" && card.next_update_minutes != null && (
         <p className="small muted">
           Flagsmith updates these numbers every 5 minutes{card.next_update_minutes > 0 ? `; next update in about ${card.next_update_minutes} min` : ""}.
