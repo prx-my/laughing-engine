@@ -85,11 +85,20 @@
 
 .twig-home-content h1 { margin: 0; font: 400 clamp(3.15rem, 6.4vw, 7rem)/1 var(--twig-display); }
 
+.twig-login-header {
+  --arrival: 180ms;
+  --departure: 80ms;
+  position: absolute;
+  z-index: 1;
+  top: clamp(20px, 3.5svh, 42px);
+  left: var(--twig-hero-gutter);
+}
+
 .twig-login {
   display: grid;
   place-items: center;
   min-height: calc(var(--twig-login-height) * 2 / 3);
-  padding: calc(32px + 2.6svh) 24px 32px;
+  padding: clamp(76px, 10svh, 96px) 24px 32px;
   text-align: center;
   color: #38251a;
 }
@@ -320,6 +329,15 @@
 .twig-home-link { gap: 0.9em; color: #382316; text-shadow: 0 0 8px #fff3dd; }
 .twig-home-link:focus-visible { outline-color: #805333; }
 
+.twig-login-back {
+  color: #634a37;
+  transition: color 180ms ease;
+}
+
+.twig-login-back span { color: #8c6342; }
+.twig-login-back:hover { color: #38251a; }
+.twig-login-back:focus-visible { outline-color: #38251a; }
+
 html:has(.twig-workflow, .twig-legal) { scrollbar-gutter: stable both-edges; }
 
 .twig-workflow {
@@ -412,5 +430,5 @@ html:has(.twig-workflow, .twig-legal) { scrollbar-gutter: stable both-edges; }
   .twig-title-sweep, .twig-arrive, .twig-scene[data-leaving] :is(.twig-title-sweep, .twig-arrive) { animation: none; }
   .twig-title-ink { mask-image: none; }
   .twig-title-halo { display: none; }
-  .twig-action, .twig-header-action, .ivory-fog-home-fallback, .ivory-fog-login-fallback { transition: none; }
+  .twig-action, .twig-header-action, .twig-login-back, .ivory-fog-home-fallback, .ivory-fog-login-fallback { transition: none; }
 }

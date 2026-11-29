@@ -10,7 +10,9 @@ import { ChevronLeft, Plus } from "./icons";
 
 const STATUS: Record<string, string> = { previewing: "preview ready", published: "live", merged: "on the real site" };
 
-function ProjectList({ projects, project, chat, results = false }: { projects: Project[]; project: string; chat: string; results?: boolean }) {
+function ProjectList({ projects, project, chat, results = false }: { projects: Project[] | null | undefined; project: string; chat: string; results?: boolean }) {
+  if (projects === undefined) return <p className="rail-who" role="status">Loading projects…</p>;
+  if (projects === null) return <p className="rail-who" role="status">Couldn’t load projects.</p>;
   if (!projects.length) return <p className="rail-who">No projects yet.</p>;
   return (
     <ul className="rail-list">
@@ -62,22 +64,31 @@ function WorkspaceBrand({ folded = false }: { folded?: boolean }) {
   );
 }
 
+type RailProps = {
+  project?: string;
+  chat?: string;
+  results?: boolean;
+  initialProjects?: Project[];
+  initialAccount?: { email?: string; whatsapp?: WhatsAppStatus };
+};
+
 /** `project` / `chat` (chat id) mark where we are. */
-export function Rail({ project = "", chat = "", results = false }: { project?: string; chat?: string; results?: boolean }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [me, setMe] = useState<Me | null>(null);
+export function Rail({ project = "", chat = "", results = false, initialProjects, initialAccount }: RailProps) {
+  const [projects, setProjects] = useState<Project[] | null | undefined>(initialProjects);
+  const [email, setEmail] = useState(initialAccount?.email);
   const [gh, setGh] = useState<GitHubStatus | null>(null);
-  const [wa, setWa] = useState<WhatsAppStatus | null>(null);
+  const [wa, setWa] = useState(initialAccount?.whatsapp);
   const [folded, setFolded] = useState(false);
   const [open, setOpen] = useState(false);
+  const githubLabel = gh?.connected ? `GitHub: @${gh.login}` : gh ? "Connect GitHub" : "Connections";
 
   const loadProjects = useCallback(() => {
-    api<Project[]>("/api/projects").then(setProjects).catch(() => {});
+    api<Project[]>("/api/projects").then(setProjects).catch(() => setProjects(current => current ?? null));
   }, []);
 
   useEffect(() => {
     loadProjects();
-    api<Me>("/api/me").then(setMe).catch(() => {});
+    if (!initialAccount?.email) api<Me>("/api/me").then(me => setEmail(me.email)).catch(() => {});
     api<GitHubStatus>("/api/github").then(setGh).catch(() => {});
     const loadWa = () => api<WhatsAppStatus>("/api/whatsapp").then(setWa).catch(() => {});
     loadWa();
@@ -87,7 +98,7 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
       window.removeEventListener("le:chats", loadProjects);
       window.removeEventListener("le:whatsapp", loadWa);
     };
-  }, [loadProjects]);
+  }, [initialAccount?.email, loadProjects]);
 
   return (
     <>
@@ -107,13 +118,13 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
           </nav>
         )}
         <div className="rail-foot">
-          <Link href="/connect" className="rail-link" title={folded ? "Connections" : undefined}>
-            {folded ? "⌁" : gh?.connected ? `GitHub: @${gh.login}` : "Connect GitHub"}
+          <Link href="/connect" className="rail-link rail-github" title={folded ? "Connections" : githubLabel}>
+            {folded ? "⌁" : githubLabel}
           </Link>
           {!folded && wa?.configured && (
             <Link href="/connect" className="rail-link">{wa.connected ? `WhatsApp: ${wa.phone}` : "Connect WhatsApp"}</Link>
           )}
-          {!folded && me && <span className="rail-who" title={me.email}>{me.email}</span>}
+          {!folded && email && <span className="rail-who" title={email}>{email}</span>}
           <a href="/auth/logout" className="rail-link" title={folded ? "Sign out" : undefined}>
             {folded ? "↩" : "Sign out"}
           </a>
@@ -133,7 +144,7 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
           <div className="topbar-panel scroll-slim">
             <ProjectList projects={projects} project={project} chat={chat} results={results} />
             <div className="rail-foot">
-              {me && <span className="rail-who" title={me.email}>{me.email}</span>}
+              {email && <span className="rail-who" title={email}>{email}</span>}
               <a href="/auth/logout" className="rail-link">Sign out</a>
             </div>
           </div>

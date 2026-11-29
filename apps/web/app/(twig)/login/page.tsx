@@ -9,6 +9,11 @@ export const metadata: Metadata = { title: "Sign in · Twig" };
 export default function LoginPage() {
   return (
     <>
+      <header className="twig-login-header twig-arrive">
+        <TwigLink href="/" className="twig-home-link twig-login-back">
+          <span aria-hidden="true">←</span> Back
+        </TwigLink>
+      </header>
       <main className="twig-login" aria-labelledby="twig-login-title">
         <div>
           <TwigTitle

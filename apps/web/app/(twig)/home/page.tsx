@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NewChat } from "@/components/chat";
 import { Rail } from "@/components/rail";
-import { fetchProjects } from "@/lib/server";
+import { fetchProjects, fetchRailAccount } from "@/lib/server";
 import { TwigBrand, TwigLink } from "../../twig-shell";
 
 export const metadata: Metadata = { title: "Home · Twig" };
@@ -12,13 +12,14 @@ export const instant = false;
 export default async function TwigHome() {
   const session = await cookies();
   if (session.has("le_session")) {
-    const projects = await fetchProjects(session.toString());
+    const cookie = session.toString();
+    const [projects, account] = await Promise.all([fetchProjects(cookie), fetchRailAccount(cookie)]);
     if (!projects) redirect("/auth/logout");
     const project = projects[0];
 
     return (
-      <div className="app twig-workspace">
-        <Rail project={project?.slug} />
+      <div className="app twig-workspace twig-workspace-arrival">
+        <Rail project={project?.slug} initialProjects={projects} initialAccount={account} />
         {project ? <NewChat project={project.slug} /> : (
           <main className="main">
             <div className="pagebar"><span className="muted">Home</span></div>

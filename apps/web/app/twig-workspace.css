@@ -20,6 +20,19 @@
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .twig-workspace-arrival :is(.rail, .topbar, .pagebar, .center > .greeting, .composer, .suggestions > li, .page > *) {
+    animation: twig-arrive 900ms cubic-bezier(0.17, 0.68, 0.21, 1) var(--arrival, 0ms) backwards;
+  }
+
+  .twig-workspace-arrival .pagebar { --arrival: 70ms; }
+  .twig-workspace-arrival .greeting { --arrival: 150ms; }
+  .twig-workspace-arrival :is(.composer, .page > :not(.greeting)) { --arrival: 240ms; }
+  .twig-workspace-arrival .suggestions > li { --arrival: 330ms; }
+  .twig-workspace-arrival .suggestions > li:nth-child(2) { --arrival: 390ms; }
+  .twig-workspace-arrival .suggestions > li:nth-child(3) { --arrival: 450ms; }
+}
+
 .twig-workspace :is(.rail, .pagebar, .topbar, .topbar-panel, .stages, .stage-panel, .rail-list.chats, .connect-list, .connect-item) {
   border: 0;
 }
@@ -100,6 +113,7 @@
 .twig-workspace .proj-new { opacity: 0.72; }
 .twig-workspace .chat-status { padding-top: 0.12rem; }
 .twig-workspace .rail-foot { padding-bottom: 0.15rem; }
+.twig-workspace .rail-github { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .twig-workspace .rail-who { margin-block: 0.4rem; }
 
 .twig-workspace .pagebar {

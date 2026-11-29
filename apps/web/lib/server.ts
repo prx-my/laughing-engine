@@ -1,4 +1,4 @@
-import type { Project, PublicProject } from "./api";
+import type { Me, Project, PublicProject, WhatsAppStatus } from "./api";
 
 const API = process.env.API_URL ?? "http://127.0.0.1:8000";
 
@@ -23,4 +23,21 @@ export async function fetchProjects(cookie: string): Promise<Project[] | null> {
   if (res.status === 401) return null;
   if (!res.ok) throw new Error(`projects: ${res.status}`);
   return res.json();
+}
+
+export async function fetchRailAccount(cookie: string) {
+  async function read<T>(path: "/api/me" | "/api/whatsapp"): Promise<T | undefined> {
+    try {
+      const res = await fetch(`${API}${path}`, { headers: { cookie }, cache: "no-store" });
+      if (res.ok) return await res.json();
+    } catch {
+      // The sidebar can retry either status after hydration.
+    }
+  }
+
+  const [me, whatsapp] = await Promise.all([
+    read<Me>("/api/me"),
+    read<WhatsAppStatus>("/api/whatsapp"),
+  ]);
+  return { email: me?.email, whatsapp };
 }
