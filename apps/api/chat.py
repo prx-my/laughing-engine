@@ -11,6 +11,7 @@ import asyncio
 import json
 import re
 import secrets
+import sys
 from pathlib import Path
 
 import httpx
@@ -19,6 +20,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import present
+import report
 import workspace as ws
 from db import DB
 from github import GitHub, NotConnected
@@ -32,7 +34,7 @@ CHAT_ID = re.compile(r"^[0-9a-f]{8}$")
 OUR_TOOLS = {
     "show_preview": "preview", "publish": "live",
     "setup_experiment": "experiment", "start_experiment": "experiment",
-    "simulate_visitors": "visitors", "show_results": "results", "explain_results": "results", "ship_winner": "shipped",
+    "simulate_visitors": "visitors", "show_results": "results", "explain_results": "results", "ship_winner": "shipped", "send_report": "report",
 }
 
 
@@ -331,6 +333,27 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         if not path:
             raise HTTPException(404, "no such screenshot")
         return FileResponse(path, media_type="image/png", headers={"cache-control": "private, max-age=31536000, immutable"})
+
+    @router.get("/chats/{chat_id}/report.pdf")
+    async def report_pdf(chat_id: str, user: dict = Depends(current_user)) -> FileResponse:
+        """The test's results as a PDF, built from the same numbers the person sees."""
+        chat = chat_or_404(chat_id)
+        shown = present.experiment(experiments.experiment_card(chat_id)) if experiments else None
+        if not shown:
+            raise HTTPException(404, "This chat has no test yet")
+        project = db.project(chat["project"])
+        folder = settings.data_dir / "reports"
+        folder.mkdir(parents=True, exist_ok=True)
+        page, out = folder / f"{chat_id}.html", folder / f"{chat_id}.pdf"
+        page.write_text(report.build_html(chat.get("title") or "Test", project["title"], shown), encoding="utf-8")
+        try:
+            await ws.run([sys.executable, str(Path(report.__file__)), str(page), str(out)], timeout=120)
+        except ws.WorkspaceError as err:
+            print(f"report for {chat_id} failed: {err!r}")
+            raise HTTPException(502, "The report couldn't be made right now. Try again in a minute.")
+        name = re.sub(r"[^a-z0-9-]+", "-", (chat.get("title") or "test").lower()).strip("-")[:60] or "test"
+        return FileResponse(out, media_type="application/pdf", filename=f"{name}-results.pdf",
+                            headers={"cache-control": "no-store"})
 
     @router.get("/chats/{chat_id}/live")
     async def live(chat_id: str, user: dict = Depends(current_user)) -> dict:

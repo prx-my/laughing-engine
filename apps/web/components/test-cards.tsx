@@ -170,3 +170,16 @@ export function Shipped({ card }: { card: Of<"shipped"> }) {
     </div>
   );
 }
+
+// The test's results as a PDF, made fresh when opened (send_report).
+export function Report({ card }: { card: Of<"report"> }) {
+  if (card.status === "running" || card.status === "pending") return <Pending text="Making the report" />;
+  if (card.error || !card.url) return <Failed text={card.error ?? "The report couldn't be made this time."} />;
+  return (
+    <div className="card test">
+      <p className="label">Report</p>
+      <p>{card.title ?? "Test results"}, as a PDF you can download or send on.</p>
+      <div className="chips"><a className="btn" href={card.url} download>Download the report</a></div>
+    </div>
+  );
+}

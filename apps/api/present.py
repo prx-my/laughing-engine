@@ -56,6 +56,7 @@ CARD_FIELDS: dict[str, tuple[str, ...]] = {
                 "final", "as_of", "next_update_minutes", "updated_now", "test", "goal", "metrics", "rounds", "outlook",
                 "conversions_over_time", "visitors_over_time"),
     "shipped": ("winner",),
+    "report": ("url", "title"),
 }
 CARD_FAILED = {
     "preview": "The screenshots didn't come through this time.",
@@ -64,6 +65,7 @@ CARD_FAILED = {
     "visitors": "The visitors couldn't be sent this time.",
     "results": "The latest numbers couldn't be fetched this time.",
     "shipped": "The test couldn't be finished this time.",
+    "report": "The report couldn't be made this time.",
 }
 
 

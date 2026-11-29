@@ -546,6 +546,13 @@ class ExperimentTools:
         # the latest numbers without waiting; if a recalculation is due but events are still settling, wait for it
         return await self.latest(chat_id, wait_to_settle=False) or await self.latest(chat_id, wait_to_settle=True)
 
+    async def send_report(self, chat_id: str, args: dict) -> dict:
+        """A PDF of the test's results for the person to download (made when they open it, so it's current)."""
+        chat, _ = self._chat(chat_id)
+        if not self.db.experiment(chat_id):
+            raise ValueError("there's no test in this chat yet, so there's nothing to report")
+        return {"kind": "report", "url": f"/api/chats/{chat_id}/report.pdf", "title": f"{chat.get('title') or 'Test'}: results"}
+
     async def ship_winner(self, chat_id: str, args: dict) -> dict:
         chat, project = self._chat(chat_id)
         fs = self._need()
@@ -619,6 +626,11 @@ class ExperimentTools:
               "can't tell. Quote only numbers from it, as written; never work numbers out yourself.",
               {"type": "object", "properties": {"question": {"type": "string", "description": "What they asked, in their words."}}},
               self.explain_results),
+            T("send_report",
+              "Make a PDF report of this test's results (verdict, every metric, the chance over time, estimates, what it "
+              "can't tell) for the person to download or share. Use when they ask for a report, a PDF or something to send on.",
+              {"type": "object", "properties": {}},
+              self.send_report),
             T("ship_winner",
               "Finish the test and send the winning version to every visitor. Only when the person clearly says to.",
               {"type": "object", "properties": {"winner": {"type": "string", "enum": ["new", "current"]}}, "required": ["winner"]},

@@ -14,7 +14,8 @@ export type Card =
       round?: number; rounds?: number; minutes_left?: number; error?: string }
   | ({ kind: "results"; status: string; error?: string; goal?: string; updated_now?: boolean; next_update_minutes?: number;
       rounds?: Rounds | null } & Partial<Results>)
-  | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string };
+  | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string }
+  | { kind: "report"; status: string; url?: string; title?: string; error?: string };
 export type Tally = { visitors: number; conversions: number };
 // What a test counts, in the person's words: the main goal first, then watch-outs.
 export type MetricName = { label: string; role: "goal" | "watch"; kind?: "occurrence" | "count" | "sum" | "mean"; better?: "more" | "less" };

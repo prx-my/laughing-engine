@@ -236,3 +236,26 @@ def test_money_only_for_totals_with_a_currency():
     assert out["per_1000"] == 500 and out["per_month"] == round(0.5 * 20 * 60 * 24 * 30)
     assert out["text"].startswith("$500 per 1,000 visitors")
     assert money({**m, "unit": None}, two) is None and money({**m, "kind": "occurrence"}, two) is None
+
+
+# ---------------------------------------------------------------- the report
+
+import report  # noqa: E402
+
+
+def test_the_report_shows_what_the_cards_show_and_no_keys():
+    s = summarize(two_metrics(-0.4, 0.2), "short", METRICS)
+    shown = present.experiment({"event": "signup_completed", "status": "running", "updated_at": "now", "flag": "secret_flag",
+                                "results": s, "metrics": METRICS, "history": [snapshot(s), {**snapshot(s), "at": "2026-11-29T10:10:00Z"}]})
+    page = report.build_html("Shorter form", "signup-demo", shown)
+    assert "secret_flag" not in page and "signup_completed" not in page and "metric_id" not in page
+    assert "Signups (main goal)" in page and "Money spent" in page and "+100%" in page and "Clearly better" in page
+    assert "<svg" in page and "can't tell" in page
+
+
+def test_send_report_gives_a_download_card():
+    db = FakeDB()
+    db.chat = lambda _: {"id": "c1", "title": "Shorter form", "project": "p", "directory": "."}
+    card = asyncio.run(ExperimentTools(db, fs=None).send_report("c1", {}))
+    assert card == {"kind": "report", "url": "/api/chats/c1/report.pdf", "title": "Shorter form: results"}
+    assert present.card("report", "completed", {**card, "extra": "x"}) == {"kind": "report", "status": "completed", **{k: card[k] for k in ("url", "title")}}

@@ -7,7 +7,7 @@ import { Live, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
 import { StageRail } from "./stage-rail";
-import { Experiment, Results, Shipped, Visitors } from "./test-cards";
+import { Experiment, Results, Shipped, Visitors, Report } from "./test-cards";
 import { Question } from "./question";
 
 // A chat is one change request. The conversation lives in its opencode session (the API reads
@@ -295,6 +295,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     ) : c.kind === "results" ? (
       // the newest results card follows the server's latest numbers; older ones stay as they were said
       <Results key={i} card={m.id === lastResults && chat.experiment?.results ? { ...c, ...chat.experiment.results } : c} />
+    ) : c.kind === "report" ? (
+      <Report key={i} card={c} />
     ) : (
       <Shipped key={i} card={c} />
     );
