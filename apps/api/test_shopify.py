@@ -187,7 +187,7 @@ def test_tests_preview_then_publish_through_the_embed(env, tmp_path):
     assert client.get("/api/shopify/preview/forged").status_code == 404
 
     out = asyncio.run(shop.publish(chat, project, "Red headline"))
-    assert out["kind"] == "live" and out["files"] == ["twigs/demo__cta/new.css", "twigs/demo__cta/track.js"]
+    assert out["kind"] == "live" and out["site"] == "shopify" and out["files"] == ["twigs/demo__cta/new.css", "twigs/demo__cta/track.js"]
     assert json.loads(fake.metafield) == {"env": "env-key", "files": feed.json()["files"]}
     assert fake.theme_writes == 0
 

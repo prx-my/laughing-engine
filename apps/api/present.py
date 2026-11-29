@@ -49,7 +49,7 @@ def _status(value) -> str | None:
 # Every field the browser may get, per card kind. Anything else a tool returns stays here.
 CARD_FIELDS: dict[str, tuple[str, ...]] = {
     "preview": ("n", "path", "summary", "shots", "preview_url"),
-    "live": ("live_url", "state", "github_url", "pushed"),
+    "live": ("live_url", "state", "github_url", "pushed", "site"),
     "merged": ("pr_url", "site_url"),
     "experiment": ("state", "goal", "metrics"),
     "visitors": ("sent", "planned", "simulated", "now", "new", "round", "rounds", "minutes_left"),

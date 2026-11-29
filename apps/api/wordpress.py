@@ -176,7 +176,7 @@ class WordPress:
             return {"error": "There are no changes to publish yet.", "plain": True}
         body = await self._call(site, "POST", "publish", self._key(user, site), json={"files": self._payload(folder, names)})
         await sites.record(folder, message)
-        return {"kind": "live", "live_url": body.get("live_url") or site, "state": "ready", "files": names}
+        return {"kind": "live", "site": "wordpress", "live_url": body.get("live_url") or site, "state": "ready", "files": names}
 
 
 # ---------------------------------------------------------------- routes

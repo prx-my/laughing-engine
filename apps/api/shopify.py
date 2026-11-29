@@ -368,7 +368,7 @@ class Shopify:
             env = self.db.flagsmith_env(project["slug"]) or {}
             await self.save_config(user, shop, owner, {"env": env.get("environment_key") or config.get("env"), "files": files})
         await sites.record(folder, message)
-        return {"kind": "live", "live_url": f"https://{shop}/", "state": "ready", "files": names}
+        return {"kind": "live", "site": "shopify", "live_url": f"https://{shop}/", "state": "ready", "files": names}
 
 
 def forget_shop(db: DB, shop: str) -> None:

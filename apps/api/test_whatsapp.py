@@ -344,6 +344,18 @@ def test_approve_sends_the_same_message_as_the_web_and_relays_the_live_link(conv
     assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["merge", "start", "new"]  # next: the real site, or the A/B test
 
 
+def test_a_store_publish_is_already_on_the_real_site(convo, db, sent):
+    linked(db)
+    convo.chats.turn = [PREVIEW]
+    run(convo, Message("whatsapp", PHONE, "change the button"))
+    convo.chats.turn = [{"type": "assistant", "content": [
+        tool("publish", {"kind": "live", "site": "shopify", "live_url": "https://demo.myshopify.com/", "state": "ready"}),
+        {"type": "text", "text": "It's on your store."}]}]
+    run(convo, Message("whatsapp", PHONE, "Looks good, publish", button="approve"))
+    assert body(sent[-1]) == "It's on your store.\n\nOn your real site: https://demo.myshopify.com/"
+    assert [b["reply"]["id"] for b in sent[-1]["interactive"]["action"]["buttons"]] == ["start", "new"]  # nothing to merge
+
+
 def test_follow_up_text_continues_the_same_chat(convo, db, sent):
     linked(db)
     convo.chats.turn = [PREVIEW]
