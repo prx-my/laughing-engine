@@ -80,7 +80,7 @@ class Conversation:
                 await self.send(msg.user, f"On it, working on {project['title']}. I'll send a preview here.")
                 chat = await self.chats.start(project, user, text)
                 self.db.set_current_chat(msg.channel, msg.user, chat["id"])
-                await self.send(msg.user, f"Follow along in the app: {self.app_url}/p/{project['slug']}/{chat_slug(chat)}")
+                await self.send(msg.user, f"Follow along in the app: {self.app_url}/home/{project['slug']}/{chat_slug(chat)}")
         except HTTPException as err:
             await self.send(msg.user, f"That didn't work: {err.detail}")
             return
@@ -158,7 +158,7 @@ class Conversation:
         if len(fields) != 1 or fields[0].get("type") in ("multiselect", "array"):  # several parts or several picks: the app does it better
             project = self.db.project(chat["project"])
             await self.send(to, f"The assistant has a question with several parts. Answer it here: "
-                                f"{self.app_url}/p/{project['slug']}/{chat_slug(chat)}")
+                                f"{self.app_url}/home/{project['slug']}/{chat_slug(chat)}")
             return
         f = fields[0]
         options = f.get("options") or []

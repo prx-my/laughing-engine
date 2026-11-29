@@ -34,12 +34,12 @@ export function RepoPicker() {
   }, [repos, q]);
 
   async function add(repo: Repo) {
-    if (repo.project) return router.push(`/p/${repo.project}`);
+    if (repo.project) return router.push(`/home/${repo.project}`);
     setAdding(repo.full_name);
     setErr("");
     try {
       const { slug } = await api<{ slug: string }>("/api/projects", { method: "POST", body: JSON.stringify({ repo: repo.full_name }) });
-      router.push(`/p/${slug}`);
+      router.push(`/home/${slug}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not add that repo.");
       setAdding(null);

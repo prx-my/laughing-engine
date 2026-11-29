@@ -19,23 +19,23 @@ function ProjectList({ projects, project, chat, results = false }: { projects: P
         return (
           <li key={p.slug} className="proj">
             <div className="proj-row">
-              <Link href={`/p/${p.slug}`} className="rail-item" aria-current={open && !chat && !results ? "page" : undefined}>
+              <Link href={`/home/${p.slug}`} className="rail-item" aria-current={open && !chat && !results ? "page" : undefined}>
                 <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
               </Link>
-              <Link href={`/p/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
+              <Link href={`/home/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
             </div>
             {(open || (p.chats?.length ?? 0) > 0) && (
               <ul className="rail-list chats">
                 {open && (
                   <li>
-                    <Link href={`/p/${p.slug}/results`} className="rail-item chat-item rail-results" aria-current={results ? "page" : undefined}>
+                    <Link href={`/home/${p.slug}/results`} className="rail-item chat-item rail-results" aria-current={results ? "page" : undefined}>
                       <span className="rail-title">Results</span>
                     </Link>
                   </li>
                 )}
                 {(p.chats ?? []).map((c) => (
                   <li key={c.id}>
-                    <Link href={`/p/${p.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
+                    <Link href={`/home/${p.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
                       <span className="rail-title">{c.title}</span>
                       {STATUS[c.status] && <span className={`chat-status ${c.status}`}>{STATUS[c.status]}</span>}
                     </Link>

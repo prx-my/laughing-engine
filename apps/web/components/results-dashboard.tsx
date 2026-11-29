@@ -106,7 +106,7 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
       </header>
       {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
       <div className="detail-links no-print">
-        <Link href={`/p/${project}/${t.chat_slug}`}>Open the chat</Link>
+        <Link href={`/home/${project}/${t.chat_slug}`}>Open the chat</Link>
         {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
       </div>
 
@@ -208,7 +208,7 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
           {data && tests.length === 0 && (
             <div className="dash-empty">
               <p>No tests in this project yet. Ask for one in a chat, for example “test a shorter signup form”, and its results appear here.</p>
-              <Link className="btn" href={`/p/${project}`}>Start a change</Link>
+              <Link className="btn" href={`/home/${project}`}>Start a change</Link>
             </div>
           )}
           {tests.length > 0 && (

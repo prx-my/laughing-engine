@@ -321,7 +321,7 @@ def test_first_message_starts_a_chat_and_relays_the_preview(convo, db, sent):
     assert convo.chats.said == ["make the signup button say Start free trial"]
     assert db.current_chat("whatsapp", PHONE)["id"] == "c0ffee00"
     assert body(sent[0]).startswith("On it, working on Signup demo")
-    assert body(sent[1]) == f"Follow along in the app: {APP}/p/demo/make-the-signup-button-say-start-free-trial-c0ffee00"
+    assert body(sent[1]) == f"Follow along in the app: {APP}/home/demo/make-the-signup-button-say-start-free-trial-c0ffee00"
     images = [m for m in sent if m.get("type") == "image"]
     assert [m["image"]["caption"] for m in images] == ["Before", "After: Button says Start free trial"]
     assert sum(1 for m in sent if m.get("upload")) == 2  # screenshots uploaded, never linked publicly

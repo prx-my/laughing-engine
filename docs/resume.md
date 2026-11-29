@@ -22,7 +22,7 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 
 ## Next, in order (before the update above)
 
-1. **Finish the live run** in the chat above: confirm rounds 2–4 arrive and numbers/charts update (`/p/signup-demo/results`), ask results questions in the chat ("how much did signups go up?", "why did form errors change?", "how is it on mobile?") and check the replies pass the number check, then "ship it" and check the agent removes the losing version, previews and publishes. Its preview of the new version was blank: the agent's code waited for Flagsmith before drawing the form. The wiring instruction now says to show the named version at once (commit with this doc); a new test picks it up.
+1. **Finish the live run** in the chat above: confirm rounds 2–4 arrive and numbers/charts update (`/home/signup-demo/results`), ask results questions in the chat ("how much did signups go up?", "why did form errors change?", "how is it on mobile?") and check the replies pass the number check, then "ship it" and check the agent removes the losing version, previews and publishes. Its preview of the new version was blank: the agent's code waited for Flagsmith before drawing the form. The wiring instruction now says to show the named version at once (commit with this doc); a new test picks it up.
 2. **Connect Vercel live:** add `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG` to the VPS `.env` and redeploy; in the Integrations Console set the redirect `https://twig.vertexfold.com/auth/vercel/callback` and Projects (read/write) + Deployments (read). Then Connections → Connect Vercel → check `signup-demo` gets its Vercel project and a chat's live link comes from Vercel.
 3. **Submission:** README setup + Flagsmith usage, demo video.
 4. Not built (README's later layers): "about N more days", money per month, invoice, report over WhatsApp.
@@ -60,3 +60,5 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 - A tool's returned field named `status` overwrites the card's own status — use other names.
 - An empty update in `db.update_chat` once broke sending; there's a test for it now.
 - Next gzip holds back event streams (`compress: false`); Cloudflare caches dev CSS unless sent `no-store`.
+
+- **Addresses:** project pages live under `/home/<project>` (chats `/home/<project>/<chat>`, results `/home/<project>/results`); old `/p/...` links redirect there.

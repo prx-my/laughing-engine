@@ -167,7 +167,7 @@ function ShopifyRow() {
     setBusy(true);
     const made = await api<{ slug: string }>(`/api/shopify/${store}/project`, { method: "POST" }).catch(() => null);
     setBusy(false);
-    if (made) router.push(`/p/${made.slug}`);
+    if (made) router.push(`/home/${made.slug}`);
   }
 
   async function disconnect(store: string) {
@@ -200,7 +200,7 @@ function ShopifyRow() {
         <div key={s.shop} className="connect-store">
           <span><span className="connect-state on">Connected</span> {s.shop}</span>
           <div className="connect-actions-row">
-            <button type="button" className="btn" onClick={() => (s.project ? router.push(`/p/${s.project}`) : void makeProject(s.shop))} disabled={busy}>Open</button>
+            <button type="button" className="btn" onClick={() => (s.project ? router.push(`/home/${s.project}`) : void makeProject(s.shop))} disabled={busy}>Open</button>
             <button type="button" className="chip" onClick={() => void disconnect(s.shop)} disabled={busy}>Disconnect</button>
           </div>
           {/* only stores that ask visitors for a password need this (development stores always do) */}
@@ -258,7 +258,7 @@ function WordPressRow() {
         <div key={s.site} className="connect-store">
           <span><span className="connect-state on">Connected</span> {s.name || s.site}</span>
           <div className="connect-actions-row">
-            {s.project && <button type="button" className="btn" onClick={() => router.push(`/p/${s.project}`)}>Open</button>}
+            {s.project && <button type="button" className="btn" onClick={() => router.push(`/home/${s.project}`)}>Open</button>}
             <button type="button" className="chip" onClick={() => void disconnect(s.site)} disabled={busy}>Disconnect</button>
           </div>
         </div>

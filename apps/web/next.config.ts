@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
     if (process.env.NODE_ENV === "production") return [];
     return [{ source: "/_next/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }];
   },
+  // Project pages moved from /p/... to /home/...; links already shared (chat links, WhatsApp
+  // messages, bookmarks) still land in the right place.
+  async redirects() {
+    return [{ source: "/p/:path*", destination: "/home/:path*", permanent: true }];
+  },
   async rewrites() {
     return [
       { source: "/auth/:path*", destination: `${API}/auth/:path*` },

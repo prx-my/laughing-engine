@@ -19,7 +19,7 @@ export default async function Home() {
     const projects = await fetchProjects(session.toString());
     if (!projects) redirect("/auth/logout");
     if (!projects.length) redirect("/home");
-    redirect(`/p/${projects[0].slug}`);
+    redirect(`/home/${projects[0].slug}`);
   }
 
   return (

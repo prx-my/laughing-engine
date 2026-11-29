@@ -409,7 +409,7 @@ def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> 
             return back(request, "failed")
         shopify.store_tokens(user["email"], params["shop"], tok)
         slug = project_for_store(settings, db, user["email"], params["shop"])  # one step: connected = ready to use
-        resp = RedirectResponse(f"{base(request)}/p/{slug}", status_code=302)
+        resp = RedirectResponse(f"{base(request)}/home/{slug}", status_code=302)
         resp.delete_cookie(STATE_COOKIE, path="/")
         return resp
 

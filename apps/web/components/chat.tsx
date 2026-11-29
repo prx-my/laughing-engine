@@ -127,7 +127,7 @@ function Composer({ value, onChange, onSend, onStop, busy, sending, placeholder,
   );
 }
 
-/** /p/<project>: start a new change. */
+/** /home/<project>: start a new change. */
 export function NewChat({ project, title }: { project: string; title: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -142,7 +142,7 @@ export function NewChat({ project, title }: { project: string; title: string }) 
     try {
       const { slug } = await api<{ id: string; slug: string }>(`/api/projects/${project}/chats`, { method: "POST", body: JSON.stringify({ text: t }) });
       chatsChanged();
-      router.push(`/p/${project}/${slug}`);
+      router.push(`/home/${project}/${slug}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not start that. Try again.");
       setSending(false);
@@ -171,7 +171,7 @@ export function NewChat({ project, title }: { project: string; title: string }) 
   );
 }
 
-/** /p/<project>/<title-slug>-<id>: one change request. */
+/** /home/<project>/<title-slug>-<id>: one change request. */
 export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const [chat, setChat] = useState<ChatData>(EMPTY);
   const [loaded, setLoaded] = useState(false);
@@ -195,7 +195,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
       if (data.chat && mark !== lastSlug.current) {
         if (lastSlug.current !== null) chatsChanged(); // new title or status: refresh the sidebar
         lastSlug.current = mark;
-        const want = `/p/${project}/${data.chat.slug}`;
+        const want = `/home/${project}/${data.chat.slug}`;
         if (window.location.pathname !== want) window.history.replaceState(null, "", want);
       }
     } catch (e) {

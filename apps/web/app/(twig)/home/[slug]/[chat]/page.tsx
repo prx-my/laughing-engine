@@ -5,8 +5,8 @@ import { Rail } from "@/components/rail";
 // Reads the URL, so it renders per request.
 export const instant = false;
 
-/** One change request: /p/<project>/<title-slug>-<id>. Only the id matters, so a renamed chat's old links still work. */
-export default async function ChatPage({ params }: PageProps<"/p/[slug]/[chat]">) {
+/** One change request: /home/<project>/<title-slug>-<id>. Only the id matters, so a renamed chat's old links still work. */
+export default async function ChatPage({ params }: PageProps<"/home/[slug]/[chat]">) {
   const { slug, chat } = await params;
   const id = /-?([0-9a-f]{8})$/.exec(chat)?.[1];
   if (!id) notFound();

@@ -203,7 +203,7 @@ def build_router(settings: Settings, db: DB, wp: WordPress, current_user) -> API
             return RedirectResponse(f"{base(request)}/connect?wordpress=expired", status_code=302)
         except (SiteError, httpx.HTTPError):
             return RedirectResponse(f"{base(request)}/connect?wordpress=failed", status_code=302)
-        return RedirectResponse(f"{base(request)}/p/{slug}", status_code=302)  # one step: connected = ready to use
+        return RedirectResponse(f"{base(request)}/home/{slug}", status_code=302)  # one step: connected = ready to use
 
     @router.get("/api/wordpress")
     def status(user: dict = Depends(current_user)) -> dict:

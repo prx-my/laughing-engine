@@ -10,7 +10,7 @@ type Navigation = { navigate: (href: string) => boolean };
 const TwigNavigation = createContext<Navigation | null>(null);
 
 function isWorkspace(path: string) {
-  return path === "/home" || path === "/new" || path === "/connect" || path.startsWith("/p/");
+  return path === "/home" || path.startsWith("/home/") || path === "/new" || path === "/connect";
 }
 
 export function TwigLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {

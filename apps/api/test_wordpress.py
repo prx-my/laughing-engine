@@ -56,7 +56,7 @@ def test_connect_lands_in_the_sites_project_and_keeps_the_key_encrypted(env):
     client, db = env
     sign_in(client)
     resp = client.get("/auth/wordpress", params={"site": "https://Bloom.example", "token": "tok"})
-    assert resp.headers["location"] == "http://localhost:3000/p/bloom-example"
+    assert resp.headers["location"] == "http://localhost:3000/home/bloom-example"
     row = db.wordpress_site(ME, SITE)
     assert row and "site-key" not in row["site_key"]
     assert db.project("bloom-example")["repo_url"] == f"wordpress:{SITE}"

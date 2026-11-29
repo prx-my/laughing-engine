@@ -116,7 +116,7 @@ def connect(client, tamper=False):
 
 def test_connect_stores_encrypted_expiring_tokens(env):
     client, db, _, _ = env
-    assert connect(client).headers["location"] == "http://localhost:3000/p/demo"  # one step: straight into the store's project
+    assert connect(client).headers["location"] == "http://localhost:3000/home/demo"  # one step: straight into the store's project
     assert shopify.is_shopify(db.project("demo"))
     store = db.shopify_store(ME, SHOP)
     assert "shpat-1" not in store["access_token"] and store["refresh_expires_at"]
