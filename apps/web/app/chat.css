@@ -174,7 +174,6 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .chat-item[aria-current="page"] .rail-title, .chat-item:hover .rail-title { color: var(--ink); }
 .chat-status { font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted); }
 .chat-status.published { color: var(--fresh); }
-.crumbs span { margin: 0 var(--space-1); }
 
 /* tool steps, folded away: the person sees the conversation and the cards */
 /* what the agent did this turn: one quiet line that opens to the steps */

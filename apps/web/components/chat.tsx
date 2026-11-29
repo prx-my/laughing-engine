@@ -326,7 +326,6 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     <>
     <main className="main">
       <div className="pagebar">
-        <span className="muted crumbs">{meta ? <>{meta.project_title} <span aria-hidden>/</span> {meta.title}</> : " "}</span>
         {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
       </div>
       <div className="scroll scroll-slim" ref={box}>
