@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from db import DB
 from settings import Settings
-from vercel import NotConnected as VercelGone, VercelError
+from vercel import NotConnected as VercelGone, VercelError, shown as vercel_shown
 
 AUTHORIZE = "https://github.com/login/oauth/authorize"
 TOKEN = "https://github.com/login/oauth/access_token"
@@ -297,7 +297,7 @@ def build_router(settings: Settings, db: DB, gh: GitHub, current_user, vercel=No
             try:
                 await vercel.ensure_project(user["email"], slug, repo["full_name"])
             except (VercelError, VercelGone, httpx.HTTPError) as err:
-                db.put_state(user["email"], slug, "vercel", {"error": str(err)})
+                db.put_state(user["email"], slug, "vercel", {"error": vercel_shown(err)})
         return {"slug": slug}
 
     return router

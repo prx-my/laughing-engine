@@ -13,6 +13,7 @@ import re
 from fastapi import HTTPException
 
 from channels import Message, whatsapp
+import present
 from chat import Chats, to_message
 from db import DB
 from opencode_client import Opencode
@@ -129,8 +130,7 @@ class Conversation:
                 for req in await self.oc.permission_requests(chat["session_id"]):
                     if req["id"] not in asked:
                         asked.add(req["id"])
-                        what = f"{req.get('action')} {' '.join(req.get('resources') or [])}".strip()
-                        await self.send(to, f"The assistant wants to: {what}. Allow it?",
+                        await self.send(to, f"{present.permission(req)['message']} Allow it?",
                                         buttons=[(f"perm:{req['id']}:once", "Allow"), (f"perm:{req['id']}:reject", "Reject")])
                 raw = await self.oc.messages(chat["session_id"])
                 forms = [f for f in await self.oc.forms(chat["session_id"]) if f["id"] not in asked]
@@ -176,7 +176,7 @@ class Conversation:
     async def deliver(self, to: str, chat: dict, msgs: list[dict], closing: bool = True) -> None:
         """Send the agent's text and cards. closing=False: more is coming (a question), so no next-step buttons."""
         bot = [m for m in msgs if m["who"] == "bot"]
-        text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((f"Something went wrong: {m['error']}" for m in bot if m.get("error")), "")
+        text = "\n\n".join(m["text"] for m in bot if m["text"]) or next((m["error"] for m in bot if m.get("error")), "")
         cards = [c for m in bot for c in m.get("cards", []) if not c.get("error")]  # a failed tool is just text
         last = lambda kind: next((c for c in reversed(cards) if c["kind"] == kind), None)  # noqa: E731
         preview, live, results = last("preview"), last("live"), last("results")
@@ -200,7 +200,7 @@ class Conversation:
             await self.send(to, (text or "What next?")[:1024], buttons=buttons)
         elif text or closing:
             await self.send(to, (text or "Done.")[:4096])
-        if closing and live and not live.get("live_url") and live.get("state") not in ("failed", None) and live.get("branch"):
+        if closing and live and not live.get("live_url") and live.get("state") not in ("failed", None) and live.get("pushed"):
             asyncio.create_task(self.send_link_when_ready(to, chat))
 
     async def send_link_when_ready(self, to: str, chat: dict) -> None:

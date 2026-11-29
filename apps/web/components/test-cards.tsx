@@ -30,7 +30,7 @@ export function Experiment({ card }: { card: Of<"experiment"> }) {
           ? "Half of your visitors now see the new version; the other half keep the current one."
           : "Both versions are in place. Nothing changes for visitors until the test starts."}
       </p>
-      <p className="small muted">Counting: {card.event?.replaceAll("_", " ")}</p>
+      {card.goal && <p className="small muted">Counting: {card.goal}</p>}
     </div>
   );
 }
@@ -73,8 +73,7 @@ function Bars({ now, next }: { now: Side; next: Side }) {
 export function Results({ card }: { card: Of<"results"> }) {
   if (card.status === "running" || card.status === "pending") return <Pending text="Getting the latest numbers from Flagsmith" />;
   if (card.error || !card.now || !card.new) return <Failed text={`Couldn't get the numbers: ${card.error ?? "no results yet"}`} />;
-  // "signup_completed" → "signup completed"; the labels below say "success" around it, never "completed completed"
-  const event = card.event?.replaceAll("_", " ") ?? "success";
+  const event = card.goal ?? "success"; // the server sends the goal as words ("signup completed")
   const range = card.lift_low != null && card.lift_high != null ? `likely between ${signed(card.lift_low)} and ${signed(card.lift_high)}` : "";
   return (
     <div className="card test results">

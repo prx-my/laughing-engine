@@ -187,8 +187,10 @@ body:has(.app) { overflow: hidden; }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .shots.mobile { grid-template-columns: repeat(2, minmax(0, 15rem)); justify-content: start; }
 .shot { display: grid; gap: var(--space-1); text-decoration: none; min-width: 0; }
-.shot img { width: 100%; height: auto; max-height: 26rem; object-fit: cover; object-position: top; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface-hover); }
-.shot:hover img { border-color: var(--ink); }
+.shot > a.label { text-decoration: none; color: inherit; }
+.shot-frame { max-height: 26rem; overflow-y: auto; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface-hover); }
+.shot-frame:hover, .shot-frame:focus-visible { border-color: var(--ink); }
+.shot img { display: block; width: 100%; height: auto; }
 @container (max-width: 32rem) { .shots { grid-template-columns: 1fr; } }
 
 /* live card */

@@ -112,7 +112,7 @@
 .twig-workspace .send { --control: 2.72rem; background: #694431; }
 .twig-workspace .send:hover:not(:disabled) { background: #43291b; }
 .twig-workspace .send:disabled { opacity: 0.42; }
-.twig-workspace :is(.btn, .chip, .tag, .seg, .shot img) { border: 0; }
+.twig-workspace :is(.btn, .chip, .tag, .seg, .shot img, .shot-frame) { border: 0; }
 .twig-workspace :is(.chip, .tag, .seg) { background: var(--surface-hover); }
 .twig-workspace :is(.btn, .chip) { border-radius: 0.75rem; }
 .twig-workspace .card-error { background: rgb(243 213 202 / 0.55); }

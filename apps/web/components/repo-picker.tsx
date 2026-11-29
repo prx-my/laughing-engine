@@ -52,7 +52,7 @@ export function RepoPicker() {
     return (
       <div className="card">
         <p className="label">Step 1</p>
-        <p>Connect GitHub so you can pick a repo. The agent will work on branches in it as you, and nothing reaches your visitors until you approve it.</p>
+        <p>Connect GitHub so you can pick a repo. The agent works in its own copy of it, and nothing reaches your visitors until you approve it.</p>
         <div className="chips">
           <a className="btn" href="/auth/github?next=/new">Connect GitHub</a>
         </div>

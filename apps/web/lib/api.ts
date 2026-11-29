@@ -2,15 +2,16 @@
 
 export type ChatSummary = { id: string; slug: string; title: string; status: string; updated_at: string };
 export type Project = { slug: string; title: string; repo: string; private?: boolean; chats?: ChatSummary[] };
-export type Tool = { name: string; status: "pending" | "running" | "completed" | "error" | string; target: string | null };
+// A step of the agent's work, as the server describes it: a plain label, never a path or command.
+export type Tool = { label: string; status: "pending" | "running" | "completed" | "error" | null };
 type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desktop" | "mobile", string> };
 // Cards are drawn from the agent's calls to our tools (show_preview → preview, publish → live).
 export type Card =
   | { kind: "preview"; status: string; n?: number; path?: string; summary?: string; shots?: Shots; error?: string }
-  | { kind: "live"; status: string; branch?: string; live_url?: string | null; github_url?: string; state?: string; error?: string }
-  | { kind: "experiment"; status: string; state?: "ready" | "running"; flag?: string; variant?: string; event?: string; hypothesis?: string; error?: string }
+  | { kind: "live"; status: string; pushed?: boolean; live_url?: string | null; github_url?: string; state?: string; error?: string }
+  | { kind: "experiment"; status: string; state?: "ready" | "running"; goal?: string; error?: string }
   | { kind: "visitors"; status: string; sent?: number; simulated?: boolean; now?: Tally; new?: Tally; error?: string }
-  | ({ kind: "results"; status: string; error?: string; event?: string; updated_now?: boolean; next_update_minutes?: number } & Partial<Results>)
+  | ({ kind: "results"; status: string; error?: string; goal?: string; updated_now?: boolean; next_update_minutes?: number } & Partial<Results>)
   | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string };
 export type Tally = { visitors: number; conversions: number };
 export type Side = { visitors: number; conversions: number; rate: number | null };
@@ -31,9 +32,7 @@ export type TestRow = {
   chat_id: string;
   chat_slug: string;
   title: string;
-  flag: string;
-  variant: string;
-  event: string;
+  goal: string | null;
   status: "ready" | "running" | "shipped";
   results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[] }) | null;
   live_url: string | null;
@@ -42,7 +41,7 @@ export type TestRow = {
 };
 export type ProjectResults = { project: { slug: string; title: string }; tests: TestRow[]; has_data: boolean };
 export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string };
-export type Permission = { id: string; action: string; resources: string[]; message?: string | null };
+export type Permission = { id: string; message: string };
 export type ChatMeta = {
   id: string;
   slug: string;
@@ -51,7 +50,6 @@ export type ChatMeta = {
   project_title: string;
   status: string;
   live_url: string | null;
-  branch: string | null;
   owner: string;
   can_write: boolean;
 };
@@ -65,9 +63,7 @@ export type QuestionField = {
 };
 export type Question = { id: string; fields: QuestionField[] };
 export type ExperimentState = {
-  flag: string;
-  variant: string;
-  event: string;
+  goal: string | null;
   status: "ready" | "running" | "shipped";
   results: (Results & { next_update_minutes?: number }) | null;
   updated_at: string;

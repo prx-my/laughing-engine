@@ -324,7 +324,7 @@ class Shopify:
         user, shop, folder = chat["user_email"], shop_of(project), Path(chat["directory"])
         names = await self.changed(folder)
         if not names:
-            return {"error": "There are no changes to publish yet."}
+            return {"error": "There are no changes to publish yet.", "plain": True}
         await self._push(user, shop, await self.main_theme(user, shop), folder, names)
         await sites.record(folder, message)
         return {"kind": "live", "live_url": f"https://{shop}/", "state": "ready", "files": names}

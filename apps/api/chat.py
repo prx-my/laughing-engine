@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+import present
 import workspace as ws
 from db import DB
 from github import GitHub, NotConnected
@@ -48,24 +49,25 @@ class PermissionReply(BaseModel):
 
 
 def _tool_card(name: str, state: dict) -> dict | None:
-    """Our own tools come back as cards (opencode names MCP tools <server>_<tool>)."""
+    """Our own tools come back as cards (opencode names MCP tools <server>_<tool>), through present.card."""
     short = name.split("_", 1)[1] if name.startswith("laughing-engine_") else None
     if short not in OUR_TOOLS:
         return None
-    card = {"kind": OUR_TOOLS[short], "status": state.get("status")}
+    out: dict = {}
     for part in state.get("content") or []:
         if part.get("type") == "text":
             try:
-                card.update(json.loads(part["text"]))
+                parsed = json.loads(part["text"])
+                out.update(parsed if isinstance(parsed, dict) else {})
             except ValueError:
-                card["error"] = part["text"][:300]
-    if state.get("status") == "error" and "error" not in card:
-        card["error"] = str(state.get("error") or "the tool failed")[:300]
-    return card
+                out["error"] = "unreadable"
+    return present.card(OUR_TOOLS[short], state.get("status"), out)
 
 
 def to_message(m: dict) -> dict | None:
-    """opencode's message → what the chat shows: who, text, the tools used, and our cards."""
+    """opencode's message → what the chat shows: who, text, plain step labels, and our cards.
+
+    Reasoning parts, tool inputs and opencode's tool names are never sent (see present.py)."""
     kind = m.get("type")
     if kind == "user":
         return {"id": m["id"], "who": "you", "text": m.get("text", "")}
@@ -81,20 +83,13 @@ def to_message(m: dict) -> dict | None:
             if card:
                 cards.append(card)
             else:
-                tools.append({"name": part.get("name"), "status": state.get("status"), "target": _target(state.get("input") or {})})
+                tools.append(present.step(part.get("name") or "", state.get("status")))
     if not text and not tools and not cards:
         return None
     out = {"id": m["id"], "who": "bot", "text": "\n\n".join(text), "tools": tools, "cards": cards}
     if m.get("error"):
-        out["error"] = str(m["error"])[:500]
+        out["error"] = present.MESSAGE_FAILED
     return out
-
-
-def _target(inp: dict) -> str | None:
-    for key in ("path", "filePath", "command", "pattern", "url"):
-        if isinstance(inp.get(key), str):
-            return inp[key]
-    return None
 
 
 def upstream(err: Exception) -> HTTPException:
@@ -228,7 +223,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         return {
             "id": chat["id"], "slug": chat_slug(chat), "title": chat.get("title") or "New change",
             "project": project["slug"], "project_title": project["title"], "status": chat["status"],
-            "live_url": chat.get("live_url"), "branch": chat.get("pushed_branch"),
+            "live_url": chat.get("live_url"),
             "owner": chat["user_email"], "can_write": chat["user_email"] == user["email"],
             "updated_at": chat["updated_at"],
         }
@@ -252,7 +247,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         p = project_or_404(slug, user)
         tests = []
         for c in db.chats(p["slug"], user["email"]):
-            card = experiments.experiment_card(c["id"]) if experiments else None
+            card = present.experiment(experiments.experiment_card(c["id"])) if experiments else None
             if not card:
                 continue
             tests.append({**card, "chat_id": c["id"], "chat_slug": chat_slug(c), "title": c.get("title") or "New change",
@@ -283,7 +278,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         return {
             "chat": chat_card(chat, project, user),
             "messages": [x for x in (to_message(m) for m in raw) if x],
-            "permissions": [{"id": r["id"], "action": r.get("action"), "resources": r.get("resources", []), "message": r.get("message")} for r in perms],
+            "permissions": [present.permission(r) for r in perms],
             # the agent asking the person something, with choices (opencode's question tool)
             "questions": [{"id": f["id"], "fields": [{
                 "key": q["key"], "title": q.get("title"), "description": q.get("description"),
@@ -291,7 +286,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
                 "custom": bool(q.get("custom")), "multiple": q.get("type") == "array",
             } for q in f.get("fields", [])]} for f in forms],
             # this chat's test as last saved (the watcher keeps it fresh and says so over the stream)
-            "experiment": experiments.experiment_card(chat_id) if experiments else None,
+            "experiment": present.experiment(experiments.experiment_card(chat_id)) if experiments else None,
             # working = the last user turn has no idle marker after it
             "busy": bool(last and last.get("type") == "user"),
         }

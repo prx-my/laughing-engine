@@ -32,20 +32,26 @@ function Text({ text }: { text: string }) {
   );
 }
 
-// Paths come back absolute (…\.workspaces\chats\<project>\<chat>\app\page.tsx); show them from the repo root.
-const shortTarget = (t: string | null) =>
-  t ? t.replace(/^.*?[\\/]\.workspaces[\\/](chats[\\/][^\\/]+[\\/])?[^\\/]+[\\/]/, "").replaceAll("\\", "/") : "";
-
+// The agent's steps, as the server labels them ("Looked through your site", "Made a change").
+// Repeats in a row fold into one line; the summary names what was done, latest last.
 function Steps({ tools }: { tools: Tool[] }) {
+  const rows: { label: string; status: Tool["status"]; n: number }[] = [];
+  for (const t of tools) {
+    const last = rows.at(-1);
+    if (last && last.label === t.label) {
+      last.n += 1;
+      if (t.status !== "completed") last.status = t.status;
+    } else rows.push({ label: t.label, status: t.status, n: 1 });
+  }
+  const summary = [...new Set(rows.map((r) => r.label))].join(" · ");
   return (
     <details className="steps-box">
-      <summary>{tools.length === 1 ? "1 step" : `${tools.length} steps`}</summary>
+      <summary>{summary}</summary>
       <ul className="steps">
-        {tools.map((t, i) => (
-          <li key={i} className={`step ${t.status === "error" ? "failed" : t.status}`}>
+        {rows.map((r, i) => (
+          <li key={i} className={`step ${r.status === "error" ? "failed" : r.status ?? ""}`}>
             <span className="dot" aria-hidden />
-            <b>{t.name}</b>
-            <span>{shortTarget(t.target)}</span>
+            <span>{r.label}{r.n > 1 ? ` ×${r.n}` : ""}</span>
           </li>
         ))}
       </ul>
@@ -297,8 +303,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
           {chat.permissions.map((p) => (
             <div key={p.id} className="card">
               <p className="label">The agent is asking</p>
-              <p>{p.message || `Allow ${p.action}?`}</p>
-              {p.resources.length > 0 && <p className="small muted">{p.resources.map(shortTarget).join(", ")}</p>}
+              <p>{p.message}</p>
               {canWrite && (
                 <div className="chips">
                   <button type="button" className="btn" onClick={() => void answer(p.id, "once")}>Allow</button>

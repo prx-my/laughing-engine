@@ -17,7 +17,7 @@ from db import DB
 from github import GitHub, NotConnected
 from settings import Settings
 from sites import NotConnected as SiteNotConnected, SiteError
-from vercel import NotConnected as VercelGone, VercelError
+from vercel import NotConnected as VercelGone, VercelError, shown as vercel_shown
 
 INSTRUCTIONS = """\
 You work for someone who is not technical, through the Twig app. They describe
@@ -254,7 +254,7 @@ class Tools:
             try:
                 out = await site.publish(chat, project, message)
             except SiteNotConnected:
-                return {"error": "The site's connection expired; connect it again on the Connections page."}
+                return {"error": "The site's connection expired; connect it again on the Connections page.", "plain": True}
             except SiteError as err:
                 return {"error": str(err)}
             if out.get("live_url"):
@@ -264,7 +264,7 @@ class Tools:
         try:
             env = await self.gh.git_env(owner)
         except NotConnected:
-            return {"error": "The owner of this chat needs to connect GitHub in the app before it can go live."}
+            return {"error": "The owner of this chat needs to connect GitHub in the app before it can go live.", "plain": True}
         acct = self.db.github_account(owner)
         folder = Path(chat["directory"])
         message = (args.get("message") or chat.get("title") or "Change from Twig").strip()[:200]
@@ -279,7 +279,7 @@ class Tools:
         default = await ws.default_branch(Path(project["directory"]))
         ahead = await ws.git(folder, "rev-list", "--count", f"origin/{default}..HEAD")
         if ahead == "0":
-            return {"error": "There are no changes to publish yet."}
+            return {"error": "There are no changes to publish yet.", "plain": True}
 
         vercel_note = None
         if self._uses_vercel(owner) and repo_full_name(project):
@@ -288,7 +288,7 @@ class Tools:
                 await self.vercel.ensure_project(owner, project["slug"], repo_full_name(project))
             except (VercelError, VercelGone, httpx.HTTPError) as err:
                 # still publish; the live link then comes from what the repo's host reports to GitHub
-                self.db.put_state(owner, project["slug"], "vercel", {"error": str(err)})
+                self.db.put_state(owner, project["slug"], "vercel", {"error": vercel_shown(err)})
                 vercel_note = str(err)
 
         # Keep the short le/<id> branch: hosts build preview addresses from branch names, and

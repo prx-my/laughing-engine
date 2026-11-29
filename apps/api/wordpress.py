@@ -173,7 +173,7 @@ class WordPress:
         user, site, folder = chat["user_email"], site_of(project), Path(chat["directory"])
         names = await self.changed(folder)
         if not names:
-            return {"error": "There are no changes to publish yet."}
+            return {"error": "There are no changes to publish yet.", "plain": True}
         body = await self._call(site, "POST", "publish", self._key(user, site), json={"files": self._payload(folder, names)})
         await sites.record(folder, message)
         return {"kind": "live", "live_url": body.get("live_url") or site, "state": "ready", "files": names}

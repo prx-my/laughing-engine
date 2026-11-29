@@ -23,6 +23,7 @@ from fastapi.responses import RedirectResponse
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from db import DB
+from present import PersonError
 from settings import Settings
 
 API = "https://api.vercel.com"
@@ -37,7 +38,19 @@ class NotConnected(Exception):
 
 
 class VercelError(Exception):
-    """Vercel refused something; the message is fit to show."""
+    """Vercel refused something. Its message is for the log (and the agent), not for the person."""
+
+
+class VercelNeedsAccess(VercelError, PersonError):
+    """Vercel's GitHub app can't see the repo: the person can fix it, so the message is for them."""
+
+
+SETUP_FAILED = "Vercel couldn't set up a project for this repo. Try connecting Vercel again."
+
+
+def shown(err: Exception) -> str:
+    """What the Connections page may say about a Vercel failure."""
+    return str(err) if isinstance(err, PersonError) else SETUP_FAILED
 
 
 def _name(full_name: str) -> str:
@@ -143,7 +156,7 @@ class Vercel:
                 continue  # the name is taken in this account: try a suffix
             low = message.lower()
             if ("github" in low and ("install" in low or "access" in low)) or "repository" in low:
-                raise VercelError(
+                raise VercelNeedsAccess(
                     f"Vercel can't see {full_name} yet. Give Vercel's GitHub app access to it ({GITHUB_APP}), then try again.")
             raise VercelError(f"Vercel said: {message}")
         raise VercelError("Couldn't find a free project name on Vercel")
@@ -270,7 +283,8 @@ def build_router(settings: Settings, db: DB, vercel: Vercel, current_user) -> AP
             try:
                 await vercel.ensure_project(user["email"], p["slug"], full)
             except (VercelError, NotConnected, httpx.HTTPError) as err:
-                db.put_state(user["email"], p["slug"], "vercel", {"error": str(err)})
+                print(f"vercel project for {p['slug']}: {err!r}")
+                db.put_state(user["email"], p["slug"], "vercel", {"error": shown(err)})
         return back(request, next_path, "connected")
 
     @router.get("/api/vercel")

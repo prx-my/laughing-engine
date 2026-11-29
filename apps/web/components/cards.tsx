@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Card } from "@/lib/api";
 
 type PreviewCard = Extract<Card, { kind: "preview" }>;
@@ -16,6 +16,19 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
   onChange: () => void;
 }) {
   const [size, setSize] = useState<"desktop" | "mobile">("mobile"); // a phone shot is readable at card size
+  // Full-page shots are taller than the card: each scrolls in its frame, and both move together
+  // so Now and New version always show the same part of the page.
+  const frames = useRef<(HTMLDivElement | null)[]>([]);
+  const syncing = useRef(false);
+  const follow = (from: number) => {
+    if (syncing.current) return;
+    const a = frames.current[from], b = frames.current[1 - from];
+    if (!a || !b) return;
+    syncing.current = true;
+    const share = a.scrollTop / Math.max(1, a.scrollHeight - a.clientHeight);
+    b.scrollTop = share * (b.scrollHeight - b.clientHeight);
+    requestAnimationFrame(() => { syncing.current = false; });
+  };
 
   if (card.status === "running" || card.status === "pending") {
     return <div className="card"><p className="thinking">Taking screenshots of your site</p></div>;
@@ -35,12 +48,17 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
       </div>
       {card.summary && <figcaption>{card.summary}</figcaption>}
       <div className={`shots ${size}`}>
-        {(["before", "after"] as const).map((side) => (
-          <a key={side} className="shot" href={card.shots![side][size]} target="_blank" rel="noreferrer">
-            <span className="label">{side === "before" ? "Now" : "New version"}</span>
-            {/* eslint-disable-next-line @next/next/no-img-element -- screenshots come from our API, sized by the browser */}
-            <img src={card.shots![side][size]} alt={`${side === "before" ? "Current" : "New"} ${size} screenshot`} loading="lazy" />
-          </a>
+        {(["before", "after"] as const).map((side, i) => (
+          <div key={side} className="shot">
+            <a className="label" href={card.shots![side][size]} target="_blank" rel="noreferrer" title="Open full size">
+              {side === "before" ? "Now" : "New version"} ↗
+            </a>
+            <div className="shot-frame scroll-slim" ref={(el) => { frames.current[i] = el; }} onScroll={() => follow(i)}
+              tabIndex={0} aria-label={`${side === "before" ? "Current" : "New"} ${size} screenshot, scrolls`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- screenshots come from our API, sized by the browser */}
+              <img src={card.shots![side][size]} alt={`${side === "before" ? "Current" : "New"} ${size} screenshot`} loading="lazy" />
+            </div>
+          </div>
         ))}
       </div>
       {latest && canAct && (
@@ -78,7 +96,7 @@ export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null
       ) : card.state === "failed" ? (
         <p className="small">The site&apos;s host couldn&apos;t build this version. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
       ) : card.state === "none" ? (
-        <p className="small">Saved on its own branch. This repo has no preview host connected, so there&apos;s no live link. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
+        <p className="small">Saved as its own version. Your site has no preview host connected, so there&apos;s no live link yet; connect Vercel on the Connections page to get one. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
       ) : (
         <p className="thinking">Building the live preview</p>
       )}

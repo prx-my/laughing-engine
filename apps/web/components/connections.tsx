@@ -29,10 +29,10 @@ export function Connections() {
           <strong>GitHub</strong>
           <span className="connect-note">
             {gh?.connected
-              ? `Connected as @${gh.login}. The agent opens branches in your repos as you.`
+              ? `Connected as @${gh.login}. Changes are saved to your code as you, and only go live when you approve.`
               : gh?.expired
                 ? `@${gh.login}'s access expired. Connect again to keep working.`
-                : "Pick the repos you want to test changes on. The agent works on branches, never on main."}
+                : "Pick the sites you want to improve. The agent works in its own copy; your live site only changes when you approve."}
           </span>
         </div>
         <div className="connect-actions-row">
@@ -296,7 +296,7 @@ function VercelRow() {
             {st && !st.configured
               ? "Vercel isn't set up on this server yet."
               : st?.connected
-                ? `Connected to ${st.account ? `${st.team ? "team " : ""}${st.account}` : "your Vercel account"}. Each repo gets its own Vercel project, and every change gets a live link on it.`
+                ? `Connected to ${st.account ? `${st.team ? "team " : ""}${st.account}` : "your Vercel account"}. Each of your sites gets its own Vercel project, and every change gets its own live link.`
                 : "Connect your Vercel account so each change gets its own live link, built on your Vercel. Repos without it still get screenshots."}
           </span>
         </div>

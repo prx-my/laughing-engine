@@ -10,6 +10,8 @@ import json
 from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Request
+
+from present import PersonError, new_ref
 from fastapi.responses import JSONResponse, Response
 
 PROTOCOL = "2025-06-18"
@@ -62,8 +64,12 @@ def build_router(secret: str, tools: list[Tool]) -> APIRouter:
             try:
                 out = await tool.fn(chat_id, params.get("arguments") or {})
                 return reply(rid, {"content": [{"type": "text", "text": json.dumps(out)}], "isError": bool(out.get("error"))})
-            except Exception as err:  # the agent should see what went wrong and can try again
-                return reply(rid, {"content": [{"type": "text", "text": json.dumps({"error": str(err)[:500]})}], "isError": True})
+            except PersonError as err:  # written for the person: shown as it is
+                return reply(rid, {"content": [{"type": "text", "text": json.dumps({"error": str(err)[:500], "plain": True})}], "isError": True})
+            except Exception as err:  # the agent sees the details and can try again; the person sees a plain sentence + ref
+                ref = new_ref()
+                print(f"tool {tool.name} failed [ref {ref}] in chat {chat_id}: {err!r}")
+                return reply(rid, {"content": [{"type": "text", "text": json.dumps({"error": str(err)[:500], "ref": ref})}], "isError": True})
         return reply(rid, error={"code": -32601, "message": f"method not found: {method}"})
 
     return router

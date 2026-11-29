@@ -207,7 +207,7 @@ export function ResultsDashboard({ project }: { project: string }) {
                     {chosen.results && <span className={`badge b-${chosen.results.badge}`}>{BADGE[chosen.results.badge]}</span>}
                   </div>
                   {chosen.results && <p className="results-sentence">{chosen.results.sentence}</p>}
-                  <RateChart points={rateOverTime(chosen)} event={chosen.event.replaceAll("_", " ")} />
+                  <RateChart points={rateOverTime(chosen)} event={chosen.goal ?? "success"} />
                   <p className="small muted no-print">
                     <Link href={`/p/${project}/${chosen.chat_slug}`}>Open the chat</Link>
                     {chosen.live_url && <> · <a href={chosen.live_url} target="_blank" rel="noreferrer">Live link</a></>}
