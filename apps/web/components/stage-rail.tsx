@@ -28,6 +28,8 @@ export function stagesOf(chat: Chat): Stage[] {
   const results = chat.experiment?.results ?? cards.filter((c): c is Extract<Card, { kind: "results" }> => c.kind === "results" && !c.error).at(-1);
   const shipped = cards.filter((c): c is Extract<Card, { kind: "shipped" }> => c.kind === "shipped" && !c.error).at(-1);
   const test: State = shipped ? "done" : running ? "current" : "todo";
+  const eta = chat.activity?.flagsmith?.eta;
+  const finalAt = eta && !shipped ? new Date(eta.final_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
 
   const building: State = n ? "done" : chat.messages.length ? "current" : "todo";
   const preview: State = lives.length ? "done" : n ? "current" : "todo";
@@ -46,7 +48,8 @@ export function stagesOf(chat: Chat): Stage[] {
     },
     {
       key: "experiment", label: "Test with visitors", state: test,
-      detail: results?.chance_to_win != null ? `New version ${Math.round(results.chance_to_win * 100)}% likely better` : running ? "Running: half your visitors see the new version" : "Half your visitors see the new version",
+      detail: (finalAt ? `Final Flagsmith numbers by ${finalAt}. ` : "") +
+        (results?.chance_to_win != null ? `New version ${Math.round(results.chance_to_win * 100)}% likely better` : running ? "Running: half your visitors see the new version" : "Half your visitors see the new version"),
     },
     { key: "winner", label: "Pick the winner", state: shipped ? "done" : results?.badge === "winner" || results?.badge === "loser" ? "current" : "todo",
       detail: shipped ? (shipped.winner === "new" ? "New version kept for everyone" : "Current version kept") : "Keep the version that does better" },

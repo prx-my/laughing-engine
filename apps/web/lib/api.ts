@@ -93,12 +93,26 @@ export type ExperimentState = {
   results: (Results & { next_update_minutes?: number }) | null;
   updated_at: string;
 };
+// What Twig is doing in the background, live (times are unix seconds). The server writes every word.
+export type ActivitySource = "flagsmith" | "vercel" | "host";
+export type ActivityStatus = {
+  source: ActivitySource;
+  state: "working" | "waiting" | "done" | "failed";
+  headline: string;
+  log: { at: number; text: string }[]; // newest first
+  next: { label: string; at: number }[];
+  progress: { done: number; total: number; label: string } | null;
+  eta: { visitors_in_at?: number; final_at: number; label?: string } | null;
+  started_at?: number | null;
+};
+export type Activity = { flagsmith: ActivityStatus | null; build: ActivityStatus | null };
 export type Chat = {
   chat?: ChatMeta;
   messages: Message[];
   permissions: Permission[];
   questions?: Question[];
   experiment?: ExperimentState | null; // kept fresh by the server, pushed over the event stream
+  activity?: Activity;
   busy: boolean;
 };
 

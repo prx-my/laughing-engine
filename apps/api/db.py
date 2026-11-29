@@ -133,6 +133,15 @@ create table if not exists vercel_accounts (
   account text,                      -- the username or team slug, for showing
   connected_at text not null default (datetime('now'))
 );
+-- what Twig did in the background for a chat (Flagsmith test, the live link's build), in plain words
+create table if not exists activity (
+  id integer primary key autoincrement,
+  chat_id text not null references chats(id) on delete cascade,
+  source text not null,              -- flagsmith | vercel | host
+  at real not null,                  -- unix time
+  text text not null
+);
+create index if not exists activity_by_chat on activity (chat_id, id);
 """
 
 
@@ -462,3 +471,13 @@ class DB:
     def delete_wordpress_site(self, user: str, site: str) -> None:
         with self.connect() as conn:
             conn.execute("delete from wordpress_sites where user_email = ? and site_url = ?", (user, site))
+
+    # background activity, newest last
+    def add_activity(self, chat_id: str, source: str, text: str, at: float) -> None:
+        with self.connect() as conn:
+            conn.execute("insert into activity (chat_id, source, at, text) values (?, ?, ?, ?)", (chat_id, source, at, text))
+
+    def activity(self, chat_id: str, limit: int = 200) -> list[dict]:
+        with self.connect() as conn:
+            rows = conn.execute("select source, at, text from activity where chat_id = ? order by id desc limit ?", (chat_id, limit))
+            return [dict(r) for r in rows][::-1]

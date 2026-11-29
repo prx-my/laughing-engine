@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
+import { ActivityCard } from "./activity";
 import { Live, Merged, Preview } from "./cards";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
@@ -285,6 +286,19 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const mergedSince = chat.messages.slice(lastLiveAt).some((m) => m.cards?.some((c) => c.kind === "merged" && !c.error));
   const lastResults =[...chat.messages].reverse().find((m) => m.cards?.some((c) => c.kind === "results"))?.id;
 
+  // the live status of background work sits under the newest card it belongs to (or at the end, before there is one)
+  const thread = foldSteps(chat.messages);
+  const anchorOf = (kinds: Card["kind"][]) => [...thread].reverse().find((m) => m.cards?.some((c) => kinds.includes(c.kind)))?.id;
+  const testAt = anchorOf(["experiment", "visitors", "results", "shipped"]);
+  const buildAt = anchorOf(["live", "merged"]);
+  const activity = chat.activity;
+  const statusFor = (id: string) => (
+    <>
+      {activity?.build && id === buildAt && <ActivityCard status={activity.build} />}
+      {activity?.flagsmith && id === testAt && <ActivityCard status={activity.flagsmith} />}
+    </>
+  );
+
   const card = (m: Message, c: Card, i: number) =>
     c.kind === "preview" ? (
       <Preview key={i} card={c} latest={m.id === lastPreview && !chat.busy} canAct={canWrite}
@@ -319,7 +333,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
         <div className="thread" aria-live="polite">
           {!loaded && <p className="thinking">Loading</p>}
           {meta && !canWrite && <p className="notice">You&apos;re viewing {meta.owner}&apos;s chat. Only they can reply.</p>}
-          {foldSteps(chat.messages).map((m) =>
+          {thread.map((m) =>
             m.who === "you" ? (
               <p key={m.id} className="you"><Text text={m.text} /></p>
             ) : (
@@ -327,6 +341,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
                 {m.tools && m.tools.length > 0 && <Steps tools={m.tools} />}
                 {(m.text || live[m.id]) && <Markdown text={m.text || live[m.id]} />}
                 {m.cards?.map((c, i) => card(m, c, i))}
+                {statusFor(m.id)}
                 {m.error && <p className="msg-error" role="alert">{m.error}</p>}
                 {m.check && <p className="msg-check" role="note">{m.check}</p>}
               </div>
@@ -335,6 +350,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
           {streaming.map(([id, t]) => (
             <div key={id} className="bot"><Markdown text={t} /></div>
           ))}
+          {activity?.build && !buildAt && <ActivityCard status={activity.build} />}
+          {activity?.flagsmith && !testAt && <ActivityCard status={activity.flagsmith} />}
           {chat.permissions.map((p) => (
             <div key={p.id} className="card">
               <p className="label">The agent is asking</p>

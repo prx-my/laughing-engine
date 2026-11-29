@@ -291,6 +291,8 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             } for q in f.get("fields", [])]} for f in forms],
             # this chat's test as last saved (the watcher keeps it fresh and says so over the stream)
             "experiment": present.experiment(experiments.experiment_card(chat_id)) if experiments else None,
+            # what Twig is doing in the background, live: the Flagsmith test and the live link's build
+            "activity": {"flagsmith": experiments.status(chat_id) if experiments else None, "build": tools.build_status(chat_id)},
             # working = the last user turn has no idle marker after it
             "busy": bool(last and last.get("type") == "user"),
         }

@@ -31,6 +31,7 @@ ROUND_GAP = REFRESH_EVERY + 20  # one round of simulated visitors per recalculat
 KINDS = ("occurrence", "count", "sum", "mean")  # what Flagsmith can count (docs: experimentation/statistics)
 MAX_METRICS = 4
 HISTORY_MAX = 200
+FAILED = "Couldn't"  # how a failed step starts in the activity log
 
 
 def _when(stamp: str | None) -> datetime | None:
@@ -338,6 +339,14 @@ class ExperimentTools:
         self.db, self.fs = db, fs
         self.simulated: dict[str, float] = {}   # chat id → when visitors were last sent
         self.sending: set[str] = set()
+        self.activity = None  # watcher.Activity, set by main: says in the chat what happens in Flagsmith
+
+    def _note(self, chat_id: str, text: str) -> None:
+        if self.activity:
+            try:
+                self.activity.note(chat_id, "flagsmith", text)
+            except Exception as err:  # a note must never break the tool itself
+                print(f"activity note: {err!r}")
 
     def _need(self) -> Flagsmith:
         if not self.fs:
@@ -388,16 +397,26 @@ class ExperimentTools:
         existing = self.db.experiment(chat_id)
         if existing and existing["status"] in ("running", "shipped"):
             raise ValueError("this chat's test has already started; start a new chat for another test")
+        self._note(chat_id, "Setting up the test in Flagsmith")
         env = await self.environment(project, chat)
+        self._note(chat_id, "Connected to this project's environment in Flagsmith")
         flag = f"{re.sub(r'[^a-z0-9]', '_', project['slug'])}__{short}"[:60]  # flags are shared across environments
-        feature = await fs.feature(flag) or await fs.create_feature(flag, f"Twig: {chat.get('title') or short}")
-        option = next((o for o in feature.get("multivariate_options", []) if o.get("key") == variant), None) or await fs.add_variation(feature["id"], variant)
+        found = await fs.feature(flag)
+        feature = found or await fs.create_feature(flag, f"Twig: {chat.get('title') or short}")
+        self._note(chat_id, "Using the feature flag from before" if found else "Created a feature flag for this change")
+        option = next((o for o in feature.get("multivariate_options", []) if o.get("key") == variant), None)
+        if not option:
+            option = await fs.add_variation(feature["id"], variant)
+        self._note(chat_id, "Added the new version to the flag, next to the current one")
         for m in metrics:
             m["metric_id"] = await fs.metric_for(env["environment_key"], m["event"], m["kind"], "down" if m["better"] == "less" else "up")
         goal = metrics[0]
+        watch = [m["label"] for m in metrics[1:]]
+        self._note(chat_id, f"Counting {goal['label']} as the main goal" + (f", keeping an eye on {', '.join(watch)}" if watch else ""))
         self.db.save_experiment(chat_id, flag=flag, feature_id=feature["id"], variant_key=variant, variation_id=option["id"],
                                 event=goal["event"], metric_id=goal["metric_id"], metrics=metrics, status="ready",
                                 experiment_id=None)  # a new setup starts a new experiment, never an old one
+        self._note(chat_id, "Test ready. Visitors see nothing new until it starts")
         return {
             "kind": "experiment", "state": "ready", "flag": flag, "variant": variant, "event": goal["event"],
             "metrics": [{"label": m["label"], "role": m["role"]} for m in metrics],
@@ -438,8 +457,10 @@ class ExperimentTools:
                                               chat.get("title") or exp["flag"], hypothesis)
             experiment_id = made["id"]
             self.db.save_experiment(chat_id, experiment_id=experiment_id)
+            self._note(chat_id, "Created the experiment in Flagsmith")
         await fs.start(env["environment_key"], experiment_id)
         self.db.save_experiment(chat_id, status="running")
+        self._note(chat_id, "Test started: half of visitors now see the new version")
         return {"kind": "experiment", "state": "running", "flag": exp["flag"], "variant": exp["variant_key"], "event": exp["event"],
                 "hypothesis": hypothesis, "split": 50, "metrics": labels}
 
@@ -456,8 +477,11 @@ class ExperimentTools:
             seen = await asyncio.to_thread(simulate, env["environment_key"], exp["flag"], self.metrics_of(exp),
                                            plan["per_round"], plan["effect"], f"sim-{uuid.uuid4().hex[:6]}")
             self.simulated[chat_id] = time.monotonic()
-            plan = {**plan, "sent": plan["sent"] + 1, "next_at": time.time() + ROUND_GAP}
+            plan = {**plan, "sent": plan["sent"] + 1, "next_at": time.time() + ROUND_GAP, "last_at": time.time()}
             self.db.save_experiment(chat_id, rounds=plan)
+            now, new = seen.get("control", {}).get("visitors", 0), seen.get(exp["variant_key"], {}).get("visitors", 0)
+            self._note(chat_id, f"Round {plan['sent']} of {plan['total']} sent to Flagsmith: {now + new} visitors "
+                                f"({now} saw the current version, {new} the new one)")
             return {"seen": seen, "plan": plan}
         finally:
             self.sending.discard(chat_id)
@@ -477,7 +501,8 @@ class ExperimentTools:
         rounds = max(1, min(int(args.get("rounds") or 4), 6))
         effect = {"control": float(args.get("current_rate") or 0.10), exp["variant_key"]: float(args.get("new_rate") or 0.13)}
         self.db.save_experiment(chat_id, rounds={"total": rounds, "sent": 0, "per_round": max(10, visitors // rounds),
-                                                 "effect": effect, "next_at": 0})
+                                                 "effect": effect, "next_at": 0, "started_at": time.time()})
+        self._note(chat_id, f"Sending {visitors} pretend visitors in {rounds} rounds, about {round(ROUND_GAP / 60)} minutes apart")
         first = await self._send_round(chat_id)
         seen, plan = (first or {}).get("seen", {}), (first or {}).get("plan", {"sent": 0, "total": rounds})
         left = plan["total"] - plan["sent"]
@@ -527,6 +552,7 @@ class ExperimentTools:
                     if (raw.get("results") or {}).get("as_of") != before:
                         break
             since = 0
+            asked = datetime.now(timezone.utc)
         numbers = summarize(raw, exp["variant_key"], self.metrics_of(exp))
         history = list(exp.get("history") or [])
         if numbers["as_of"] and numbers["now"]["visitors"] + numbers["new"]["visitors"] and (not history or history[-1]["at"] != numbers["as_of"]):
@@ -538,7 +564,13 @@ class ExperimentTools:
         for m in numbers["metrics"]:
             m["money"] = money(m, history, real_traffic=not simulated)
         next_minutes = max(1, math.ceil((REFRESH_EVERY - (since or 0)) / 60))
-        self.db.save_experiment(chat_id, results={**numbers, "next_update_minutes": next_minutes}, history=history)
+        checked_at = asked.timestamp() if asked else None
+        self.db.save_experiment(chat_id, results={**numbers, "next_update_minutes": next_minutes, "checked_at": checked_at}, history=history)
+        if can_refresh:
+            total = numbers["now"]["visitors"] + numbers["new"]["visitors"]
+            chance = numbers.get("chance_to_win")
+            self._note(chat_id, f"Flagsmith recalculated the numbers: {total:,} visitors so far"
+                                + (f", new version {round(chance * 100)}% likely to be better" if chance is not None and total else ""))
         # "test" (not "status"): a card's own status is its tool call's state
         rounds = self.rounds_state(exp)
         return {"kind": "results", "flag": exp["flag"], "event": exp["event"], "test": exp["status"],
@@ -574,6 +606,8 @@ class ExperimentTools:
         await fs.complete(env["environment_key"], exp["experiment_id"], exp["variation_id"] if winner == "new" else None)
         plan = exp.get("rounds") or {}
         self.db.save_experiment(chat_id, status="shipped", rounds={**plan, "total": plan.get("sent", 0)} if plan else None)
+        self._note(chat_id, "Test finished in Flagsmith: " + ("the new version now goes to every visitor" if winner == "new"
+                                                              else "every visitor keeps the current version"))
         return {"kind": "shipped", "winner": winner, "flag": exp["flag"],
                 "next": "The winner now goes to everyone. Remove the losing version from the code and publish again."}
 
@@ -586,6 +620,70 @@ class ExperimentTools:
                 "results": exp["results"], "updated_at": exp["updated_at"],
                 "metrics": [{"label": m["label"], "kind": m["kind"], "role": m["role"], "better": m["better"]} for m in self.metrics_of(exp)],
                 "history": exp.get("history") or [], "rounds": self.rounds_state(exp)}
+
+    def status(self, chat_id: str) -> dict | None:
+        """The live Flagsmith panel: where the test stands, what happens next and when, how long until it's
+        done, and everything that happened so far (newest first)."""
+        log = [a for a in self.db.activity(chat_id) if a["source"] == "flagsmith"]
+        exp = self.db.experiment(chat_id)
+        if not log and not exp:
+            return None
+        now = time.time()
+        out = {"source": "flagsmith", "log": [{"at": a["at"], "text": a["text"]} for a in log[-40:]][::-1],
+               "next": [], "progress": None, "eta": None, "started_at": log[0]["at"] if log else None}
+        last = log[-1]["text"] if log else ""
+        if last.startswith(FAILED):
+            out.update(state="failed", headline=last)
+            return out
+        if not exp:
+            out.update(state="working", headline="Setting up the test in Flagsmith")
+            return out
+        if exp["status"] == "ready":
+            out.update(state="waiting", headline="Test ready in Flagsmith. It starts when you say so")
+            return out
+        if exp["status"] == "shipped":
+            out.update(state="done", headline="Test finished in Flagsmith")
+            return out
+
+        plan = exp.get("rounds") or {}
+        checked = (exp.get("results") or {}).get("checked_at")
+        total, sent = plan.get("total", 0), plan.get("sent", 0)
+        last_at = plan.get("last_at")
+        # the watcher asks Flagsmith once its 5 minutes are up and the newest visitors' events have landed
+        next_check = max((checked or 0) + REFRESH_EVERY + 2, (last_at or 0) + SETTLE, now) if (checked or last_at) else None
+        if not total:  # real visitors: no end time, just the next update
+            out.update(state="waiting", headline="Test running in Flagsmith, counting real visitors")
+            if next_check:
+                out["next"].append({"label": "Next update from Flagsmith", "at": next_check})
+            return out
+
+        out["progress"] = {"done": sent, "total": total, "label": "rounds of visitors"}
+        if sent < total:
+            visitors_in = plan.get("next_at", now) + (total - sent - 1) * ROUND_GAP
+            out["next"].append({"label": f"Round {sent + 1} of {total}", "at": max(plan.get("next_at", now), now)})
+        else:
+            visitors_in = last_at or now
+        final_known = sent >= total and checked and last_at and checked >= last_at + SETTLE - 5
+        if final_known:
+            out.update(state="waiting", headline="All visitors are in and Flagsmith has the final numbers. Pick the winner when you're ready")
+            return out
+        if next_check:
+            out["next"].append({"label": "Next update from Flagsmith", "at": next_check})
+        final_at = max(visitors_in + SETTLE, (checked or 0) + REFRESH_EVERY + 2) + 20  # +20: the watcher's look and the recalculation
+        out["eta"] = {"visitors_in_at": visitors_in, "final_at": final_at}
+        out.update(state="working", headline="Sending visitors through the test in Flagsmith" if sent < total
+                   else "All visitors are in. Waiting for Flagsmith's final numbers")
+        return out
+
+    def _logged(self, fn, failed: str):
+        """A tool that says in the chat when it couldn't finish (the card shows the reason)."""
+        async def run(chat_id: str, args: dict) -> dict:
+            try:
+                return await fn(chat_id, args)
+            except Exception:
+                self._note(chat_id, failed)
+                raise
+        return run
 
     def mcp_tools(self) -> list[mcp_server.Tool]:
         T = mcp_server.Tool
@@ -610,11 +708,11 @@ class ExperimentTools:
                   "variant": {"type": "string", "description": "Key for the new version, e.g. \"short\"."},
                   "metrics": {"type": "array", "minItems": 1, "maxItems": MAX_METRICS, "items": metric},
               }, "required": ["flag", "variant", "metrics"]},
-              self.setup_experiment),
+              self._logged(self.setup_experiment, "Couldn't finish setting up the test in Flagsmith")),
             T("start_experiment",
               "Start the test: half of visitors get the new version, and Flagsmith starts counting. Only after the person approves.",
               {"type": "object", "properties": {"hypothesis": {"type": "string", "description": "One plain sentence: what should improve and why."}}},
-              self.start_experiment),
+              self._logged(self.start_experiment, "Couldn't start the test in Flagsmith")),
             T("simulate_visitors",
               "Send simulated visitors through the running test (this demo has no real traffic), in rounds a few minutes apart "
               "so the results build up over time like real traffic. Use when the person asks to see it in action.",
@@ -624,7 +722,7 @@ class ExperimentTools:
                   "current_rate": {"type": "number", "description": "Share of current-version visitors who reach the goal. Default 0.10."},
                   "new_rate": {"type": "number", "description": "Share of new-version visitors who reach the goal. Default 0.13."},
               }},
-              self.simulate_visitors),
+              self._logged(self.simulate_visitors, "Couldn't send the visitors to Flagsmith")),
             T("show_results",
               "Get the test's latest numbers from Flagsmith. The app shows them; you sum them up in a sentence.",
               {"type": "object", "properties": {}},
@@ -644,5 +742,5 @@ class ExperimentTools:
             T("ship_winner",
               "Finish the test and send the winning version to every visitor. Only when the person clearly says to.",
               {"type": "object", "properties": {"winner": {"type": "string", "enum": ["new", "current"]}}, "required": ["winner"]},
-              self.ship_winner),
+              self._logged(self.ship_winner, "Couldn't finish the test in Flagsmith")),
         ]

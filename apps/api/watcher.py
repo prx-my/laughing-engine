@@ -7,6 +7,7 @@ live link while its host is building it.
 """
 
 import asyncio
+import time
 from collections import defaultdict
 
 from db import DB
@@ -32,6 +33,17 @@ class Bus:
                 q.put_nowait(payload)
             except asyncio.QueueFull:
                 pass  # a stalled browser tab; it reloads the chat on reconnect anyway
+
+
+class Activity:
+    """What Twig does in the background for a chat, said in plain words: saved, then pushed to open chats."""
+
+    def __init__(self, db: DB, bus: Bus):
+        self.db, self.bus = db, bus
+
+    def note(self, chat_id: str, source: str, text: str) -> None:
+        self.db.add_activity(chat_id, source, text, time.time())
+        self.bus.publish(chat_id, {"type": "le.activity"})
 
 
 class Watcher:

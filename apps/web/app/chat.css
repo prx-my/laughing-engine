@@ -394,3 +394,30 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 .msg-error { font-size: var(--text-sm); color: var(--danger); }
 .msg-check { display: flex; gap: var(--space-2); align-items: baseline; font-size: var(--text-sm); color: var(--muted);
   padding: var(--space-2) var(--space-3); border-left: 2px solid #d9a21b; background: var(--surface-hover); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+/* live status of background work (Flagsmith test, the live link's build): plain on purpose, restyled later */
+.activity { gap: var(--space-2); }
+.activity-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.activity-brand { display: inline-flex; align-items: center; gap: var(--space-2); font: 600 var(--text-sm) var(--font-sans), sans-serif; color: var(--ink); }
+.brand-mark { display: block; flex-shrink: 0; object-fit: contain; }
+.activity-state { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted);
+  padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--surface-hover); }
+.activity-dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--muted); }
+.s-working .activity-dot { background: var(--fresh); animation: pulse 0.9s var(--ease) infinite alternate; }
+.s-waiting .activity-dot { background: #d9a21b; }
+.s-done .activity-dot { background: var(--fresh); }
+.s-failed .activity-dot { background: var(--danger); }
+.activity-headline { font-size: var(--text-base); color: var(--ink); }
+.activity-eta { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.activity-eta strong { color: var(--ink); font-weight: 500; }
+.activity-next { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.activity-next li { display: flex; justify-content: space-between; gap: var(--space-3); }
+.activity-clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+.activity-log { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--muted); }
+.activity-log li { display: grid; grid-template-columns: 4.5rem 1fr; gap: var(--space-2); }
+.activity-log li.latest { color: var(--ink); }
+.activity-log time { font-variant-numeric: tabular-nums; }
+.activity-older summary { font-size: var(--text-xs); color: var(--muted); cursor: pointer; }
+.powered-by { display: inline-flex; align-items: center; gap: var(--space-1); font: 500 var(--text-xs) var(--font-sans), sans-serif; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .s-working .activity-dot { animation: none; } }
+.connect-brand { display: inline-flex; align-items: center; gap: var(--space-2); }

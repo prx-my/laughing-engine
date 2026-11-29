@@ -1,0 +1,158 @@
+"use client";
+
+import type { ActivitySource, ActivityStatus } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+
+// The live status of what Twig does in the background: the Flagsmith test, and the live link's build
+// on Vercel (or whatever hosts the site). The server writes every word and every time; this card only
+// counts down to them. Styling is deliberately plain: the look gets its own pass later.
+
+const NAME: Record<ActivitySource, string> = { flagsmith: "Flagsmith", vercel: "Vercel", host: "Your site's host" };
+const STATE: Record<ActivityStatus["state"], string> = { working: "Working", waiting: "Waiting", done: "Done", failed: "Stopped" };
+
+/** A provider's logo. Flagsmith's comes from /brand/flagsmith.svg; until that file is there, the name alone shows. */
+export function BrandMark({ source, size = 18 }: { source: ActivitySource; size?: number }) {
+  const [missing, setMissing] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  useEffect(() => {  // the image can fail before React is listening: check once it is
+    if (img.current?.complete && !img.current.naturalWidth) setMissing(true);
+  }, []);
+  if (source === "vercel") {
+    return (
+      <svg className="brand-mark" width={size} height={size} viewBox="0 0 76 65" aria-hidden>
+        <path d="M37.5 0 75 65H0z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (source === "flagsmith" && !missing) {
+    // eslint-disable-next-line @next/next/no-img-element -- a small static logo; next/image adds nothing here
+    return <img ref={img} className="brand-mark" src="/brand/flagsmith.svg" alt="" width={size} height={size} onError={() => setMissing(true)} />;
+  }
+  return null;
+}
+
+/** "Powered by Flagsmith" and the like, for pages that show a provider's numbers. */
+export function PoweredBy({ source }: { source: ActivitySource }) {
+  return (
+    <span className="powered-by">
+      <BrandMark source={source} size={14} />
+      <span>Powered by {NAME[source]}</span>
+    </span>
+  );
+}
+
+/** The time now, every second while `ticking`; null until the page is running (no clock in server HTML). */
+function useNow(ticking: boolean): number | null {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now() / 1000);
+    const first = setTimeout(tick, 0);
+    const id = ticking ? setInterval(tick, 1000) : undefined;
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, [ticking]);
+  return now;
+}
+
+const clock = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** 0:42, 3:10, 16:05: how long, as a running clock. */
+function span(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function minutes(seconds: number): string {
+  const m = Math.ceil(seconds / 60);
+  return m <= 1 ? "About a minute" : `About ${m} min`;
+}
+
+/** The one line that says how long is left and when each part lands. */
+function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
+  const eta = status.eta;
+  if (!eta || now == null) return null;
+  const left = eta.final_at - now;
+  if (eta.visitors_in_at != null) {
+    const inBy = eta.visitors_in_at > now ? `all visitors in by ${clock(eta.visitors_in_at)}` : "all visitors are in";
+    return (
+      <p className="activity-eta">
+        <strong>{left > 0 ? `${minutes(left)} left` : "Finishing now"}</strong>
+        <span> · {inBy} · final Flagsmith numbers by {clock(eta.final_at)}</span>
+      </p>
+    );
+  }
+  const took = status.started_at ? now - status.started_at : null;
+  return (
+    <p className="activity-eta">
+      <strong>{eta.label ?? `Ready by about ${clock(eta.final_at)}`}</strong>
+      {took != null && <span> · {span(took)} so far</span>}
+    </p>
+  );
+}
+
+export function ActivityCard({ status }: { status: ActivityStatus }) {
+  const live = status.state === "working" || status.state === "waiting";
+  const now = useNow(live);
+  const [first, ...rest] = status.log;
+  const shown = first ? [first, ...rest.slice(0, 3)] : [];
+  const older = rest.slice(3);
+  return (
+    <section className={`card activity a-${status.state}`} aria-label={`${NAME[status.source]}: ${status.headline}`}>
+      <header className="activity-head">
+        <span className="activity-brand">
+          <BrandMark source={status.source} />
+          <span>{NAME[status.source]}</span>
+        </span>
+        <span className={`activity-state s-${status.state}`}>
+          <span className="activity-dot" aria-hidden />
+          {STATE[status.state]}
+        </span>
+      </header>
+
+      <p className="activity-headline" aria-live="polite">{status.headline}</p>
+      <Eta status={status} now={now} />
+
+      {status.progress && (
+        <div className="rounds" role="progressbar" aria-valuemin={0} aria-valuemax={status.progress.total} aria-valuenow={status.progress.done}
+          aria-label={`${status.progress.done} of ${status.progress.total} ${status.progress.label}`}>
+          {Array.from({ length: status.progress.total }, (_, i) => <span key={i} className={i < status.progress!.done ? "in" : ""} />)}
+          <span className="rounds-note">{status.progress.done} of {status.progress.total} {status.progress.label}</span>
+        </div>
+      )}
+
+      {live && now != null && status.next.length > 0 && (
+        <ul className="activity-next">
+          {status.next.map((n) => (
+            <li key={n.label}>
+              <span>{n.label}</span>
+              <span className="activity-clock">{n.at - now > 1 ? `in ${span(n.at - now)}` : "any moment now"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {shown.length > 0 && (
+        <ol className="activity-log">
+          {shown.map((a, i) => (
+            <li key={`${a.at}-${i}`} className={i === 0 ? "latest" : ""}>
+              <time dateTime={new Date(a.at * 1000).toISOString()}>{clock(a.at)}</time>
+              <span>{a.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {older.length > 0 && (
+        <details className="activity-older">
+          <summary>{older.length} earlier {older.length === 1 ? "step" : "steps"}</summary>
+          <ol className="activity-log">
+            {older.map((a, i) => (
+              <li key={`${a.at}-${i}`}>
+                <time dateTime={new Date(a.at * 1000).toISOString()}>{clock(a.at)}</time>
+                <span>{a.text}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  );
+}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BrandMark } from "./activity";
 import { api, type GitHubStatus, type ShopifyStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
@@ -49,7 +50,7 @@ export function Connections() {
       <WordPressRow />
       <li className="connect-item">
         <div>
-          <strong>Flagsmith</strong>
+          <strong className="connect-brand"><BrandMark source="flagsmith" size={16} />Flagsmith</strong>
           <span className="connect-note">Handled for you: experiments run in the team&apos;s Flagsmith, so you don&apos;t need an account.</span>
         </div>
         <span className="connect-state on">Managed</span>
@@ -296,7 +297,7 @@ function VercelRow() {
     <li className="connect-item" style={{ flexDirection: "column", alignItems: "stretch" }}>
       <div className="connect-store" style={{ paddingTop: 0 }}>
         <div>
-          <strong>Vercel</strong>
+          <strong className="connect-brand"><BrandMark source="vercel" size={14} />Vercel</strong>
           <span className="connect-note">
             {st && !st.configured
               ? "Vercel isn't set up on this server yet."

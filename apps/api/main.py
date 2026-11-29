@@ -23,7 +23,7 @@ from experiment_tools import ExperimentTools
 from flagsmith_client import Flagsmith
 from opencode_client import Opencode
 from tools import Tools
-from watcher import Bus, Watcher
+from watcher import Activity, Bus, Watcher
 
 config = settings.load()
 db = DB(config.data_dir / "app.db")
@@ -38,6 +38,7 @@ tools = Tools(config, db, gh, dev, [shop, wp], vc)
 fs = Flagsmith(config.flagsmith_api_key, config.flagsmith_project_id) if config.flagsmith_api_key and config.flagsmith_project_id else None
 experiments = ExperimentTools(db, fs)
 bus = Bus()
+experiments.activity = tools.activity = Activity(db, bus)  # both say what they do in the background
 watcher = Watcher(db, bus, experiments, tools)
 
 # opencode calls our MCP endpoint from the same machine; the key keeps anyone else out.

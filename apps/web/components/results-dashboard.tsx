@@ -1,5 +1,6 @@
 "use client";
 
+import { PoweredBy } from "./activity";
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { api, type MetricResult, type ProjectResults, type TestRow } from "@/lib/api";
@@ -202,6 +203,7 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
       <div className="scroll scroll-slim">
         <div className="page dashboard">
           <h1 className="greeting">Results</h1>
+          <PoweredBy source="flagsmith" />
           {data && <p className="print-only small muted">{title}, exported {exportedAt}</p>}
           {failed && <p className="notice">The results didn&apos;t load: {failed}. Reload the page to try again.</p>}
           {!data && !failed && <div className="dash-skeleton" aria-busy="true" aria-label="Loading the results" />}

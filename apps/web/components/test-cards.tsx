@@ -61,7 +61,6 @@ export function Visitors({ card }: { card: Of<"visitors"> }) {
           ? `The first ${card.sent} visitors are in. The rest of the ${card.planned} arrive over the next ${card.minutes_left} minutes, a few at a time, like real traffic.`
           : `${card.sent} visitors went through: ${card.now?.visitors ?? 0} saw the current version, ${card.new?.visitors ?? 0} saw the new one.`}
       </p>
-      {inRounds && <RoundsBar rounds={{ sent: card.round ?? 1, total: card.rounds ?? 1, next_in_minutes: null }} />}
       {inRounds && <p className="small muted">The numbers fill in on their own, here and on the Results page. You can close this and come back.</p>}
     </div>
   );

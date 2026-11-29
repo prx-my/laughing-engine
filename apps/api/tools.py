@@ -7,7 +7,9 @@ The agent decides when to call these; the chat draws a card from what each retur
 
 import asyncio
 import re
+import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 
@@ -121,6 +123,7 @@ class Tools:
     def __init__(self, settings: Settings, db: DB, gh: GitHub, dev: ws.DevServers, sites: list | None = None, vercel=None):
         self.settings, self.db, self.gh, self.dev = settings, db, gh, dev
         self.vercel = vercel  # Connect Vercel: previews come from the person's own Vercel project
+        self.activity = None  # watcher.Activity, set by main: says in the chat how the live link's build is going
         self.sites = sites or []  # site connectors (sites.py): Shopify, WordPress
         self.shots_dir = settings.data_dir / "shots"
 
@@ -205,6 +208,67 @@ class Tools:
                 return (await http.get(url)).status_code < 400
         except httpx.HTTPError:
             return False
+
+    # ------------------------------------------------------------ the live link's build, said in the chat
+
+    BUILD_SAVED = "Saved the change to GitHub, on its own copy of the site"
+    BUILD_TEXT = {  # the host's state → what the chat says; {host} is "Vercel" or "your site's host"
+        "waiting": "Waiting for {host} to pick up the change",
+        "building": "{host} is building the new version",
+        "failed": "{host} couldn't build this version",
+    }
+    BUILD_TYPICAL = 90  # seconds a build usually takes, for "usually 1-2 minutes"
+    BUILD_GIVE_UP = 15 * 60  # the watcher stops looking after this
+
+    def _build_source(self, chat: dict, project: dict | None) -> str:
+        return "vercel" if self._uses_vercel(chat["user_email"], project) else "host"
+
+    def _note(self, chat_id: str, source: str, text: str) -> None:
+        """Say it once: the same line twice in a row (each look at a slow build) is one line."""
+        if not self.activity:
+            return
+        try:
+            last = next((a for a in reversed(self.db.activity(chat_id, 20)) if a["source"] == source), None)
+            if not last or last["text"] != text:
+                self.activity.note(chat_id, source, text)
+        except Exception as err:  # a note must never break the tool itself
+            print(f"activity note: {err!r}")
+
+    def _say(self, state: str, source: str) -> str:
+        text = self.BUILD_TEXT[state].replace("{host}", "Vercel" if source == "vercel" else "your site's host")
+        return text[:1].upper() + text[1:]
+
+    def _build_note(self, chat: dict, project: dict | None, state: str, url: str | None = None) -> None:
+        source = self._build_source(chat, project)
+        if url:
+            self._note(chat["id"], source, f"Live on its own link: {urlparse(url).netloc or url}")
+        elif state in self.BUILD_TEXT:
+            self._note(chat["id"], source, self._say(state, source))
+
+    def build_status(self, chat_id: str) -> dict | None:
+        """The live build panel: where the newest publish stands, how long it has taken, and what happened."""
+        log = [a for a in self.db.activity(chat_id) if a["source"] in ("vercel", "host")]
+        if not log:
+            return None
+        chat = self.db.chat(chat_id) or {}
+        source = log[-1]["source"]
+        start = max((i for i, a in enumerate(log) if a["text"] == self.BUILD_SAVED), default=0)
+        started_at, last = log[start]["at"], log[-1]["text"]
+        out = {"source": source, "log": [{"at": a["at"], "text": a["text"]} for a in log[-40:]][::-1],
+               "started_at": started_at, "next": [], "progress": None, "eta": None}
+        if last.startswith("On your real site"):
+            out.update(state="done", headline=last)
+        elif chat.get("live_url") or last.startswith("Live on its own link"):
+            out.update(state="done", headline="The new version is live on its own link")
+        elif last == self._say("failed", source):
+            out.update(state="failed", headline=last)
+        elif time.time() - started_at > self.BUILD_GIVE_UP:
+            out.update(state="failed", headline=("Vercel" if source == "vercel" else "Your site's host") + " is taking much longer than usual")
+        else:
+            building = last == self._say("building", source)
+            out.update(state="working", headline=last if building else "Putting the new version live on its own link",
+                       eta={"final_at": started_at + self.BUILD_TYPICAL, "label": "Usually ready in 1 to 2 minutes"})
+        return out
 
     def _uses_vercel(self, owner: str, project: dict | None = None) -> bool:
         """Previews from this person's own Vercel: not for a seeded repo in someone else's GitHub, whose
@@ -291,6 +355,7 @@ class Tools:
         while True:
             url, state = await self._deployment_url(chat["user_email"], full, branch, project["slug"])
             out["state"] = state
+            self._build_note(chat, project, state, url)
             if url:
                 self.db.update_chat(chat_id, live_url=url)
                 out["live_url"] = url
@@ -342,16 +407,20 @@ class Tools:
             # the Vercel project must exist before the push, or Vercel won't build this branch
             try:
                 await self.vercel.ensure_project(owner, project["slug"], repo_full_name(project))
+                self._note(chat_id, "vercel", "Checked this site's project on Vercel")
             except (VercelError, VercelGone, httpx.HTTPError) as err:
                 # still publish; the live link then comes from what the repo's host reports to GitHub
                 self.db.put_state(owner, project["slug"], "vercel", {"error": vercel_shown(err)})
                 vercel_note = str(err)
+                self._note(chat_id, "vercel", "Couldn't reach Vercel, so the link comes from what GitHub reports")
 
         # Keep the short le/<id> branch: hosts build preview addresses from branch names, and
         # Vercel cuts long ones unpredictably (the whole label must fit in 63 characters).
         branch = chat["branch"]
         await ws.git(folder, "push", "--quiet", "--force-with-lease", "-u", "origin", branch, env=env)
         self.db.update_chat(chat_id, branch=branch, pushed_branch=branch, status="published", live_url=None)
+        if self.activity:
+            self.activity.note(chat_id, self._build_source(chat, project), self.BUILD_SAVED)  # always: it starts a new build
         out = await self.live(chat_id, wait=150)
         if vercel_note:
             out["vercel_note"] = vercel_note
@@ -410,6 +479,8 @@ class Tools:
         except NotConnected:
             return {"error": "Connect GitHub again in the app, then try once more.", "plain": True}
         self.db.update_chat(chat_id, status="merged")
+        host = "Vercel" if self._build_source(chat, project) == "vercel" else "Its host"
+        self._note(chat_id, self._build_source(chat, project), f"On your real site now. {host} updates it in a minute or two")
         return {"kind": "merged", "pr_url": pr["html_url"], "site_url": info.get("homepage") or None}
 
     # ------------------------------------------------------------ MCP
