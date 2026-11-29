@@ -53,24 +53,10 @@
   text-transform: uppercase;
 }
 
-.twig-workspace-feather {
-  display: inline-block;
-  inline-size: 0.8em;
-  block-size: 1em;
-  margin-inline-end: 0.2em;
-  vertical-align: -0.08em;
-  background-color: currentColor;
-  mask: url("/twig-icon-light.svg") center / contain no-repeat;
-}
-
-.rail.folded .twig-workspace-feather {
+.rail.folded .twig-feather {
   inline-size: 1.15em;
   block-size: 1.15em;
   margin-inline-end: 0;
-}
-
-@media (forced-colors: active) {
-  .twig-workspace-feather { forced-color-adjust: none; background-color: LinkText; }
 }
 
 .twig-workspace .rail-fold {

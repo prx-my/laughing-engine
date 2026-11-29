@@ -58,7 +58,7 @@ function WorkspaceBrand({ folded = false }: { folded?: boolean }) {
     <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">
       <span aria-hidden="true">
         {!folded && "TW"}
-        <span className="twig-workspace-feather" />
+        <span className="twig-feather" />
         {!folded && "G"}
       </span>
     </Link>

@@ -192,11 +192,23 @@
   text-transform: uppercase;
 }
 
+.twig-feather {
+  display: inline-block;
+  inline-size: 0.8em;
+  block-size: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.08em;
+  background-color: currentColor;
+  mask: url("/twig-icon-light.svg") center / contain no-repeat;
+}
+.twig-landing-header .twig-feather { color: #fff; }
+
 .twig-brand-image { display: block; width: 4.85em; max-width: 100%; height: auto; }
 .twig-stage:has(.twig-atmosphere canvas[data-fog-ink]) .twig-brand-image[data-fog-wordmark] { opacity: 0; }
 .twig-brand-text { display: none; }
 
 @media (forced-colors: active) {
+  .twig-feather { forced-color-adjust: none; background-color: LinkText; }
   .twig-brand-image { position: absolute; opacity: 0; }
   .twig-brand-text { display: inline; }
 }
@@ -206,16 +218,17 @@
   display: flex;
   min-height: 100svh;
   flex-direction: column;
-  align-items: flex-start;
-  padding: clamp(145px, 21svh, 250px) var(--twig-hero-gutter) 10svh;
+  align-items: center;
+  padding: clamp(145px, 24svh, 256px) var(--twig-hero-gutter) 10svh;
 }
 
 .twig-hero-title {
   max-width: 100%;
   margin: 0;
-  font: 400 clamp(3.35rem, 6.65vw, 7.3rem)/0.95 var(--twig-display);
-  letter-spacing: -0.042em;
-  white-space: pre-line;
+  font: 450 clamp(4.5rem, 22vw, 26rem)/0.87 var(--font-sans), Arial, sans-serif;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  text-align: center;
 }
 
 @property --twig-reveal-edge {
@@ -272,16 +285,34 @@
   filter: drop-shadow(0 -0.35px 0.15px #fff6dc) drop-shadow(0 2px 1px #412416);
 }
 
-.twig-hero-copy { --arrival: 770ms; --departure: 0ms; }
+.twig-hero-title .twig-title-sweep {
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.94) 10%, rgb(0 0 0 / 0.83) 31%, rgb(0 0 0 / 0.57) 62%, rgb(0 0 0 / 0.12) 94%, transparent);
+}
+.twig-hero-title .twig-title-ink {
+  padding-block: 0;
+  /* Balance the visible letterforms against the trailing letter spacing. */
+  padding-inline-start: 0.065em;
+  background: url("/twig-title-grain.png") repeat, linear-gradient(96deg, #af957b, #ba9d80 48%, #d9bb96);
+  background-clip: text;
+  filter: none;
+}
+.twig-hero-title .twig-title-halo { display: none; }
+
+.twig-hero-copy {
+  --arrival: 770ms;
+  --departure: 0ms;
+  margin-top: clamp(1.5rem, 4svh, 3.5rem);
+  text-align: center;
+}
 .twig-hero-copy p {
   max-width: 43ch;
-  margin: 0 0 clamp(28px, 5.15svh, 54px);
+  margin: 0 auto clamp(28px, 5.15svh, 54px);
   color: #fff0dc;
   font: 400 clamp(1.42rem, 2.02vw, 2.12rem)/1.14 var(--twig-display);
   text-shadow: 0 2px 8px #3b2316;
 }
 
-.twig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px clamp(21px, 3.3vw, 55px); }
+.twig-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px clamp(21px, 3.3vw, 55px); }
 
 .twig-home-link {
   display: inline-flex;
@@ -338,6 +369,12 @@
 .twig-login-back:hover { color: #38251a; }
 .twig-login-back:focus-visible { outline-color: #38251a; }
 
+html:has(.twig-hero) {
+  --ground: #24160f;
+  scrollbar-gutter: auto;
+  scrollbar-color: #896547 var(--ground);
+  scrollbar-width: thin;
+}
 html:has(.twig-workflow, .twig-legal) { scrollbar-gutter: stable both-edges; }
 
 .twig-workflow {
@@ -421,9 +458,16 @@ html:has(.twig-workflow, .twig-legal) { scrollbar-gutter: stable both-edges; }
     background: radial-gradient(ellipse 115% 29% at 28% 36%, rgb(27 15 9 / 0.59) 31%, rgb(27 15 9 / 0.48) 57%, transparent 97%);
   }
   .twig-header { padding-inline: clamp(24px, 8vw, 58px); }
-  .twig-hero-title { font-size: clamp(2.43rem, 10.8vw, 4.8rem); }
   .twig-hero-copy p { margin-bottom: 26px; }
   .twig-login-title { font-size: clamp(2.75rem, 12vw, 5rem); }
+}
+
+@media (forced-colors: active) {
+  .twig-hero-title .twig-title-sweep { mask-image: none; }
+  .twig-hero-title .twig-title-ink {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

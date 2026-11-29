@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const publicPages = new Set([
   "/", "/home", "/how-it-works", "/login", "/twig", "/twig/video",
   "/twig-cormorant.woff2",
+  "/twig-title-grain.png",
   "/twig-feather.png",
   "/twig-wordmark.png",
   "/twig-wordmark.svg",
