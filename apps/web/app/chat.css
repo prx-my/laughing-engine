@@ -581,8 +581,11 @@ a.activity-brand { text-decoration: none; } a.activity-brand:hover span { text-d
 .visitors-bar.compact .visitors-track { height: 0.3rem; }
 .visitors-bar.compact .visitors-note { font-size: var(--text-xs); }
 /* pinned above the message box while background work runs */
-.live-strip { display: grid; gap: var(--space-1); margin: 0 auto var(--space-2); width: 100%; max-width: var(--measure-text);
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--chat-paper, var(--surface-hover)); }
+/* lined up with the message box below it (same width and side padding), with room above and below */
+.live-strips { flex-shrink: 0; width: 100%; max-width: var(--measure); margin-inline: auto; padding: var(--space-3) var(--gutter) 0;
+  display: grid; gap: var(--space-2); }
+.live-strip { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: #fbf3e6; box-shadow: 0 4px 16px rgb(84 50 27 / 0.08); }
 .live-strip-head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); min-width: 0; }
 .live-strip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .live-strip-eta { margin-inline-start: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

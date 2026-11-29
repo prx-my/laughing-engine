@@ -396,10 +396,14 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
           {!chat.busy && finishedReply && <CoffeeProgress key={finishedReply} complete />}
         </div>
       </div>
-      {[activity?.flagsmith, activity?.build].filter((s) => s?.state === "working").map((s) => (
-        <LiveStrip key={s!.source} status={s!}
-          onOpen={() => document.getElementById(`activity-${s!.source}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} />
-      ))}
+      {[activity?.flagsmith, activity?.build].some((s) => s?.state === "working") && (
+        <div className="live-strips">
+          {[activity?.flagsmith, activity?.build].filter((s) => s?.state === "working").map((s) => (
+            <LiveStrip key={s!.source} status={s!}
+              onOpen={() => document.getElementById(`activity-${s!.source}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+          ))}
+        </div>
+      )}
       <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}
         placeholder="Reply, or ask for something different" err={err} inputRef={input}
         disabled={meta && !canWrite ? "Viewing only" : undefined} />

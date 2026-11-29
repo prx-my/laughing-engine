@@ -128,7 +128,7 @@
 
 .twig-workspace .pagebar .rail-link { flex-shrink: 0; }
 .twig-workspace .pagebar > :is(.pagebar-actions, .share-button) { margin-inline-start: auto; }
-.twig-workspace :is(.page, .thread, .composer, .greeting, .suggestions) { --gutter: var(--workspace-gutter); }
+.twig-workspace :is(.page, .thread, .composer, .live-strips, .greeting, .suggestions) { --gutter: var(--workspace-gutter); }
 .twig-workspace .greeting { --text-display: clamp(2.4rem, 4.4vw, 4.2rem); }
 .twig-workspace .page > .btn { justify-self: start; }
 .twig-workspace .thread { padding-top: clamp(22px, 3.2vh, 40px); }
