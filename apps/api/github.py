@@ -3,7 +3,8 @@
 - One popup: /auth/github → GitHub consent → /auth/github/callback.
 - The user's tokens are stored encrypted (Fernet, TOKEN_ENCRYPTION_KEY) and refreshed
   before they expire (the app issues 8-hour tokens with a refresh token).
-- Disconnect deletes the tokens here and revokes the app's grant on GitHub.
+- Disconnect deletes the tokens here and revokes this token on GitHub (not the whole grant, which would
+  also cut off any other account here that connected the same GitHub user).
 - Git uses the token through an Authorization header passed in the environment,
   so it is never written into a repo's .git/config or onto a command line.
 """
@@ -133,6 +134,8 @@ class GitHub:
 
     async def git_env(self, user: str) -> dict[str, str]:
         """Environment for a git command that should act as this user on github.com."""
+        # GitHub can cancel a token before its expiry (revoked, replaced); check it, or git just fails asking for a login
+        await self.api(user, "GET", "/user")
         basic = base64.b64encode(f"x-access-token:{await self.token(user)}".encode()).decode()
         return {
             **os.environ,
@@ -217,7 +220,7 @@ def build_router(settings: Settings, db: DB, gh: GitHub, current_user) -> APIRou
         if not acct:
             return {"configured": gh.configured, "connected": False}
         try:
-            await gh.token(user["email"])  # refreshes if needed, proves the connection still works
+            await gh.api(user["email"], "GET", "/user")  # refreshes if needed; a token GitHub cancelled shows as expired
         except NotConnected:
             return {"configured": gh.configured, "connected": False, "expired": True, "login": acct["login"]}
         return {"configured": gh.configured, "connected": True, "login": acct["login"], "since": acct["connected_at"]}
@@ -228,10 +231,11 @@ def build_router(settings: Settings, db: DB, gh: GitHub, current_user) -> APIRou
         if acct:
             token = gh._open(acct["access_token"])
             if token:
-                # Revoke the grant on GitHub too, so the app disappears from the user's authorized apps.
+                # Revoke this token only: revoking the grant would also cut off other accounts here
+                # that connected the same GitHub user.
                 try:
                     await gh.http.request(
-                        "DELETE", f"{API}/applications/{settings.github_client_id}/grant",
+                        "DELETE", f"{API}/applications/{settings.github_client_id}/token",
                         auth=(settings.github_client_id, settings.github_client_secret),
                         headers={"accept": "application/vnd.github+json"}, json={"access_token": token},
                     )
