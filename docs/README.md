@@ -9,9 +9,9 @@ Twig (this repo: `laughing-engine`). Small files, one topic each. **Resuming wor
 | [decisions.md](decisions.md) | Choices we made and why |
 | [architecture.md](architecture.md) | How it runs: VPS, app, agent, data, watcher, deploys |
 | [setup.md](setup.md) | Use the live app, work on the web app, run everything locally, deploy |
-| [connectors.md](connectors.md) | WhatsApp, Shopify and WordPress: how each is built |
+| [connectors.md](connectors.md) | WhatsApp, Slack, Discord, Shopify and WordPress: how each is built and set up |
 | [flagsmith.md](flagsmith.md) | How tests run in Flagsmith, and the API details that matter |
 | [seo.md](seo.md) | Public page SEO and GEO checklist, indexing submissions, and verification |
 | [on-hold.md](on-hold.md) | Parked ideas, so nothing gets lost |
 
-The long-term vision stays in the repo root: [`README.md`](../README.md) (product flow) and [`opencode.md`](../opencode.md) (runtime).
+The repo [`README.md`](../README.md) shows what is live (with screenshots) and keeps the long-term product flow at the end; [`opencode.md`](../opencode.md) covers the runtime.
