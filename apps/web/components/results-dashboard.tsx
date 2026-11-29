@@ -1,13 +1,13 @@
 "use client";
 
-import { PoweredBy } from "./activity";
 import Link from "next/link";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { api, type MetricResult, type ProjectResults, type TestRow } from "@/lib/api";
+import { PoweredBy } from "./activity";
 import { IntervalPlot, type Interval, Sparkline, StackedArea, TimeLines } from "./charts";
 import { Bars, RoundsBar } from "./test-cards";
 
-// A project's results, charts first. Each chart answers one question a person asks about a test:
+// Each chart answers one question a person asks about a test:
 // is the new version winning, how is the main goal moving, did anything get worse, were visitors
 // split evenly. Numbers are one toggle away; Export to PDF is the browser's print, styled for paper.
 // The charts draw the server's snapshots (one per Flagsmith recalculation, every 5 minutes).
@@ -41,41 +41,42 @@ function intervals(metrics: MetricResult[]): Interval[] {
   });
 }
 
-function WaitingChart({ big, note, next }: { big: string; note: string; next?: number }) {
+function WaitingChart({ chance, next }: { chance: number | null | undefined; next?: number }) {
   return (
     <div className="chart-waiting">
-      <p className="waiting-big">{big}</p>
-      <p className="small muted">{note}. The chart over time draws itself from the next update{next ? `, in about ${next} min` : ""}.</p>
+      {chance != null && <p className="waiting-big">{pct(chance)}</p>}
+      <p className="small muted">The trend appears after two updates.{next ? ` Next update in about ${next} min.` : ""}</p>
     </div>
   );
 }
 
 // One chart with its title, a line on what it shows, and its own numbers one click away (and always on paper).
-function ChartBlock({ title, note, table, children, extra }: {
-  title: string; note: string; table: ReactNode; children: ReactNode; extra?: ReactNode;
+function ChartBlock({ title, note, table, children }: {
+  title: string; note: string; table: ReactNode; children: ReactNode;
 }) {
   const [numbers, setNumbers] = useState(false);
+  const id = useId();
   return (
-    <figure className="chart-block">
-      <figcaption>
-        <span className="chart-title">
-          <strong>{title}</strong>
-          <button type="button" className="chip no-print" onClick={() => setNumbers((n) => !n)} aria-expanded={numbers}>
-            {numbers ? "Hide numbers" : "Numbers"}
-          </button>
-        </span>
-        <span>{note}</span>
+    <figure className="chart-block report-glass" aria-labelledby={id}>
+      <figcaption className="chart-caption">
+        <div>
+          <h3 id={id}>{title}</h3>
+          <p>{note}</p>
+        </div>
+        <button type="button" className="chip report-control no-print" onClick={() => setNumbers((n) => !n)}
+          aria-expanded={numbers} aria-controls={`${id}-data`} aria-label={`${numbers ? "Hide data" : "Show data"} for ${title}`}>
+          {numbers ? "Hide data" : "Show data"}
+        </button>
       </figcaption>
       {children}
-      {extra}
-      <div className={numbers ? "chart-numbers" : "chart-numbers print-only"}>{table}</div>
+      <div id={`${id}-data`} className={numbers ? "chart-numbers" : "chart-numbers print-only"}>{table}</div>
     </figure>
   );
 }
 
 function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
-    <div className="table-scroll scroll-slim">
+    <div className="table-scroll" role="region" aria-label="Chart data" tabIndex={0}>
       <table className="results-table">
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => (j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody>
@@ -92,27 +93,50 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
   const goalName = goalMeta?.label ?? t.goal ?? "The main goal";
   const fmtGoal = perVisitor(goalMeta);
   const enough = history.length >= 2;
-  const at = (s: string) => new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const simulated = Boolean(t.rounds?.total);
+  const at = (s: string) => new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
-    <section className="test-detail" aria-label={`Test: ${t.title}`}>
-      <header className="test-head">
-        <div>
-          <h2>{t.title}</h2>
-          {r && <p className="test-verdict">{r.sentence}</p>}
-          {r?.outlook?.text && <p className="test-verdict">{r.outlook.text}</p>}
-          {r?.metrics?.filter((m) => m.money).map((m) => <p key={m.label} className="test-verdict">{m.label}: {m.money!.text}.</p>)}
+    <section className="test-detail" aria-labelledby="report-test-title">
+      <header className="report-overview report-glass">
+        <div className="test-head">
+          <h2 id="report-test-title">{t.title}</h2>
+          <span className={`badge${r ? ` b-${r.badge}` : ""}`}>{r ? BADGE[r.badge] : STATUS[t.status] ?? t.status}</span>
         </div>
-        {r && <span className={`badge b-${r.badge}`}>{BADGE[r.badge]}</span>}
+        {r ? (
+          <>
+            <div className="report-summary">
+              <div className="report-reading">
+                <p className="test-verdict">{r.sentence}</p>
+                {r.outlook?.text && <p className="muted">{r.outlook.text}</p>}
+              </div>
+              <dl className="report-facts">
+                <div>
+                  <dt>Chance the new version is better</dt>
+                  <dd>{pct(r.chance_to_win)}</dd>
+                </div>
+                <div>
+                  <dt>{simulated ? "Simulated visitors" : "Visitors in the test"}</dt>
+                  <dd>{(r.now.visitors + r.new.visitors).toLocaleString()}</dd>
+                </div>
+              </dl>
+            </div>
+            {r.metrics?.map((m) => m.money && <p key={m.label} className="small muted">{m.label}: {m.money.text}.</p>)}
+            {!r.split_ok && <p className="report-warning">The visitor split isn&apos;t even, so wait before deciding.</p>}
+          </>
+        ) : <p className="muted">Results will appear after the first update.</p>}
+        {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
+        <div className="report-overview-foot">
+          <div className="detail-links no-print">
+            <Link href={`/home/${project}/${t.chat_slug}`}>Open the chat</Link>
+            {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span></a>}
+          </div>
+          {r?.as_of && <p className="small muted">Data updated <time dateTime={r.as_of}>{at(r.as_of)}</time></p>}
+        </div>
       </header>
-      {t.rounds && t.rounds.sent < t.rounds.total && <RoundsBar rounds={t.rounds} />}
-      <div className="detail-links no-print">
-        <Link href={`/home/${project}/${t.chat_slug}`}>Open the chat</Link>
-        {t.live_url && <a href={t.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
-      </div>
 
       <ChartBlock title="Is the new version winning?"
-        note="The chance the new version is better, after each update. Above the top line it's a clear winner."
+        note="The chance after each update, with reference lines at 95% and 5%."
         table={<Table head={["Update", "Chance the new version is better"]}
           rows={history.length ? history.map((h) => [at(h.at), pct(h.metrics[0]?.chance_to_win)]) : [["Now", pct(r?.chance_to_win)]]} />}>
         {enough ? (
@@ -120,11 +144,11 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
             series={[{ name: "Chance", tone: "s2", values: history.map((h) => h.metrics[0]?.chance_to_win ?? null) }]}
             fmt={(v) => pct(v)} min={0} max={1} refs={[{ at: 0.95, label: "Clear winner" }, { at: 0.05, label: "Current is better" }]} />
         ) : (
-          <WaitingChart big={pct(r?.chance_to_win)} note="Chance the new version is better" next={r?.next_update_minutes} />
+          <WaitingChart chance={r?.chance_to_win} next={r?.next_update_minutes} />
         )}
       </ChartBlock>
 
-      <ChartBlock title={`${goalName}, per visitor`} note="Each version over time."
+      <ChartBlock title={`${goalName}, per visitor`} note="The main goal for each version, measured per visitor over time."
         table={<Table head={["Update", "Current", "New version"]}
           rows={history.length ? history.map((h) => [at(h.at), h.metrics[0]?.now == null ? "—" : fmtGoal(h.metrics[0].now),
             h.metrics[0]?.new == null ? "—" : fmtGoal(h.metrics[0].new)])
@@ -144,7 +168,7 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
 
       {r?.metrics && r.metrics.length > 0 && (
         <ChartBlock title={r.metrics.length > 1 ? "Did anything get worse?" : "How big is the change?"}
-          note="The change with the new version, and where the real change most likely sits. Whether it's clear comes from Flagsmith's chance."
+          note="The dot shows the estimated change. The line shows its likely range."
           table={<Table head={["What", "Current", "New version", "Change", "Likely range", "Chance better"]}
             rows={r.metrics.map((m) => {
               const f = perVisitor(m);
@@ -156,10 +180,9 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
         </ChartBlock>
       )}
 
-      <ChartBlock title="Were visitors split evenly?" note="Visitors who saw each version, adding up."
+      <ChartBlock title="Were visitors split evenly?" note="The cumulative number of visitors who saw each version."
         table={<Table head={["Update", "Current", "New version"]}
-          rows={history.length ? history.map((h) => [at(h.at), h.visitors_now, h.visitors_new]) : [["Now", r?.now?.visitors ?? 0, r?.new?.visitors ?? 0]]} />}
-        extra={r && !r.split_ok ? <p className="small warn">The split isn&apos;t even, so wait before deciding.</p> : null}>
+          rows={history.length ? history.map((h) => [at(h.at), h.visitors_now.toLocaleString(), h.visitors_new.toLocaleString()]) : [["Now", r?.now?.visitors.toLocaleString() ?? "—", r?.new?.visitors.toLocaleString() ?? "—"]]} />}>
         {enough ? (
           <StackedArea times={times} now={history.map((h) => h.visitors_now)} next={history.map((h) => h.visitors_new)}
             label={`Visitors: current ${history.at(-1)?.visitors_now}, new ${history.at(-1)?.visitors_new}`} />
@@ -173,7 +196,8 @@ function TestDetail({ t, project }: { t: TestRow; project: string }) {
 
 export function ResultsDashboard({ project, title }: { project: string; title: string }) {
   const [data, setData] = useState<ProjectResults | null>(null);
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [pick, setPick] = useState<string | null>(null);
   const [exportedAt, setExportedAt] = useState("");
 
@@ -185,37 +209,69 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
   }, []);
 
   useEffect(() => {
-    const load = () => api<ProjectResults>(`/api/projects/${project}/results`).then(setData).catch((e) => setFailed(String(e.message ?? e)));
+    const controller = new AbortController();
+    let loading = false;
+    const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const results = await api<ProjectResults>(`/api/projects/${project}/results`, { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setData(results);
+          setFailed(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      } finally {
+        loading = false;
+      }
+    };
     void load();
-    const every = setInterval(load, 30_000); // the server refreshes from Flagsmith; we just re-read
-    return () => clearInterval(every);
-  }, [project]);
+    const every = setInterval(() => void load(), 30_000); // the server refreshes from Flagsmith; we just re-read
+    return () => {
+      clearInterval(every);
+      controller.abort();
+    };
+  }, [project, retry]);
 
-  const tests = useMemo(() => data?.tests ?? [], [data]);
+  const tests = data?.tests ?? [];
   const chosen = tests.find((t) => t.chat_id === pick) ?? tests.find((t) => t.status === "running") ?? tests[0];
 
   return (
-    <main className="main">
-      <div className="pagebar">
-        <span className="muted">{title} / Results</span>
-        <button type="button" className="chip no-print" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
-      </div>
-      <div className="scroll scroll-slim">
+    <main className="main report-main">
+      <header className="pagebar report-pagebar no-print">
+        <span className="report-project">{title}</span>
+        <button type="button" className="chip report-control" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
+      </header>
+      <div className="scroll">
         <div className="page dashboard">
-          <h1 className="greeting">Results</h1>
-          <PoweredBy source="flagsmith" />
-          {data && <p className="print-only small muted">{title}, exported {exportedAt}</p>}
-          {failed && <p className="notice">The results didn&apos;t load: {failed}. Reload the page to try again.</p>}
-          {!data && !failed && <div className="dash-skeleton" aria-busy="true" aria-label="Loading the results" />}
+          <header>
+            <h1 className="report-heading">Results</h1>
+            <PoweredBy source="flagsmith" />
+            {data && <p className="print-only small muted">{title} · Exported {exportedAt}</p>}
+          </header>
+          {failed && (
+            <div className="report-message report-glass no-print">
+              <p role="status">{data ? "Couldn’t refresh results. The last available data is shown below." : "Couldn’t load the results."}</p>
+              <button type="button" className="chip report-control" onClick={() => {
+                setFailed(false);
+                setRetry((n) => n + 1);
+              }}>Try again</button>
+            </div>
+          )}
+          {!data && !failed && <div className="dash-skeleton report-glass" role="status"><span className="sr-only">Loading results</span></div>}
           {data && tests.length === 0 && (
-            <div className="dash-empty">
-              <p>No tests in this project yet. Ask for one in a chat, for example “test a shorter signup form”, and its results appear here.</p>
+            <div className="dash-empty report-glass">
+              <div>
+                <h2>No tests yet</h2>
+                <p>Start a chat and ask for a test, for example “test a shorter signup form”.</p>
+              </div>
               <Link className="btn" href={`/home/${project}`}>Start a change</Link>
             </div>
           )}
           {tests.length > 0 && (
             <>
-              <ul className="test-list" aria-label="Tests in this project">
+              <ul className="test-list no-print" aria-label="Tests in this project">
                 {tests.map((t) => {
                   const r = t.results;
                   const visitors = (r?.now?.visitors ?? 0) + (r?.new?.visitors ?? 0);
@@ -224,9 +280,9 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
                     <li key={t.chat_id}>
                       <button type="button" className={`test-item${on ? " on" : ""}`} onClick={() => setPick(t.chat_id)} aria-pressed={on}>
                         <span className="test-name">{t.title}</span>
-                        <span className="test-meta">{STATUS[t.status] ?? t.status}{visitors ? `, ${visitors.toLocaleString()} visitors` : ""}</span>
-                        <Sparkline values={(t.history ?? []).map((h) => h.metrics[0]?.chance_to_win ?? null)} label={`Chance over time for ${t.title}`} />
-                        {r ? <span className={`badge b-${r.badge}`}>{BADGE[r.badge]}</span> : <span className="badge">Not started</span>}
+                        <span className="test-meta">{STATUS[t.status] ?? t.status}{visitors ? `, ${visitors.toLocaleString()} ${t.rounds?.total ? "simulated " : ""}visitors` : ""}</span>
+                        {!!t.history?.length && <Sparkline values={t.history.map((h) => h.metrics[0]?.chance_to_win ?? null)} label={`Chance over time for ${t.title}`} />}
+                        {r && <span className={`badge b-${r.badge}`}>{BADGE[r.badge]}</span>}
                       </button>
                     </li>
                   );
