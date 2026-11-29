@@ -84,7 +84,16 @@ create table if not exists project_state (
   updated_at text not null default (datetime('now')),
   primary key (user_email, slug, key)
 );
--- a chat account (a WhatsApp number, later a Telegram id, ...) linked to one user
+-- Slack workspaces Twigs is installed in: one bot token each (encrypted)
+create table if not exists slack_teams (
+  team_id text primary key,
+  team_name text,
+  bot_token text not null,
+  bot_user_id text,
+  installed_by text not null,       -- the Twigs user who added it
+  installed_at text not null default (datetime('now'))
+);
+-- a chat account (a WhatsApp number, a Slack "<team>:<user>", ...) linked to one user
 create table if not exists chat_links (
   channel text not null,
   handle text not null,
@@ -427,6 +436,26 @@ class DB:
                 "insert into chat_links (channel, handle, user_email) values (?, ?, ?)", (channel, handle, row["user_email"])
             )
             return row["user_email"]
+
+    def link_chat(self, channel: str, handle: str, user: str) -> None:
+        """Link a chat account straight away (an OAuth install already proved who it is)."""
+        with self.connect() as conn:
+            conn.execute("delete from chat_links where channel = ? and (handle = ? or user_email = ?)", (channel, handle, user))
+            conn.execute("insert into chat_links (channel, handle, user_email) values (?, ?, ?)", (channel, handle, user))
+
+    def save_slack_team(self, team_id: str, **fields) -> None:
+        cols = ["team_id", *fields]
+        with self.connect() as conn:
+            conn.execute(
+                f"insert into slack_teams ({', '.join(cols)}) values ({', '.join('?' for _ in cols)}) "
+                f"on conflict (team_id) do update set {', '.join(f'{c} = excluded.{c}' for c in fields)}",
+                (team_id, *fields.values()),
+            )
+
+    def slack_team(self, team_id: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from slack_teams where team_id = ?", (team_id,)).fetchone()
+        return dict(row) if row else None
 
     def chat_user(self, channel: str, handle: str) -> str | None:
         with self.connect() as conn:

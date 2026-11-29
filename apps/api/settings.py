@@ -33,6 +33,9 @@ class Settings:
     github_client_secret: str = ""
     shopify_client_id: str = ""
     shopify_client_secret: str = ""
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    slack_signing_secret: str = ""
     vercel_client_id: str = ""
     vercel_client_secret: str = ""
     vercel_integration_slug: str = ""
@@ -71,6 +74,9 @@ def load() -> Settings:
         github_client_secret=os.environ.get("GITHUB_CLIENT_SECRET", "").strip(),
         shopify_client_id=os.environ.get("SHOPIFY_CLIENT_ID", "").strip(),
         shopify_client_secret=os.environ.get("SHOPIFY_CLIENT_SECRET", "").strip(),
+        slack_client_id=os.environ.get("SLACK_CLIENT_ID", "").strip(),
+        slack_client_secret=os.environ.get("SLACK_CLIENT_SECRET", "").strip(),
+        slack_signing_secret=os.environ.get("SLACK_SIGNING_SECRET", "").strip(),
         vercel_client_id=os.environ.get("VERCEL_CLIENT_ID", "").strip(),
         vercel_client_secret=os.environ.get("VERCEL_CLIENT_SECRET", "").strip(),
         vercel_integration_slug=os.environ.get("VERCEL_INTEGRATION_SLUG", "").strip(),

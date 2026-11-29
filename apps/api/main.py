@@ -16,7 +16,7 @@ import shopify
 import vercel
 import wordpress
 import workspace
-from channels import whatsapp
+from channels import slack, whatsapp
 from conversation import Conversation
 from db import DB
 import flagsmith_dashboard
@@ -80,7 +80,9 @@ app.include_router(flagsmith_dashboard.build_router(config.flagsmith_api_key))
 app.include_router(mcp_server.build_router(MCP_KEY, tools.mcp_tools() + experiments.mcp_tools()))
 # Meta calls the webhook (it checks its own signature); /api/whatsapp/* uses the session.
 APP_URL = next((u for u in config.public_urls if u.startswith("https://")), config.public_urls[0])
-app.include_router(whatsapp.build_router(db, current_user, Conversation(db, chats, oc, tools, APP_URL)))
+conversation = Conversation(db, chats, oc, tools, APP_URL)
+app.include_router(whatsapp.build_router(db, current_user, conversation))
+app.include_router(slack.build_router(config, db, current_user, conversation))  # Slack signs its own webhooks too
 
 
 @app.get("/health")
