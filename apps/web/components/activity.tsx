@@ -75,8 +75,8 @@ function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
     const inBy = eta.visitors_in_at > now ? `all visitors in by ${clock(eta.visitors_in_at)}` : "all visitors are in";
     return (
       <p className="activity-eta">
-        <strong>{left > 0 ? `${minutes(left)} left` : "Finishing now"}</strong>
-        <span> · {inBy} · final Flagsmith numbers by {clock(eta.final_at)}</span>
+        <strong>{left > 0 ? `${minutes(left)} left.` : "Finishing now."}</strong>
+        <span> {inBy.charAt(0).toUpperCase() + inBy.slice(1)}, final Flagsmith numbers by {clock(eta.final_at)}.</span>
       </p>
     );
   }
@@ -84,7 +84,7 @@ function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
   return (
     <p className="activity-eta">
       <strong>{eta.label ?? `Ready by about ${clock(eta.final_at)}`}</strong>
-      {took != null && <span> · {span(took)} so far</span>}
+      {took != null && <span> {span(took)} so far.</span>}
     </p>
   );
 }
@@ -95,17 +95,21 @@ export function VisitorsBar({ status, compact = false }: { status: ActivityStatu
   const p = status.progress;
   if (!p || !p.total) return null;
   const a = status.arriving;
-  const share = Math.min(1, p.done / p.total);
+  const rounds = p.rounds || 1;
+  const fill = (i: number) => (i < (p.rounds_done ?? 0) ? 1 : a && i === (p.rounds_done ?? 0) ? a.done / a.of : 0);
   return (
     <div className={`visitors-bar${compact ? " compact" : ""}`}>
       <div className="visitors-track" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}
         aria-label={`${p.done} of ${p.total} ${p.label}`}>
-        <span className={`visitors-fill${a ? " arriving" : ""}`} style={{ width: `${share * 100}%` }} />
+        {Array.from({ length: rounds }, (_, i) => (
+          <span key={i} className={`visitors-round${a && i === (p.rounds_done ?? 0) ? " arriving" : ""}`}>
+            <span style={{ width: `${Math.min(1, fill(i)) * 100}%` }} />
+          </span>
+        ))}
       </div>
       <p className="visitors-note">
-        <strong>{p.done.toLocaleString()} of {p.total.toLocaleString()} {p.label}</strong>
-        {a ? <> · round {a.round} of {a.rounds} arriving now: {a.done} of {a.of}</>
-          : p.rounds ? <> · {p.rounds_done} of {p.rounds} rounds</> : null}
+        <strong>{p.done.toLocaleString()}</strong> of {p.total.toLocaleString()} {p.label}
+        {a ? <>, round {a.round} of {a.rounds} arriving now</> : p.rounds ? <>, {p.rounds_done} of {p.rounds} rounds done</> : null}
       </p>
     </div>
   );
@@ -116,16 +120,14 @@ export function LiveStrip({ status, onOpen }: { status: ActivityStatus; onOpen?:
   const now = useNow(true);
   const left = status.eta && now != null ? status.eta.final_at - now : null;
   return (
-    <div className="live-strip" role="status" aria-live="polite">
-      <span className="live-strip-head">
+    <button type="button" className="live-strip" onClick={onOpen} aria-label={`${status.headline}. Show the full status`}>
+      <span className="live-strip-head" role="status" aria-live="polite">
         <BrandMark source={status.source} size={16} />
-        <span className="activity-dot live" aria-hidden />
         <span className="live-strip-text">{status.headline}</span>
-        {left != null && <span className="live-strip-eta">{left > 0 ? minutes(left).toLowerCase() + " left" : "finishing now"}</span>}
-        {onOpen && <button type="button" className="live-strip-open" onClick={onOpen}>Details</button>}
+        {left != null && <span className="live-strip-eta">{left > 0 ? `${minutes(left)} left` : "Finishing now"}</span>}
       </span>
       <VisitorsBar status={status} compact />
-    </div>
+    </button>
   );
 }
 
