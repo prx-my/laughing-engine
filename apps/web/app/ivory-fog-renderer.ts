@@ -123,15 +123,33 @@ const fragmentSource = `
 
     vec3 color = ivoryPalette(light);
     if (homeProgress > 0.0) {
-      float seam = uv.x + (body - 0.5) * (0.094 + 0.20 * homeInfusion) + (silk - 0.5) * 0.065;
-      float ivorySide = smoothstep(0.107, 0.285, seam);
       vec3 brown = ivoryPalette(0.105 + body * 0.19 + silk * 0.063);
       float haze = clamp(0.63 + (body - 0.5) * 0.80 + (silk - 0.5) * 0.44 + glow * 0.14, 0.0, 1.0);
       vec3 ivory = mix(vec3(0.926, 0.854, 0.736), vec3(0.998, 0.979, 0.932), haze);
-      vec3 home = mix(brown, ivory, ivorySide);
+      // A continuous source feeds the upper edge. Two drifting fields stretch the diluted pigment into wisps.
+      float portrait = 1.0 - smoothstep(0.55, 0.90, aspect);
+      float spaceForRail = smoothstep(0.17, 0.35, uv.x);
+      float flowX = uv.x * 4.7 - seconds * 0.086;
+      float current = fog(vec2(flowX + curl.x * 1.4, 8.3 + uv.y * 2.1 - seconds * 0.055));
+      float threads = fog(vec2(flowX * 2.0 + current * 3.3 + uv.y * 4.6,
+                               20.6 + uv.y * 4.4 + curl.y * 1.9 + seconds * 0.071));
+
+      float coreDepth = mix(0.062, 0.142, spaceForRail) + (current - 0.5) * 0.068;
+      coreDepth = mix(coreDepth, 0.035 + current * 0.024, portrait);
+      float coreFalloff = 1.0 - clamp(uv.y / coreDepth, 0.0, 1.0);
+      float core = coreFalloff * coreFalloff * (0.88 + body * 0.10);
+      float reach = mix(0.16, 0.34, spaceForRail) + (current - 0.5) * 0.21 + curl.y * 0.14;
+      reach = mix(reach, 0.14 + current * 0.17, portrait);
+      float diffusion = smoothstep(0.0, max(0.09, reach), uv.y);
+      float dilution = 1.0 - diffusion;
+      float wisps = dilution * dilution * smoothstep(0.22, 0.73, threads)
+                    * mix(0.62, 0.33, portrait);
+      float pigment = 1.0 - (1.0 - core) * (1.0 - wisps);
+      vec3 soften = mix(brown, ivoryPalette(0.49 + silk * 0.18), diffusion * 0.82);
+      vec3 home = mix(ivory, soften, pigment * 0.96);
       float blend = fogBlend(homeMixing, homeInfusion, body, silk);
       color = mix(color, home, blend);
-      light = mix(light, mix(0.23, 0.9, ivorySide), blend);
+      light = mix(light, 0.86 - pigment * 0.58, blend);
     }
 
     if (loginProgress > 0.0) {

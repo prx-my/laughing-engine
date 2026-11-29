@@ -35,7 +35,13 @@
 }
 
 .ivory-fog-home-fallback {
-  background: linear-gradient(90deg, #261811, #513322 11%, #a98562 19%, #ead5b4 27%, #fbf1dd 40%, #faf0df);
+  --fog-neck: 2.5%;
+  --fog-edge: 20%;
+  background:
+    linear-gradient(#513322, rgb(96 65 45 / 0.37) var(--fog-neck), rgb(176 133 92 / 0.06) 10%, transparent var(--fog-edge)),
+    radial-gradient(ellipse 34% var(--fog-edge) at 48% 0%, rgb(176 133 92 / 0.35), transparent),
+    radial-gradient(ellipse 30% var(--fog-edge) at 84% 0%, rgb(176 133 92 / 0.42), transparent),
+    linear-gradient(156deg, #fbf1dd, #faf0df 48%, #ead5b4 150%);
 }
 
 .ivory-fog-login-fallback {
@@ -365,3 +371,7 @@
   .twig-title-halo { display: none; }
   .twig-action, .twig-header-action, .ivory-fog-home-fallback, .ivory-fog-login-fallback { transition: none; }
 }
+  .ivory-fog-home-fallback {
+    --fog-neck: 1.5%;
+    --fog-edge: 12%;
+  }
