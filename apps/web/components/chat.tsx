@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react
 import { api, chatsChanged, type Card, type Chat as ChatData, type Message, type Tool } from "@/lib/api";
 import { ActivityCard } from "./activity";
 import { Live, Merged, Preview } from "./cards";
+import { CoffeeProgress } from "./coffee-progress";
 import { ArrowUp, Square } from "./icons";
 import { Markdown } from "./markdown";
 import { StageRail } from "./stage-rail";
@@ -184,11 +185,28 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSlug = useRef<string | null>(null);
+  const coffeeTurn = useRef<{ previousUser?: string; stopped?: boolean } | null>(null);
+  const [finishedReply, setFinishedReply] = useState<string | null>(null);
   const base = `/api/chats/${chatId}`;
 
   const load = useCallback(async () => {
     try {
       const data = await api<ChatData>(base);
+      if (data.busy && !coffeeTurn.current) {
+        coffeeTurn.current = {};
+        setFinishedReply(null);
+      }
+      const pending = coffeeTurn.current;
+      if (!data.busy && pending) {
+        const lastUser = data.messages.findLastIndex((m) => m.who === "you");
+        if (lastUser >= 0 && data.messages[lastUser].id !== pending.previousUser) {
+          coffeeTurn.current = null;
+          const reply = data.messages.slice(lastUser + 1).findLast((m) => m.error || m.text || m.cards?.length);
+          if (reply && !reply.error && !pending.stopped && !data.permissions.length && !data.questions?.length) {
+            setFinishedReply(reply.id);
+          }
+        }
+      }
       setChat(data);
       setLive((l) => Object.fromEntries(Object.entries(l).filter(([id]) => !data.messages.some((m) => m.id === id && m.text))));
       // opencode names the chat after the first reply: keep the URL and sidebar in step
@@ -241,6 +259,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   async function send(over?: string) {
     const t = (over ?? text).trim();
     if (!t || sending || chat.busy) return;
+    coffeeTurn.current = { previousUser: chat.messages.findLast((m) => m.who === "you")?.id };
+    setFinishedReply(null);
     setSending(true);
     setErr("");
     if (over === undefined) setText("");
@@ -249,6 +269,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
       await api(`${base}/messages`, { method: "POST", body: JSON.stringify({ text: t }) });
       refresh();
     } catch (e) {
+      coffeeTurn.current = null;
       if (over === undefined) setText(t);
       setErr(e instanceof Error ? e.message : "Could not send that. Try again.");
       void load();
@@ -258,6 +279,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   }
 
   async function stop() {
+    coffeeTurn.current = { ...coffeeTurn.current, stopped: true };
     await api(`${base}/stop`, { method: "POST" }).catch(() => {});
     refresh();
   }
@@ -364,7 +386,8 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
             </div>
           ))}
           {chat.questions?.map((q) => <Question key={q.id} q={q} canAct={canWrite} onAnswer={(a) => reply(q.id, a)} />)}
-          {chat.busy && streaming.length === 0 && !chat.permissions.length && !chat.questions?.length && <p className="thinking">Working on it</p>}
+          {chat.busy && streaming.length === 0 && !chat.permissions.length && !chat.questions?.length && <CoffeeProgress key="working" />}
+          {!chat.busy && finishedReply && <CoffeeProgress key={finishedReply} complete />}
         </div>
       </div>
       <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}

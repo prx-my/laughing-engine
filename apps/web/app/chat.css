@@ -81,6 +81,41 @@ body:has(.app) { overflow: hidden; }
 .thinking { font-size: var(--text-md); color: var(--muted); }
 .thinking::after { content: "…"; animation: pulse 0.8s var(--ease) infinite alternate; }
 
+.coffee-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  min-height: 1.85rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.coffee-icon { flex: none; color: #70452d; overflow: visible; }
+.coffee-flame {
+  color: #a76538;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: coffee-flame 1.28s ease-in-out infinite alternate;
+}
+.coffee-steam { animation: coffee-steam 1.7s ease-in-out infinite; }
+.coffee-stream { stroke-dasharray: 0.38 0.62; animation: coffee-stream 1s linear infinite; }
+.coffee-progress[data-phase="serving"] .coffee-cup { animation: coffee-serve 630ms ease-out both; }
+
+@keyframes coffee-flame {
+  from { opacity: 0.65; transform: scaleY(0.76); }
+  to { opacity: 1; transform: scaleY(1.12); }
+}
+@keyframes coffee-steam {
+  0%, 100% { opacity: 0.52; transform: translateY(0); }
+  55% { opacity: 1; transform: translateY(-1.2px); }
+}
+@keyframes coffee-stream { to { stroke-dashoffset: -1; } }
+@keyframes coffee-serve {
+  from { opacity: 0.58; transform: translateX(-3px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 /* cards: one shell for anything the agent asks the person to decide */
 .card { margin: 0; padding: var(--space-5); border: 1px solid var(--hairline); border-radius: var(--radius-lg); display: grid; gap: var(--space-3); max-width: var(--measure-text); }
 .card .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -157,6 +192,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
   .thread > *, .page > * { animation: none; }
   .rail { transition: none; }
   .step.running .dot, .thinking::after { animation: none; }
+  .coffee-progress :is(.coffee-flame, .coffee-steam, .coffee-stream, .coffee-cup) { animation: none; }
 }
 
 /* rail: projects with their chats nested, like a coding agent's sidebar */
