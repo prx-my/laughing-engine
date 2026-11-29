@@ -52,7 +52,7 @@ export type TestRow = {
   history?: Snapshot[];
   rounds?: Rounds | null;
   status: "ready" | "running" | "shipped";
-  results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[] }) | null;
+  results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[]; next_update_minutes?: number }) | null;
   live_url: string | null;
   started_at: string;
   updated_at: string;
