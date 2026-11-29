@@ -26,6 +26,7 @@ class FakeGitHub:
     def __init__(self):
         self.issued = 0
         self.revoked = []
+        self.revoked_paths = []
         self.repos = [
             {"full_name": "me/app", "name": "app", "private": True, "clone_url": "https://github.com/me/app.git",
              "owner": {"login": "me"}, "permissions": {"push": True}},
@@ -47,8 +48,9 @@ class FakeGitHub:
         auth_header = request.headers.get("authorization", "")
         if request.url.path.startswith("/applications/") and request.method == "DELETE":
             self.revoked.append(json.loads(request.content)["access_token"])
+            self.revoked_paths.append(request.url.path)
             return httpx.Response(204)
-        if not auth_header.startswith("Bearer access-"):
+        if not auth_header.startswith("Bearer access-") or auth_header.removeprefix("Bearer ") in self.revoked:
             return httpx.Response(401)
         if request.url.path == "/user":
             return httpx.Response(200, json={"id": 42, "login": "me"})
@@ -145,6 +147,7 @@ def test_disconnect_revokes_and_forgets(env):
     connect(client)
     client.post("/api/github/disconnect")
     assert fake.revoked == ["access-1"]
+    assert fake.revoked_paths == ["/applications/gh-client/token"]  # this token only, not the whole grant
     assert db.github_account(ME) is None
     assert client.get("/api/github").json()["connected"] is False
 
@@ -156,3 +159,12 @@ def test_git_gets_the_token_as_a_header_not_in_the_url(env):
     assert git_env["GIT_CONFIG_KEY_0"] == "http.https://github.com/.extraheader"
     assert git_env["GIT_CONFIG_VALUE_0"] == "Authorization: Basic " + base64.b64encode(b"x-access-token:access-1").decode()
     assert git_env["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_a_token_github_cancelled_is_not_handed_to_git(env):
+    client, _, fake = env
+    connect(client)
+    fake.revoked.append("access-1")  # e.g. the same GitHub user connected again elsewhere
+    with pytest.raises(github.NotConnected):
+        asyncio.run(client.gh.git_env(ME))
+    assert client.get("/api/github").json()["expired"] is True  # the app asks to connect again
