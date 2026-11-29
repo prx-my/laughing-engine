@@ -128,7 +128,14 @@
   text-wrap: balance;
 }
 
-.twig-login-google {
+.twig-login-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.twig-login-action {
   --arrival: 680ms;
   display: inline-flex;
   align-items: center;
@@ -145,8 +152,10 @@
   text-decoration: none;
 }
 
-.twig-login-google:hover { background: #fff; }
-.twig-login-google:focus-visible { outline-color: #38251a; }
+.twig-login-action:hover { background: #fff; }
+.twig-login-action:focus-visible { outline-color: #38251a; }
+.twig-login-demo { background: #edddc6; }
+.twig-login-demo:hover { background: #f8ead6; }
 
 .twig-login-error {
   color: #942e26;

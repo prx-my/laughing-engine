@@ -34,10 +34,18 @@ export default function LoginPage() {
           <p className="twig-login-lede twig-arrive">
             Ask for a change in plain words. Approve the preview. Flagsmith picks the version that wins.
           </p>
-          <a className="twig-login-google twig-arrive" href="/auth/google">
-            <GoogleG />
-            Continue with Google
-          </a>
+          <div className="twig-login-actions">
+            <a className="twig-login-action twig-arrive" href="/auth/google">
+              <GoogleG />
+              Continue with Google
+            </a>
+            <a
+              className="twig-login-action twig-login-demo twig-arrive"
+              href="https://twig.vertexfold.com/home/signup-demo/getting-started-with-the-signup-demo-f013d677"
+            >
+              Test for judge
+            </a>
+          </div>
           <Suspense>
             <LoginError />
           </Suspense>
