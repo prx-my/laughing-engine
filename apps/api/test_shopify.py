@@ -35,6 +35,10 @@ class FakeShopify:
         self.deletes: list[tuple[str, list[str]]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/":  # a development store's storefront
+            return httpx.Response(302, headers={"location": f"https://{SHOP}/password"})
+        if request.method == "GET" and request.url.path == "/password":
+            return httpx.Response(200, text="<input type=password>")
         if request.url.path == "/admin/oauth/access_token":
             form = parse_qs(request.content.decode())
             if form.get("grant_type") == ["refresh_token"] and form["refresh_token"] != [f"refresh-{self.issued}"]:
@@ -112,7 +116,8 @@ def connect(client, tamper=False):
 
 def test_connect_stores_encrypted_expiring_tokens(env):
     client, db, _, _ = env
-    assert connect(client).headers["location"].endswith("/connect?shopify=connected")
+    assert connect(client).headers["location"] == "http://localhost:3000/p/demo"  # one step: straight into the store's project
+    assert shopify.is_shopify(db.project("demo"))
     store = db.shopify_store(ME, SHOP)
     assert "shpat-1" not in store["access_token"] and store["refresh_expires_at"]
     assert client.get("/api/shopify").json()["stores"][0]["shop"] == SHOP
@@ -167,3 +172,11 @@ def test_theme_as_a_repo_preview_then_publish(env, tmp_path):
 def test_valid_hmac():
     assert shopify.valid_hmac(signed({"shop": SHOP, "code": "c"}), SECRET)
     assert not shopify.valid_hmac({"shop": SHOP, "code": "c", "hmac": "00"}, SECRET)
+
+
+def test_a_store_password_is_asked_for_only_when_the_store_has_one(env):
+    client, db, shop, _ = env
+    connect(client)
+    assert asyncio.run(shop.needs_password(ME, SHOP)) is True  # its storefront redirects to /password
+    client.post(f"/api/shopify/{SHOP}/password", json={"password": "letmein"})
+    assert asyncio.run(shop.needs_password(ME, SHOP)) is False
