@@ -186,6 +186,8 @@ class Conversation:
                 path = self.tools.shot_file(chat["id"], preview["shots"][side]["mobile"].rsplit("/", 1)[1])
                 if path:
                     await whatsapp.send_image_file(to, path, "Before" if side == "before" else f"After: {preview.get('summary', '')}".strip(": "))
+        if preview and preview.get("preview_url") and closing:  # a Shopify store's own preview of the private theme copy
+            text += f"\n\nOpen the preview: {preview['preview_url']}"
         if live and live.get("live_url"):
             text += f"\n\nLive preview: {live['live_url']}"
         if results:

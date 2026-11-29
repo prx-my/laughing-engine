@@ -34,7 +34,7 @@ local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes t
 | Piece | Today | Status |
 |---|---|---|
 | WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com (2026-11-29); linking by code built |
-| Shopify | yes | planned |
+| Shopify | yes | built: theme as the repo (connect, preview on a theme copy, publish); dev stores until Shopify approves |
 | WordPress | yes | planned |
 | Telegram | backup channel if time allows | planned |
 | Slack, Discord | roadmap | — |
@@ -97,14 +97,28 @@ A linked number is another window onto the same chats as the web (`apps/api/conv
   **Submit the template in WhatsApp Manager early — review can take hours.**
 - PDF reports: `document` message from a public URL. Scheduled reports (outside the window) need a template too.
 
-## Shopify
+## Shopify — built (theme as the repo)
 
-- Connect: Shopify OAuth from the profile (custom app, scopes to read the store and install a script).
-- Install: one script tag (`exp.js`) on the storefront — via the ScriptTag API, or a theme app embed
-  if ScriptTag is not allowed for the app. **Verify which at build time.**
-- Variants are copy/style patches applied by the snippet from the Flagsmith flag value — no theme file edits,
-  so nothing can break the live theme.
-- Ship it = the winning patch becomes the flag's default at 100%. Optional later: write it into the theme.
+Script tags are gone: Shopify stopped accepting new ones on 1 Oct 2026 and stops running old ones on
+1 Mar 2027. So a store's **theme** plays the part of a GitHub repo (`apps/api/shopify.py`):
+
+| Step | GitHub project | Shopify store |
+|---|---|---|
+| Connect | GitHub OAuth | Shopify OAuth (`read_themes,write_themes`), expiring tokens refreshed automatically |
+| Base | clone | git copy of the live (MAIN) theme, branch `live`, re-read at every new chat |
+| Chat | worktree branch | worktree branch from `live`; the agent edits Liquid/CSS/JSON |
+| Preview | dev server screenshots | changed files uploaded to a private copy of the theme (`themeDuplicate`, one per chat); screenshots of the store vs `?preview_theme_id=` |
+| Publish | push a branch | changed files uploaded to the live theme (`themeFilesUpsert`, 50 per call) |
+| A/B test | Flagsmith SDK in the code | Flagsmith's CDN build in `layout/theme.liquid`, same experiment tools |
+
+- Connections page: type the store address → Shopify's consent screen → back to Connections.
+  Add the **storefront password** (development stores always have one; screenshots enter it).
+  **Use for changes** makes the store a project.
+- App: made in the Dev Dashboard (dev.shopify.com), not embedded, legacy install flow on,
+  redirect `<each PUBLIC_URL>/auth/shopify/callback`, distribution **Public**. Keys go in
+  `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`.
+- **Gate for real merchants:** a public app that edits themes needs Shopify's theme-modification
+  exemption and App Store review. Until then it installs on development stores only.
 
 ## WordPress
 

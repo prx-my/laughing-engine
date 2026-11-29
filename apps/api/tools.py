@@ -16,6 +16,7 @@ import workspace as ws
 from db import DB
 from github import GitHub, NotConnected
 from settings import Settings
+from shopify import NotConnected as ShopifyNotConnected, Shopify, is_shopify, shop_of
 
 INSTRUCTIONS = """\
 You work for someone who is not technical, through the Laughing Engine app. They describe
@@ -80,8 +81,9 @@ def repo_full_name(project: dict) -> str | None:
 
 
 class Tools:
-    def __init__(self, settings: Settings, db: DB, gh: GitHub, dev: ws.DevServers):
+    def __init__(self, settings: Settings, db: DB, gh: GitHub, dev: ws.DevServers, shopify: Shopify | None = None):
         self.settings, self.db, self.gh, self.dev = settings, db, gh, dev
+        self.shopify = shopify
         self.shots_dir = settings.data_dir / "shots"
 
     def _chat(self, chat_id: str) -> tuple[dict, dict]:
@@ -104,6 +106,8 @@ class Tools:
         query = str(args.get("query") or "")
         if query and not query.startswith("?"):
             query = "?" + query
+        if is_shopify(project):
+            return await self._shopify_preview(chat, project, path, query, args)
         command = args.get("dev_command") or None
         base = Path(project["directory"])
         if not (base / ".git").exists():  # e.g. after WORKSPACES_DIR moved: clone "before" again
@@ -129,6 +133,31 @@ class Tools:
         await asyncio.gather(*jobs)
         self.db.update_chat(chat_id, status="previewing")
         return {"kind": "preview", "n": n, "path": path, "summary": args.get("summary") or "", "shots": shots}
+
+    async def _shopify_preview(self, chat: dict, project: dict, path: str, query: str, args: dict) -> dict:
+        """A store's theme: upload the chat's changes to its private copy, then the live store vs that copy."""
+        if not self.shopify:
+            raise ValueError("Shopify isn't set up on this server")
+        shop = shop_of(project)
+        try:
+            theme = await self.shopify.preview(chat, project)
+        except ShopifyNotConnected:
+            raise ValueError("the store's Shopify connection expired; connect it again in the app")
+        password = self.shopify.storefront_password(chat["user_email"], shop)
+        n = self.db.next_preview(chat["id"])
+        folder = self.shots_dir / chat["id"]
+        extra = ("&" + query[1:]) if query else ""
+        urls = {"before": f"https://{shop}{path}", "after": f"https://{shop}{path}?preview_theme_id={theme}{extra}"}
+        jobs, shots = [], {"before": {}, "after": {}}
+        for side, url in urls.items():
+            for size in ws.SIZES:
+                name = f"{n}-{side}-{size}.png"
+                jobs.append(ws.screenshot(url, folder / name, size, store_password=password))
+                shots[side][size] = f"/api/chats/{chat['id']}/shots/{name}"
+        await asyncio.gather(*jobs)
+        self.db.update_chat(chat["id"], status="previewing")
+        return {"kind": "preview", "n": n, "path": path, "summary": args.get("summary") or "", "shots": shots,
+                "preview_url": urls["after"]}
 
     # ------------------------------------------------------------ publish
 
@@ -177,6 +206,8 @@ class Tools:
 
     async def live(self, chat_id: str, wait: float = 0) -> dict:
         chat, project = self._chat(chat_id)
+        if is_shopify(project):  # the change is on the live store itself, nothing to build
+            return {"kind": "live", "branch": None, "live_url": chat.get("live_url"), "state": "ready" if chat.get("live_url") else "none"}
         full = repo_full_name(project)
         branch = chat.get("pushed_branch")
         out = {"kind": "live", "branch": branch, "live_url": chat.get("live_url"), "state": "ready" if chat.get("live_url") else "none"}
@@ -200,6 +231,17 @@ class Tools:
 
     async def publish(self, chat_id: str, args: dict) -> dict:
         chat, project = self._chat(chat_id)
+        if is_shopify(project):
+            if not self.shopify:
+                return {"error": "Shopify isn't set up on this server."}
+            message = (args.get("message") or chat.get("title") or "Change from Twigs").strip()[:200]
+            try:
+                out = await self.shopify.publish(chat, project, message)
+            except ShopifyNotConnected:
+                return {"error": "The store's Shopify connection expired; connect it again in the app."}
+            if out.get("live_url"):
+                self.db.update_chat(chat_id, status="published", live_url=out["live_url"])
+            return out
         owner = chat["user_email"]
         try:
             env = await self.gh.git_env(owner)

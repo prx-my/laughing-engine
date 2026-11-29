@@ -167,7 +167,8 @@ class DevServers:
             self.stop(Path(key))
 
 
-async def screenshot(url: str, out: Path, size: str) -> None:
+async def screenshot(url: str, out: Path, size: str, store_password: str | None = None) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     width, height = SIZES[size]
-    await run([sys.executable, str(SHOOT), url, str(out), str(width), str(height)], timeout=150)
+    env = {**os.environ, "SHOOT_STORE_PASSWORD": store_password} if store_password else None
+    await run([sys.executable, str(SHOOT), url, str(out), str(width), str(height)], env=env, timeout=150)

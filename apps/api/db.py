@@ -97,6 +97,19 @@ create table if not exists link_codes (
   user_email text not null,
   expires_at text not null
 );
+-- Shopify stores a user connected (tokens and the storefront password arrive here encrypted)
+create table if not exists shopify_stores (
+  user_email text not null,
+  shop text not null,                -- <name>.myshopify.com
+  access_token text not null,
+  access_expires_at text,
+  refresh_token text,
+  refresh_expires_at text,
+  scope text,
+  storefront_password text,          -- development stores show a password page to visitors
+  connected_at text not null default (datetime('now')),
+  primary key (user_email, shop)
+);
 """
 
 
@@ -179,6 +192,35 @@ class DB:
     def delete_github_account(self, user: str) -> None:
         with self.connect() as conn:
             conn.execute("delete from github_accounts where user_email = ?", (user,))
+
+    # Shopify stores
+    def save_shopify_store(self, user: str, shop: str, **fields) -> None:
+        cols = ["user_email", "shop", *fields]
+        updates = ", ".join(f"{c} = excluded.{c}" for c in fields) or "shop = excluded.shop"
+        with self.connect() as conn:
+            conn.execute(
+                f"insert into shopify_stores ({', '.join(cols)}) values ({', '.join('?' for _ in cols)}) "
+                f"on conflict (user_email, shop) do update set {updates}",
+                (user, shop, *fields.values()),
+            )
+
+    def update_shopify_store(self, user: str, shop: str, **fields) -> None:
+        with self.connect() as conn:
+            conn.execute(f"update shopify_stores set {', '.join(f'{c} = ?' for c in fields)} where user_email = ? and shop = ?",
+                         (*fields.values(), user, shop))
+
+    def shopify_store(self, user: str, shop: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from shopify_stores where user_email = ? and shop = ?", (user, shop)).fetchone()
+        return dict(row) if row else None
+
+    def shopify_stores(self, user: str) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute("select * from shopify_stores where user_email = ? order by connected_at", (user,))]
+
+    def delete_shopify_store(self, user: str, shop: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from shopify_stores where user_email = ? and shop = ?", (user, shop))
 
     # chats: one opencode session, folder and branch each
     def add_chat(self, **fields) -> None:

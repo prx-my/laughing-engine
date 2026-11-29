@@ -31,6 +31,8 @@ class Settings:
     flagsmith_project_id: int = 0
     github_client_id: str = ""
     github_client_secret: str = ""
+    shopify_client_id: str = ""
+    shopify_client_secret: str = ""
     token_encryption_key: str = ""
     opencode_url: str = "http://127.0.0.1:4097"
     opencode_password: str = ""
@@ -64,6 +66,8 @@ def load() -> Settings:
         flagsmith_project_id=int(os.environ.get("FLAGSMITH_PROJECT_ID") or 0),
         github_client_id=os.environ.get("GITHUB_CLIENT_ID", "").strip(),
         github_client_secret=os.environ.get("GITHUB_CLIENT_SECRET", "").strip(),
+        shopify_client_id=os.environ.get("SHOPIFY_CLIENT_ID", "").strip(),
+        shopify_client_secret=os.environ.get("SHOPIFY_CLIENT_SECRET", "").strip(),
         token_encryption_key=os.environ.get("TOKEN_ENCRYPTION_KEY", "").strip(),
         opencode_url=os.environ.get("OPENCODE_URL", "http://127.0.0.1:4097"),
         opencode_password=_required("OPENCODE_PASSWORD"),
