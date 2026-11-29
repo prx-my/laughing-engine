@@ -91,7 +91,6 @@ export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null
             <a className="btn" href={url} target="_blank" rel="noreferrer">Open the live preview</a>
             {card.github_url && <a className="chip" href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
           </div>
-          <p className="live-url">{url}</p>
         </>
       ) : card.state === "failed" ? (
         <p className="small">The site&apos;s host couldn&apos;t build this version. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>

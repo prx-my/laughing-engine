@@ -173,7 +173,7 @@ export function ResultsDashboard({ project }: { project: string }) {
                 <div><dt>Visitors counted</dt><dd>{totals.visitors.toLocaleString()}</dd></div>
               </dl>
 
-              <table className="results-table tests-table">
+              <div className="table-scroll scroll-slim"><table className="results-table tests-table">
                 <thead>
                   <tr>
                     <th scope="col">Test</th><th scope="col">Status</th><th scope="col">Visitors</th>
@@ -198,7 +198,7 @@ export function ResultsDashboard({ project }: { project: string }) {
                     <tr key="none"><th scope="row">—</th><td>—</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
 
               {chosen && (
                 <section className="card test results" aria-label={`Test: ${chosen.title}`}>

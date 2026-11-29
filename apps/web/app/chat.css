@@ -83,7 +83,9 @@ body:has(.app) { overflow: hidden; }
 
 /* cards: one shell for anything the agent asks the person to decide */
 .card { margin: 0; padding: var(--space-5); border: 1px solid var(--hairline); border-radius: var(--radius-lg); display: grid; gap: var(--space-3); max-width: var(--measure-text); }
-.card .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.card .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* links styled as buttons or chips: same box, text centred, no underline */
+a.btn, a.chip { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .card-error { border-color: var(--danger); }
 
 /* the input card */
@@ -233,7 +235,7 @@ body:has(.app) { overflow: hidden; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
 .tiles > div { display: grid; gap: var(--space-0); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); }
 .tiles dt { font-size: var(--text-xs); color: var(--muted); }
-.tiles dd { margin: 0; font: 400 var(--text-xl) var(--font-serif), Georgia, serif; font-variant-numeric: tabular-nums; }
+.tiles dd { margin: 0; font: 400 var(--text-xl) var(--font-serif), Georgia, serif; font-variant-numeric: lining-nums tabular-nums; }
 .tile-note { font-size: var(--text-xs); color: var(--muted); }
 .bars { display: grid; gap: var(--space-2); }
 .bar-row { display: grid; grid-template-columns: 6.5rem 1fr 3.5rem; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
@@ -242,7 +244,7 @@ body:has(.app) { overflow: hidden; }
 .bar.s1 { background: var(--s1); }
 .bar.s2 { background: var(--s2); }
 .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-.results-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.results-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: lining-nums tabular-nums; }
 .results-table th, .results-table td { text-align: right; padding: var(--space-1) var(--space-2); border-top: 1px solid var(--hairline); }
 .results-table th:first-child { text-align: left; font-weight: 500; }
 .results-table thead th { color: var(--muted); font-weight: 400; border-top: 0; }
@@ -264,7 +266,9 @@ body:has(.app) { overflow: hidden; }
 
 /* ---- Results dashboard (/p/<project>/results) ---- */
 .dashboard { --s1: #2a78d6; --s2: #eb6834; display: grid; gap: var(--space-4); max-width: 60rem; }
-.dashboard > div { display: grid; gap: var(--space-4); }
+.dashboard > div { display: grid; gap: var(--space-4); min-width: 0; }
+.dashboard .tiles { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
+.table-scroll { overflow-x: auto; min-width: 0; }
 .dash-empty { color: var(--muted); max-width: var(--measure-text); }
 .greyed { opacity: 0.45; filter: grayscale(1); pointer-events: none; user-select: none; }
 .tests-table th, .tests-table td { white-space: nowrap; }
