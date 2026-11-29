@@ -315,7 +315,7 @@ def test_first_message_starts_a_chat_and_relays_the_preview(convo, db, sent):
     assert sum(1 for m in sent if m.get("upload")) == 2  # screenshots uploaded, never linked publicly
     last = sent[-1]
     assert body(last) == "Here's the new button. Does it look right?"
-    assert [b["reply"]["id"] for b in last["interactive"]["action"]["buttons"]] == ["approve", "tweak"]
+    assert [b["reply"]["id"] for b in last["interactive"]["action"]["buttons"]] == ["approve", "tweak", "new"]
 
 
 def test_approve_sends_the_same_message_as_the_web_and_relays_the_live_link(convo, db, sent):
@@ -383,3 +383,14 @@ def test_a_failed_publish_comes_back_as_plain_text(convo, db, sent):
     run(convo, Message("whatsapp", PHONE, "Looks good, publish", button="approve"))
     assert sent[-1] == {"messaging_product": "whatsapp", "to": PHONE, "type": "text",
                         "text": {"body": "Connect GitHub in the app, then I can put it live."}}
+
+
+def test_a_newly_added_project_is_used_for_the_next_change(convo, db, sent, tmp_path):
+    linked(db)
+    convo.chats.turn = [PREVIEW]
+    run(convo, Message("whatsapp", PHONE, "change the button"))  # a chat in the seed project
+    with db.connect() as conn:  # the user adds their own repo afterwards
+        conn.execute("insert into projects (slug, title, repo_url, directory, created_by, created_at) "
+                     "values ('mine', 'My site', 'https://github.com/me/site.git', '/tmp/mine', ?, datetime('now', '+1 minute'))", (ME,))
+    run(convo, Message("whatsapp", PHONE, "New change", button="new"))
+    assert convo.pick_project(ME)["slug"] == "mine"

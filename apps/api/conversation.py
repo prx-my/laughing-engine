@@ -23,7 +23,7 @@ CODE = re.compile(r"\b[A-HJ-NP-Z2-9]{6}\b")  # same alphabet as whatsapp.CODE_AL
 APPROVE = "Looks good, publish it."  # what the web's approve button sends
 POLL_SECONDS = 3
 WATCH_MINUTES = 15
-AFTER_PREVIEW = [("approve", "Looks good, publish"), ("tweak", "Change something")]
+AFTER_PREVIEW = [("approve", "Looks good, publish"), ("tweak", "Change something"), ("new", "New change")]
 AFTER_LIVE = [("new", "New change")]
 
 
@@ -88,10 +88,11 @@ class Conversation:
             await self.send(msg.user, f"Hi! To use Twigs here, open {self.app_url}/connect and tap Connect WhatsApp.")
 
     def pick_project(self, user: str) -> dict | None:
-        # shortcut: the project of the user's latest chat, else their newest project; let them pick when that guesses wrong
-        projects = self.db.projects(user)
-        latest = max(((c["updated_at"], p) for p in projects for c in self.db.chats(p["slug"], user)[:1]), default=None, key=lambda x: x[0])
-        return latest[1] if latest else (projects[-1] if projects else None)
+        # shortcut: the project added or worked in most recently; let the user pick when that guesses wrong
+        def last_touched(p: dict) -> str:
+            chats = self.db.chats(p["slug"], user)
+            return max(p["created_at"], chats[0]["updated_at"] if chats else "")
+        return max(self.db.projects(user), key=last_touched, default=None)
 
     async def relay(self, to: str, chat: dict, seen: set[str]) -> None:
         """Wait for the agent's turn to end, then send what it said and showed. One relay per chat."""
