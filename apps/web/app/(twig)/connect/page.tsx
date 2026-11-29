@@ -5,7 +5,7 @@ import { Rail } from "@/components/rail";
 
 export default function ConnectPage() {
   return (
-    <div className="app">
+    <div className="app twig-workspace">
       <Rail />
       <main className="main">
         <div className="pagebar"><span className="muted">Connections</span></div>

@@ -5,7 +5,7 @@ import { RepoPicker } from "@/components/repo-picker";
 
 export default function NewProjectPage() {
   return (
-    <div className="app">
+    <div className="app twig-workspace">
       <Rail />
       <main className="main">
         <div className="pagebar"><span className="muted">New project</span></div>

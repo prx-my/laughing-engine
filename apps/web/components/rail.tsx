@@ -76,7 +76,7 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
         <button type="button" className="rail-fold" onClick={() => setFolded((f) => !f)} aria-label={folded ? "Open the sidebar" : "Fold the sidebar"} aria-expanded={!folded}>
           <ChevronLeft />
         </button>
-        <span className="wordmark">{folded ? "le" : "laughing engine"}</span>
+        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">{folded ? "T" : "Twig"}</Link>
         <Link href="/new" className="rail-new" title={folded ? "New project" : undefined}>
           <Plus />
           {!folded && "New project"}
@@ -102,7 +102,7 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
       </aside>
 
       <header className="topbar">
-        <span className="wordmark">laughing engine</span>
+        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">Twig</Link>
         <nav className="topbar-nav">
           <button type="button" className="rail-link" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             Projects
@@ -113,6 +113,10 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
         {open && (
           <div className="topbar-panel scroll-slim">
             <ProjectList projects={projects} project={project} chat={chat} />
+            <div className="rail-foot">
+              {me && <span className="rail-who" title={me.email}>{me.email}</span>}
+              <a href="/auth/logout" className="rail-link">Sign out</a>
+            </div>
           </div>
         )}
       </header>

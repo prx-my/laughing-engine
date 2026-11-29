@@ -12,7 +12,7 @@ export default async function ChatPage({ params }: PageProps<"/p/[slug]/[chat]">
   if (!id) notFound();
 
   return (
-    <div className="app">
+    <div className="app twig-workspace">
       <Rail project={slug} chat={id} />
       <Chat key={id} chatId={id} project={slug} />
     </div>

@@ -9,6 +9,10 @@ const EXIT_DURATION = 1220;
 type Navigation = { navigate: (href: string) => boolean };
 const TwigNavigation = createContext<Navigation | null>(null);
 
+function isWorkspace(path: string) {
+  return path === "/home" || path === "/new" || path === "/connect" || path.startsWith("/p/");
+}
+
 export function TwigLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   const navigation = useContext(TwigNavigation);
 
@@ -29,7 +33,8 @@ export default function TwigShell({ children }: { children: ReactNode }) {
   const [navigation, setNavigation] = useState<{ from: string; to: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const leaving = navigation?.from === pathname;
-  const fogLayout = (leaving ? navigation.to : pathname) === "/home" ? "home" : "landing";
+  const workspace = isWorkspace(pathname);
+  const fogLayout = isWorkspace(leaving ? navigation.to : pathname) ? "home" : "landing";
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -65,7 +70,7 @@ export default function TwigShell({ children }: { children: ReactNode }) {
             <TwigLink href="/" className="twig-home-link"><span aria-hidden="true">←</span> Twig</TwigLink>
           </header>
         )}
-        <div ref={scene} key={pathname} className="twig-scene" data-leaving={leaving ? "true" : undefined}>
+        <div ref={scene} key={workspace ? "workspace" : pathname} className="twig-scene" data-leaving={leaving ? "true" : undefined}>
           {children}
         </div>
       </div>
