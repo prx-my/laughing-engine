@@ -279,6 +279,18 @@
 }
 .twig-workspace-entry:hover { background: #472b1d; }
 
+@media (min-width: 48rem) {
+  .twig-workspace .pagebar:has(.share-button) {
+    max-width: none;
+    height: auto;
+    min-height: var(--bar);
+    padding-block: clamp(14px, 1.8vw, 24px) 0.25rem;
+    padding-inline-end: clamp(16px, 2vw, 28px);
+  }
+  .twig-workspace .stage-dots { padding-top: calc(var(--bar) + clamp(14px, 1.8vw, 24px) + var(--space-3)); }
+  .twig-workspace .stage-panel { top: calc(var(--bar) + clamp(14px, 1.8vw, 24px)); }
+}
+
 @media (max-width: 47.99rem) {
   .twig-workspace { --workspace-gutter: clamp(16px, 5vw, 42px); }
   .twig-workspace .visitor-rail { width: 100%; max-height: 30dvh; overflow-y: auto; }
@@ -291,9 +303,11 @@
   }
   .twig-workspace .topbar-panel .rail-foot { margin-top: 1rem; }
   .twig-workspace .topbar-nav .rail-link { padding-inline: clamp(5px, 2vw, 10px); font-size: clamp(0.70rem, 3.1vw, 0.86rem); }
-  .twig-open-chat .pagebar { padding-inline-end: calc(var(--workspace-gutter) + 4.2rem); }
+  .twig-open-chat .pagebar { padding-inline-end: calc(var(--workspace-gutter) + 6rem); }
+  .twig-open-chat .pagebar > .pagebar-actions { margin-inline-start: 0; min-width: 0; max-width: 100%; }
+  .twig-open-chat .pagebar .rail-link { margin-inline-start: 0; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
   .twig-workspace .pagebar .rail-link { padding: 0; font-size: 0.72rem; }
-  .twig-workspace .stages { inset-block: var(--space-2) auto; inset-inline-end: var(--workspace-gutter); width: auto; }
+  .twig-workspace .stages { inset-block: calc((var(--bar) - 2.25rem) / 2) auto; inset-inline-end: var(--workspace-gutter); width: auto; }
   .twig-workspace .stage-dots { display: none; }
   .twig-workspace .stage-compact { display: block; padding: 0.48rem 0.65rem; border-radius: 999px; background: var(--surface-active); font-size: 0.72rem; }
   .twig-workspace .stage-panel { right: 0; top: 2.35rem; }

@@ -74,12 +74,40 @@ body:has(.app) { overflow: hidden; }
 .step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step.failed b { color: var(--danger); }
 .dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--muted); flex-shrink: 0; transform: translateY(-0.1rem); }
-.step.running .dot { background: var(--ink); animation: pulse 1s var(--ease) infinite alternate; }
+.step.running .dot { background: var(--ink); }
+.steps-box[data-processing] .step.running .dot { animation: pulse 1s var(--ease) infinite alternate; }
 .step.completed .dot { background: var(--fresh); }
 .step.failed .dot { background: var(--danger); }
 @keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }
 .thinking { font-size: var(--text-md); color: var(--muted); }
-.thinking::after { content: "…"; animation: pulse 0.8s var(--ease) infinite alternate; }
+.thinking::after { content: "…"; }
+.thinking:not(:where(.thread .card .thinking))::after { animation: pulse 0.8s var(--ease) infinite alternate; }
+
+@keyframes status-sweep {
+  /* Move the entire highlight past both edges before the loop resets. */
+  from { background-position: 165% center; }
+  to { background-position: -65% center; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) {
+    :is(
+      .bot[data-processing] > .card > .thinking,
+      .thread .card.live > .thinking,
+      .steps-box[data-processing] > summary > span,
+      .steps-box[data-processing] .step:is(.pending, .running) > .step-label,
+      .coffee-progress:is([data-phase="brewing"], [data-phase="pouring"]) > span,
+      .activity.a-working > .activity-headline
+    ) {
+      width: fit-content;
+      background: var(--ink) linear-gradient(90deg, transparent 30%, #955520 44% 56%, transparent 70%) no-repeat;
+      background-size: 180% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: status-sweep 1.25s linear infinite;
+    }
+  }
+}
 
 .coffee-progress {
   display: flex;
@@ -191,7 +219,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 @media (prefers-reduced-motion: reduce) {
   .thread > *, .page > * { animation: none; }
   .rail { transition: none; }
-  .step.running .dot, .thinking::after { animation: none; }
+  .steps-box[data-processing] .step.running .dot, .thinking::after { animation: none; }
   .coffee-progress :is(.coffee-flame, .coffee-steam, .coffee-stream, .coffee-cup) { animation: none; }
 }
 

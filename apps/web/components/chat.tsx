@@ -37,7 +37,7 @@ function Text({ text }: { text: string }) {
 
 // The agent's steps, as the server labels them ("Looked through your site", "Made a change").
 // Repeats in a row fold into one line; the summary names what was done, latest last.
-function Steps({ tools }: { tools: Tool[] }) {
+function Steps({ tools, processing }: { tools: Tool[]; processing: boolean }) {
   const rows: { label: string; status: Tool["status"]; n: number }[] = [];
   for (const t of tools) {
     const last = rows.at(-1);
@@ -49,13 +49,13 @@ function Steps({ tools }: { tools: Tool[] }) {
   const kinds = [...new Set(rows.map((r) => r.label))];
   const summary = kinds.map((k, i) => (i === 0 ? k : k.charAt(0).toLowerCase() + k.slice(1))).join(", ");
   return (
-    <details className="steps-box">
-      <summary>{summary}</summary>
+    <details className="steps-box" data-processing={processing || undefined}>
+      <summary><span>{summary}</span></summary>
       <ul className="steps">
         {rows.map((r, i) => (
           <li key={i} className={`step ${r.status === "error" ? "failed" : r.status ?? ""}`}>
             <span className="dot" aria-hidden />
-            <span>{r.label}{r.n > 1 ? ` ×${r.n}` : ""}</span>
+            <span className="step-label">{r.label}{r.n > 1 ? ` ×${r.n}` : ""}</span>
           </li>
         ))}
       </ul>
@@ -313,6 +313,9 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
 
   // the live status of background work sits under the newest card it belongs to (or at the end, before there is one)
   const thread = foldSteps(chat.messages);
+  const processing = chat.busy && !chat.permissions.length && !chat.questions?.length;
+  const lastUserAt = thread.findLastIndex((m) => m.who === "you");
+  const activeStepsAt = processing ? thread.findLastIndex((m, i) => i > lastUserAt && m.tools?.length) : -1;
   const anchorOf = (kinds: Card["kind"][]) => [...thread].reverse().find((m) => m.cards?.some((c) => kinds.includes(c.kind)))?.id;
   const testAt = anchorOf(["experiment", "visitors", "results", "shipped"]);
   const buildAt = anchorOf(["live", "merged"]);
@@ -360,12 +363,12 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
         <div className="thread" aria-live="polite">
           {!loaded && <p className="thinking">Loading</p>}
           {meta && !canWrite && <p className="notice">{meta.owner ? <>You&apos;re viewing {meta.owner}&apos;s chat.</> : <>You&apos;re viewing a shared chat.</>} Only its owner can reply.</p>}
-          {thread.map((m) =>
+          {thread.map((m, i) =>
             m.who === "you" ? (
               <p key={m.id} className="you"><Text text={m.text} /></p>
             ) : (
-              <div key={m.id} className="bot">
-                {m.tools && m.tools.length > 0 && <Steps tools={m.tools} />}
+              <div key={m.id} className="bot" data-processing={(processing && i > lastUserAt) || undefined}>
+                {m.tools && m.tools.length > 0 && <Steps tools={m.tools} processing={i === activeStepsAt} />}
                 {(m.text || live[m.id]) && <Markdown text={m.text || live[m.id]} />}
                 {m.cards?.map((c, i) => card(m, c, i))}
                 {statusFor(m.id)}
@@ -392,7 +395,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
             </div>
           ))}
           {chat.questions?.map((q) => <Question key={q.id} q={q} canAct={canWrite} onAnswer={(a) => reply(q.id, a)} />)}
-          {chat.busy && streaming.length === 0 && !chat.permissions.length && !chat.questions?.length && <CoffeeProgress key="working" />}
+          {processing && streaming.length === 0 && <CoffeeProgress key="working" />}
           {!chat.busy && finishedReply && <CoffeeProgress key={finishedReply} complete />}
         </div>
       </div>
