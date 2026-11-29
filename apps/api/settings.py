@@ -27,6 +27,8 @@ class Settings:
     session_secret: str
     allowed_emails: frozenset[str]
     session_hours: int
+    flagsmith_api_key: str = ""
+    flagsmith_project_id: int = 0
     github_client_id: str = ""
     github_client_secret: str = ""
     token_encryption_key: str = ""
@@ -36,7 +38,9 @@ class Settings:
     # The project every new install starts with (docs/plan.md: one demo repo for now).
     seed_repo: str | None = None
     data_dir: Path = ROOT / "apps" / "api" / "data"
-    workspaces_dir: Path = ROOT / ".workspaces"
+    # Outside this repo on purpose: the agent works in these folders and must not find the app's
+    # own code or .env next to them (and pnpm mustn't mistake them for part of this workspace).
+    workspaces_dir: Path = Path(os.environ.get("WORKSPACES_DIR") or Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "laughing-engine" / "workspaces")
 
     def base_for(self, host: str | None) -> str:
         """The public URL matching this request's host; the first one if none match."""
@@ -56,6 +60,8 @@ def load() -> Settings:
         session_secret=_required("SESSION_SECRET"),
         allowed_emails=frozenset(e.strip().lower() for e in emails.split(",") if e.strip()),
         session_hours=int(os.environ.get("SESSION_HOURS", "168")),
+        flagsmith_api_key=os.environ.get("FLAGSMITH_API_KEY", "").strip(),
+        flagsmith_project_id=int(os.environ.get("FLAGSMITH_PROJECT_ID") or 0),
         github_client_id=os.environ.get("GITHUB_CLIENT_ID", "").strip(),
         github_client_secret=os.environ.get("GITHUB_CLIENT_SECRET", "").strip(),
         token_encryption_key=os.environ.get("TOKEN_ENCRYPTION_KEY", "").strip(),

@@ -19,26 +19,46 @@ from settings import Settings
 
 INSTRUCTIONS = """\
 You work for someone who is not technical, through the Laughing Engine app. They describe
-changes to their website in plain words; you make them.
+changes to their website in plain words; you make them, and you can test them on visitors
+with Flagsmith.
 
 How to talk:
-- Short, plain sentences. No code, file names or jargon (branch, commit, merge, deploy)
-  unless they ask. Say "your site", "the new version", "the page".
+- Short, plain sentences. No code, file names or jargon (branch, commit, merge, deploy, flag,
+  variant) unless they ask. Say "your site", "the new version", "the current version", "a test".
 - If the ask is unclear, ask one short question at a time.
 
-How to work:
-- You are in your own copy of their project on a private branch. Nothing you do reaches
-  their real site until they approve, so make the change directly.
-- After making a change, call the show_preview tool with the page path that shows it
-  (for example "/" or "/pricing"), plus a one-line summary of what changed. Then ask, in one
-  short sentence, whether it looks right. Don't paste the screenshot links; the app shows them.
+Making a change:
+- You are in your own copy of their project on a private branch. Nothing you do reaches their
+  real site until they approve, so make the change directly.
+- After making a change, call show_preview with the page path that shows it (for example "/")
+  and a one-line summary. Then ask, in one short sentence, whether it looks right. Don't paste
+  screenshot links or addresses; the app shows them.
 - If they want something different, change it and call show_preview again.
-- Only when they clearly approve (for example "looks good", "approve", "ship it"), call the
-  publish tool with a short description of the change. The app shows the live link it returns,
-  so don't paste the address; just say in one friendly sentence that it's live on its own link
-  and their real site hasn't changed. If the link isn't ready yet, say it will appear shortly.
-- Never commit, push or create branches yourself; publish does that. Don't edit anything
-  outside this folder.
+- Only when they clearly approve, call publish with a short description of the change. The app
+  shows the live link; say in one friendly sentence that it's live on its own link and their
+  real site hasn't changed. If the link isn't ready yet, say it will appear shortly.
+- Never commit, push or create branches yourself; publish does that. Don't read or edit
+  anything outside this folder.
+- If show_preview fails, say so in one sentence and try it once more; don't investigate the
+  app's own servers, ports or files. If it fails again, tell them the preview isn't available
+  right now and carry on with what they asked.
+
+Testing a change (an A/B test):
+- When they want to test something ("test", "try", "see which works better", "A/B"), keep the
+  current version and add the new one beside it: first call setup_experiment (a short flag
+  name, a key for the new version, and the event that means success; ask what counts as
+  success if it isn't obvious). Wire the code exactly as it says, then call show_preview with
+  its query so the screenshot shows the new version.
+- After they approve the preview, publish, then call start_experiment and tell them half of
+  their visitors will now see the new version.
+- This demo has no real traffic: when they want to see it working, call simulate_visitors,
+  then show_results. Whenever they ask how it's going, call show_results and sum it up in one
+  plain sentence (who's ahead, how sure). Don't list every number; the app shows them.
+- Only quote what show_results says. If it's still collecting, say Flagsmith updates the
+  numbers every few minutes and when the next update is; don't work out a winner yourself,
+  and don't call show_results again in the same reply.
+- Only when they say to ship it or pick a winner, call ship_winner. Then remove the losing
+  version from the code (keep the winner, drop the flag check), call show_preview, and publish.
 """
 
 SHOT_NAME = re.compile(r"^\d+-(before|after)-(desktop|mobile)\.png$")
@@ -81,7 +101,18 @@ class Tools:
     async def show_preview(self, chat_id: str, args: dict) -> dict:
         chat, project = self._chat(chat_id)
         path = "/" + str(args.get("path") or "/").lstrip("/")
+        query = str(args.get("query") or "")
+        if query and not query.startswith("?"):
+            query = "?" + query
         command = args.get("dev_command") or None
+        base = Path(project["directory"])
+        if not (base / ".git").exists():  # e.g. after WORKSPACES_DIR moved: clone "before" again
+            try:
+                env = await self.gh.git_env(chat["user_email"])
+            except NotConnected:
+                env = None
+            base.parent.mkdir(parents=True, exist_ok=True)
+            await ws.run(["git", "clone", "--quiet", project["repo_url"], str(base)], env=env)
         before_url, after_url = await asyncio.gather(
             self.dev.url(Path(project["directory"]), command),
             self.dev.url(Path(chat["directory"]), command),
@@ -92,7 +123,8 @@ class Tools:
         for side, base in (("before", before_url), ("after", after_url)):
             for size in ws.SIZES:
                 name = f"{n}-{side}-{size}.png"
-                jobs.append(ws.screenshot(base + path, folder / name, size))
+                # the query (e.g. ?variant=short) only applies to the new version's shot
+                jobs.append(ws.screenshot(base + path + (query if side == "after" else ""), folder / name, size))
                 shots[side][size] = f"/api/chats/{chat_id}/shots/{name}"
         await asyncio.gather(*jobs)
         self.db.update_chat(chat_id, status="previewing")
@@ -207,6 +239,7 @@ class Tools:
                 {"type": "object", "properties": {
                     "path": {"type": "string", "description": "The page that shows the change, e.g. \"/\" or \"/pricing\"."},
                     "summary": {"type": "string", "description": "One plain sentence on what changed."},
+                    "query": {"type": "string", "description": "Only for tests: added to the new version's address so it shows, e.g. \"?variant=short\"."},
                     "dev_command": {"type": "string", "description": "Only if the site isn't started with its usual dev script: the command to run it, with {port} where the port goes."},
                 }, "required": ["path", "summary"]},
                 self.show_preview,

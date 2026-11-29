@@ -78,6 +78,16 @@ class Opencode:
         resp.raise_for_status()
         return resp.json().get("data", [])
 
+    async def forms(self, session_id: str) -> list[dict]:
+        """Questions the agent is waiting on (opencode's question tool)."""
+        resp = await self.http.get(f"/api/session/{session_id}/form")
+        resp.raise_for_status()
+        return resp.json().get("data", [])
+
+    async def reply_form(self, session_id: str, form_id: str, answer: dict) -> None:
+        resp = await self.http.post(f"/api/session/{session_id}/form/{form_id}/reply", json={"answer": answer})
+        resp.raise_for_status()
+
     async def reply_permission(self, session_id: str, request_id: str, decision: str) -> None:
         resp = await self.http.post(
             f"/api/session/{session_id}/permission/{request_id}/reply",

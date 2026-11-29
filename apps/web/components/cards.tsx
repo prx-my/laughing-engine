@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, type Card } from "@/lib/api";
+import { useState } from "react";
+import type { Card } from "@/lib/api";
 
 type PreviewCard = Extract<Card, { kind: "preview" }>;
 type LiveCard = Extract<Card, { kind: "live" }>;
@@ -54,41 +54,31 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
 }
 
 // The agent's publish call: the branch is pushed; the live link comes from the repo's host.
-export function Live({ card, chatId }: { card: LiveCard; chatId: string }) {
-  const [live, setLive] = useState<LiveCard>(card);
-  useEffect(() => setLive(card), [card]);
-
-  // Still building: ask again every 5 seconds until the host reports the link.
-  useEffect(() => {
-    if (live.live_url || live.state !== "building" && live.state !== "waiting") return;
-    const t = setInterval(() => {
-      api<LiveCard>(`/api/chats/${chatId}/live`).then((l) => setLive((x) => ({ ...x, ...l }))).catch(() => {});
-    }, 5000);
-    return () => clearInterval(t);
-  }, [chatId, live.live_url, live.state]);
-
+// The server watches for the link and pushes it, so `liveUrl` (from the chat) fills in by itself.
+export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null }) {
   if (card.status === "running" || card.status === "pending") {
     return <div className="card"><p className="thinking">Putting it live on its own preview link</p></div>;
   }
-  if (live.error) {
-    return <div className="card card-error"><p className="small">{live.error}</p></div>;
+  if (card.error) {
+    return <div className="card card-error"><p className="small">{card.error}</p></div>;
   }
+  const url = card.live_url || liveUrl;
   return (
     <div className="card live">
       <p className="label">Live preview</p>
-      {live.live_url ? (
+      {url ? (
         <>
           <p>The new version is live on its own link. Your real site hasn&apos;t changed.</p>
           <div className="chips">
-            <a className="btn" href={live.live_url} target="_blank" rel="noreferrer">Open the live preview</a>
-            {live.github_url && <a className="chip" href={live.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
+            <a className="btn" href={url} target="_blank" rel="noreferrer">Open the live preview</a>
+            {card.github_url && <a className="chip" href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
           </div>
-          <p className="live-url">{live.live_url}</p>
+          <p className="live-url">{url}</p>
         </>
-      ) : live.state === "failed" ? (
-        <p className="small">The site&apos;s host couldn&apos;t build this version. {live.github_url && <a href={live.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
-      ) : live.state === "none" ? (
-        <p className="small">Saved on its own branch. This repo has no preview host connected, so there&apos;s no live link. {live.github_url && <a href={live.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
+      ) : card.state === "failed" ? (
+        <p className="small">The site&apos;s host couldn&apos;t build this version. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
+      ) : card.state === "none" ? (
+        <p className="small">Saved on its own branch. This repo has no preview host connected, so there&apos;s no live link. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
       ) : (
         <p className="thinking">Building the live preview</p>
       )}

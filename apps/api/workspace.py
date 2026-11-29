@@ -92,8 +92,14 @@ class DevServers:
             return "yarn"
         return "npm"
 
+    @staticmethod
+    def _installed(directory: Path) -> bool:
+        """Installed = the package manager finished (it writes these last), not just a node_modules folder."""
+        nm = directory / "node_modules"
+        return any((nm / f).exists() for f in (".modules.yaml", ".package-lock.json", ".yarn-integrity", ".yarn-state.yml"))
+
     async def _install(self, directory: Path) -> None:
-        if (directory / "node_modules").exists() or not (directory / "package.json").exists():
+        if not (directory / "package.json").exists() or self._installed(directory):
             return
         pm = self._package_manager(directory)
         # --ignore-workspace: clones live inside this repo, which is a pnpm workspace itself
@@ -120,7 +126,7 @@ class DevServers:
             args = [exe, "run", script, "--port", str(port)]
         return subprocess.Popen(args, cwd=directory, env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)
 
-    async def _wait(self, directory: Path, port: int, proc: subprocess.Popen, timeout: float = 180) -> None:
+    async def _wait(self, directory: Path, port: int, proc: subprocess.Popen, timeout: float = 300) -> None:
         deadline = time.monotonic() + timeout
         async with httpx.AsyncClient(timeout=10) as http:
             while time.monotonic() < deadline:
@@ -133,7 +139,7 @@ class DevServers:
                 except httpx.HTTPError:
                     pass
                 await asyncio.sleep(1)
-        raise WorkspaceError("the dev server didn't answer within 3 minutes")
+        raise WorkspaceError("the dev server didn't answer within 5 minutes")
 
     async def url(self, directory: Path, command: str | None = None) -> str:
         key = str(directory)

@@ -40,11 +40,12 @@ It stops for a person at **Gate 1** (before anything goes live) and **Gate 2** (
 | 3 | Ask → new chat | ✅ chats with slug URLs from opencode's titles, nested under their project |
 | 4–5 | Edit, screenshots, tweaks | ✅ `show_preview`: before/after, phone and desktop |
 | 6 | Gate 1 → live link | ✅ `publish`: commit as you, push `le/<id>`, live link (for repos already on Vercel) |
-| 7–9 | Flagsmith, results, Gate 2 | ❌ in the chat · ✅ proven by hand ([flagsmith.md](flagsmith.md)) |
+| 7 | Test in Flagsmith | ✅ `setup_experiment` + `start_experiment`: flag, metric, 50/50, in the project's own environment |
+| 8 | Visitors, results | ✅ `simulate_visitors`; results card (chance to win, lift with range, rates, table) kept fresh by the server watcher |
+| 9 | Gate 2 | ✅ `ship_winner` ends the test with the winner; the agent then removes the losing version and publishes |
 
 ## Next, in order
 
 1. **Connect Vercel.** A one-popup Vercel Integration in your workspace's Connections. Adding a repo then creates its Vercel project in *your* Vercel account, and the live link is read from Vercel itself.
-2. **Flagsmith.** Each project gets its own Flagsmith project in the team's Flagsmith account, created for you. The agent's instructions teach "test" = an A/B experiment behind a flag; new tools set up the experiment and read results; "ship it" ends it with the winner.
-3. **Status rail** fed by what the tools report.
-4. **Submission.** README setup + Flagsmith usage, demo video.
+2. **Results dashboard** pinned in each project: greyed out until a test has data, then the answer in one sentence, three numbers, conversion over time with its range, the traffic split, what's next, and Export to PDF.
+3. **Submission.** README setup + Flagsmith usage, demo video.

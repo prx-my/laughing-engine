@@ -27,11 +27,19 @@ from tools import INSTRUCTIONS, Tools, chat_slug
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
 CHAT_ID = re.compile(r"^[0-9a-f]{8}$")
-OUR_TOOLS = {"show_preview": "preview", "publish": "live"}
+OUR_TOOLS = {
+    "show_preview": "preview", "publish": "live",
+    "setup_experiment": "experiment", "start_experiment": "experiment",
+    "simulate_visitors": "visitors", "show_results": "results", "ship_winner": "shipped",
+}
 
 
 class Prompt(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
+
+
+class Answer(BaseModel):
+    answer: dict[str, str | list[str]]
 
 
 class PermissionReply(BaseModel):
@@ -89,7 +97,7 @@ def _target(inp: dict) -> str | None:
 
 
 def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: Tools, current_user, model: str | None,
-                 mcp_url: str, mcp_key: str) -> APIRouter:
+                 mcp_url: str, mcp_key: str, bus=None, experiments=None) -> APIRouter:
     router = APIRouter(prefix="/api")
     clone_locks: dict[str, asyncio.Lock] = {}
 
@@ -201,6 +209,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
             chat = await sync_title(chat)
             raw = await oc.messages(chat["session_id"])
             perms = await oc.permission_requests(chat["session_id"])
+            forms = await oc.forms(chat["session_id"])
         except httpx.HTTPError as err:
             raise upstream(err)
         last = next((m for m in reversed(raw) if m.get("type") in ("user", "idle")), None)
@@ -208,6 +217,14 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
             "chat": chat_card(chat, project, user),
             "messages": [x for x in (to_message(m) for m in raw) if x],
             "permissions": [{"id": r["id"], "action": r.get("action"), "resources": r.get("resources", []), "message": r.get("message")} for r in perms],
+            # the agent asking the person something, with choices (opencode's question tool)
+            "questions": [{"id": f["id"], "fields": [{
+                "key": q["key"], "title": q.get("title"), "description": q.get("description"),
+                "options": [{"value": o["value"], "label": o.get("label") or o["value"], "description": o.get("description")} for o in q.get("options") or []],
+                "custom": bool(q.get("custom")), "multiple": q.get("type") == "array",
+            } for q in f.get("fields", [])]} for f in forms],
+            # this chat's test as last saved (the watcher keeps it fresh and says so over the stream)
+            "experiment": experiments.experiment_card(chat_id) if experiments else None,
             # working = the last user turn has no idle marker after it
             "busy": bool(last and last.get("type") == "user"),
         }
@@ -239,6 +256,17 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
         await oc.reply_permission(chat["session_id"], request_id, body.decision)
         return {"ok": True}
 
+    @router.post("/chats/{chat_id}/answer/{form_id}")
+    async def answer(chat_id: str, form_id: str, body: Answer, user: dict = Depends(current_user)) -> dict:
+        chat = chat_or_404(chat_id)
+        owner_only(chat, user)
+        try:
+            await wire_agent(chat)  # the agent may call our tools right after the answer
+            await oc.reply_form(chat["session_id"], form_id, body.answer)
+        except httpx.HTTPError as err:
+            raise upstream(err)
+        return {"ok": True}
+
     @router.get("/chats/{chat_id}/shots/{name}")
     def shot(chat_id: str, name: str, user: dict = Depends(current_user)) -> FileResponse:
         path = tools.shot_file(chat_or_404(chat_id)["id"], name)
@@ -257,8 +285,11 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
         sid = chat["session_id"]
 
         async def stream():
-            yield ": connected\n\n"
-            try:
+            # one queue, fed by opencode's events (filtered to this session) and by our own (the bus)
+            out: asyncio.Queue = asyncio.Queue(maxsize=500)
+            ours = bus.subscribe(chat_id) if bus else None
+
+            async def from_opencode():
                 async for ev in oc.events():
                     data = ev.get("data") or {}
                     if data.get("sessionID") != sid:
@@ -267,12 +298,32 @@ def build_router(settings: Settings, db: DB, oc: Opencode, gh: GitHub, tools: To
                     if kind in ("session.reasoning.delta", "session.tool.input.delta"):
                         continue
                     if kind == "session.text.delta":
-                        payload = {"type": "delta", "message": data.get("assistantMessageID"), "text": data.get("delta", "")}
+                        await out.put({"type": "delta", "message": data.get("assistantMessageID"), "text": data.get("delta", "")})
                     else:
-                        payload = {"type": kind}
-                    yield f"data: {json.dumps(payload)}\n\n"
+                        await out.put({"type": kind})
+
+            async def from_bus():
+                while True:
+                    await out.put(await ours.get())
+
+            pumps = [asyncio.create_task(from_opencode())] + ([asyncio.create_task(from_bus())] if ours else [])
+            try:
+                yield ": connected\n\n"
+                while True:
+                    try:
+                        payload = await asyncio.wait_for(out.get(), timeout=25)
+                        yield f"data: {json.dumps(payload)}\n\n"
+                    except asyncio.TimeoutError:
+                        if all(p.done() for p in pumps):
+                            return
+                        yield ": keep-alive\n\n"
             except (httpx.HTTPError, asyncio.CancelledError):
                 return
+            finally:
+                for p in pumps:
+                    p.cancel()
+                if ours:
+                    bus.unsubscribe(chat_id, ours)
 
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
 

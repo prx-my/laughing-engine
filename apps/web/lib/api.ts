@@ -7,7 +7,25 @@ type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desk
 // Cards are drawn from the agent's calls to our tools (show_preview → preview, publish → live).
 export type Card =
   | { kind: "preview"; status: string; n?: number; path?: string; summary?: string; shots?: Shots; error?: string }
-  | { kind: "live"; status: string; branch?: string; live_url?: string | null; github_url?: string; state?: string; error?: string };
+  | { kind: "live"; status: string; branch?: string; live_url?: string | null; github_url?: string; state?: string; error?: string }
+  | { kind: "experiment"; status: string; state?: "ready" | "running"; flag?: string; variant?: string; event?: string; hypothesis?: string; error?: string }
+  | { kind: "visitors"; status: string; sent?: number; simulated?: boolean; now?: Tally; new?: Tally; error?: string }
+  | ({ kind: "results"; status: string; error?: string; event?: string; updated_now?: boolean; next_update_minutes?: number } & Partial<Results>)
+  | { kind: "shipped"; status: string; winner?: "new" | "current"; error?: string };
+export type Tally = { visitors: number; conversions: number };
+export type Side = { visitors: number; conversions: number; rate: number | null };
+export type Results = {
+  badge: "collecting" | "winner" | "loser" | "leaning" | "leaning-current" | "tied" | "untrusted";
+  sentence: string;
+  now: Side;
+  new: Side;
+  chance_to_win: number | null;
+  lift: number | null;
+  lift_low: number | null;
+  lift_high: number | null;
+  split_ok: boolean;
+  as_of: string | null;
+};
 export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string };
 export type Permission = { id: string; action: string; resources: string[]; message?: string | null };
 export type ChatMeta = {
@@ -22,7 +40,31 @@ export type ChatMeta = {
   owner: string;
   can_write: boolean;
 };
-export type Chat = { chat?: ChatMeta; messages: Message[]; permissions: Permission[]; busy: boolean };
+export type QuestionField = {
+  key: string;
+  title: string | null;
+  description: string | null;
+  options: { value: string; label: string; description: string | null }[];
+  custom: boolean;
+  multiple: boolean;
+};
+export type Question = { id: string; fields: QuestionField[] };
+export type ExperimentState = {
+  flag: string;
+  variant: string;
+  event: string;
+  status: "ready" | "running" | "shipped";
+  results: (Results & { next_update_minutes?: number }) | null;
+  updated_at: string;
+};
+export type Chat = {
+  chat?: ChatMeta;
+  messages: Message[];
+  permissions: Permission[];
+  questions?: Question[];
+  experiment?: ExperimentState | null; // kept fresh by the server, pushed over the event stream
+  busy: boolean;
+};
 
 /** Tell the sidebar its chat list changed (new chat, new title). */
 export const chatsChanged = () => window.dispatchEvent(new Event("le:chats"));

@@ -48,3 +48,10 @@ Measured on `signup-demo`: first preview in ~32 s, a tweak in ~30 s, live link ~
 ## Running
 
 `pnpm dev` (web, API, opencode) and `pnpm tunnel` for the shared address. Servers started from a Claude session stop when it closes.
+
+## Paused here (2026-11-29, usage limit)
+
+- **Flagsmith flow works end to end** in chat `8d37ea87` ("Signup form A/B test"): setup → preview (forced `?variant=short`) → publish → start → 800 simulated visitors → results card (98%, +67%) → `ship_winner`. See [flagsmith.md](flagsmith.md).
+- **Last step unverified:** after `ship_winner`, the agent's cleanup preview failed (first preview after moving workspaces to `%LOCALAPPDATA%` raced a half-finished `pnpm install`). Fixed in `workspace.py` (install check uses the package manager's completion file; 5-minute start) and the agent's rules (don't investigate our servers; retry once). **Restart the API**, then in that chat ask it to show the final version and publish.
+- **Not committed:** your `.env.example` edit (Vercel slots) plus my `FLAGSMITH_PROJECT_ID` line — commit it when you're happy with the Vercel part.
+- **Next:** Connect Vercel (needs your Integration's client id/secret/slug in `.env`), then the results dashboard, then submission.

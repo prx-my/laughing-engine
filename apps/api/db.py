@@ -48,6 +48,24 @@ create table if not exists chats (
   updated_at text not null default (datetime('now'))
 );
 create index if not exists chats_by_project on chats (project, user_email, updated_at);
+create table if not exists flagsmith_envs (
+  project text primary key references projects(slug) on delete cascade,
+  environment_id integer not null,
+  environment_key text not null
+);
+create table if not exists experiments (
+  chat_id text primary key references chats(id) on delete cascade,
+  flag text not null,
+  feature_id integer not null,
+  variant_key text not null,
+  variation_id integer not null,
+  event text not null,
+  metric_id integer not null,
+  experiment_id integer,
+  status text not null default 'ready',
+  results text,
+  updated_at text not null default (datetime('now'))
+);
 create table if not exists project_sessions (
   user_email text not null,
   slug text not null references projects(slug) on delete cascade,
@@ -129,6 +147,10 @@ class DB:
                 (slug, title, repo_url, directory, created_by, full_name, int(private)),
             )
 
+    def move_project(self, slug: str, directory: str) -> None:
+        with self.connect() as conn:
+            conn.execute("update projects set directory = ? where slug = ?", (directory, slug))
+
     def project_for_repo(self, user: str, full_name: str) -> dict | None:
         with self.connect() as conn:
             row = conn.execute(
@@ -181,6 +203,39 @@ class DB:
         with self.connect() as conn:
             conn.execute("update chats set previews = previews + 1 where id = ?", (chat_id,))
             return conn.execute("select previews from chats where id = ?", (chat_id,)).fetchone()["previews"]
+
+    # Flagsmith: an environment per app project, an experiment per chat
+    def flagsmith_env(self, project: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from flagsmith_envs where project = ?", (project,)).fetchone()
+        return dict(row) if row else None
+
+    def set_flagsmith_env(self, project: str, environment_id: int, environment_key: str) -> None:
+        with self.connect() as conn:
+            conn.execute("insert or replace into flagsmith_envs (project, environment_id, environment_key) values (?, ?, ?)",
+                         (project, environment_id, environment_key))
+
+    def experiment(self, chat_id: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from experiments where chat_id = ?", (chat_id,)).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        out["results"] = json.loads(out["results"]) if out["results"] else None
+        return out
+
+    def save_experiment(self, chat_id: str, **fields) -> None:
+        if "results" in fields and fields["results"] is not None:
+            fields["results"] = json.dumps(fields["results"])
+        cols = list(fields)
+        with self.connect() as conn:
+            exists = conn.execute("select 1 from experiments where chat_id = ?", (chat_id,)).fetchone()
+            if exists:
+                conn.execute(f"update experiments set {''.join(f'{c} = ?, ' for c in cols)}updated_at = datetime('now') where chat_id = ?",
+                             (*fields.values(), chat_id))
+            else:
+                conn.execute(f"insert into experiments (chat_id, {', '.join(cols)}) values (?, {', '.join('?' for _ in cols)})",
+                             (chat_id, *fields.values()))
 
     # one opencode session per (user, project) — the first chat design, kept for old data
     def session_of(self, user: str, slug: str) -> str | None:
