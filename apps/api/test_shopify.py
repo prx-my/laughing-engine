@@ -1,6 +1,7 @@
-"""Shopify: connect (OAuth + HMAC), expiring tokens, the theme as a repo, preview and publish — with Shopify faked."""
+"""Shopify: connect (OAuth + HMAC), expiring tokens, the theme as reference, tests through the app embed — Shopify faked."""
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -23,16 +24,19 @@ from settings import Settings
 ME = "me@example.com"
 SHOP = "demo.myshopify.com"
 SECRET = "shpss_secret"
-MAIN, COPY = "gid://shopify/OnlineStoreTheme/1", "gid://shopify/OnlineStoreTheme/2"
+MAIN = "gid://shopify/OnlineStoreTheme/1"
+INSTALL = "gid://shopify/AppInstallation/9"
+EMBED_ON = json.dumps({"current": {"blocks": {"1": {"type": "shopify://apps/twigs/blocks/twigs/abc", "disabled": False}}}})
 
 
 class FakeShopify:
     def __init__(self):
         self.issued = 0
         self.themes = {MAIN: {"layout/theme.liquid": "<html>{{ content_for_layout }}</html>",
-                              "sections/hero.liquid": "<h1>Shop now</h1>", "assets/logo.png": None}}
-        self.writes: list[tuple[str, list[str]]] = []
-        self.deletes: list[tuple[str, list[str]]] = []
+                              "sections/hero.liquid": "<h1>Shop now</h1>", "assets/logo.png": None,
+                              "config/settings_data.json": "/* auto-generated */\n" + EMBED_ON}}
+        self.metafield: str | None = None
+        self.theme_writes = 0
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.method == "GET" and request.url.path == "/":  # a development store's storefront
@@ -53,25 +57,20 @@ class FakeShopify:
             q, v = body["query"], body["variables"]
             if "roles: [MAIN]" in q:
                 return self.ok({"themes": {"nodes": [{"id": MAIN}]}})
-            if "themeDuplicate" in q:
-                self.themes[COPY] = dict(self.themes[v["id"]])
-                return self.ok({"themeDuplicate": {"newTheme": {"id": COPY}, "userErrors": []}})
-            if "processing" in q:
-                return self.ok({"theme": {"processing": False, "processingFailed": False}})
+            if "currentAppInstallation" in q:
+                return self.ok({"currentAppInstallation": {"id": INSTALL, "metafield": self.metafield and {"value": self.metafield}}})
+            if "metafieldsSet" in q:
+                m = v["m"][0]
+                assert (m["ownerId"], m["namespace"], m["key"], m["type"]) == (INSTALL, "twigs", "config", "json")
+                self.metafield = m["value"]
+                return self.ok({"metafieldsSet": {"metafields": [{"id": "1"}], "userErrors": []}})
             if "files(first" in q:
+                files = {n: c for n, c in self.themes[v["id"]].items() if not v.get("names") or n in v["names"]}
                 nodes = [{"filename": n, "body": {"content": c} if c is not None else {"contentBase64": "iVBORw=="}}
-                         for n, c in self.themes[v["id"]].items()]
+                         for n, c in files.items()]
                 return self.ok({"theme": {"files": {"nodes": nodes, "pageInfo": {"hasNextPage": False, "endCursor": None}}}})
-            if "themeFilesUpsert" in q:
-                self.writes.append((v["id"], [f["filename"] for f in v["files"]]))
-                for f in v["files"]:
-                    self.themes[v["id"]][f["filename"]] = f["body"]["value"]
-                return self.ok({"themeFilesUpsert": {"job": {"id": "gid://shopify/Job/1"}, "userErrors": []}})
-            if "job(id" in q:
-                return self.ok({"job": {"done": True}})
-            if "themeFilesDelete" in q:
-                self.deletes.append((v["id"], v["files"]))
-                return self.ok({"themeFilesDelete": {"deletedThemeFiles": [], "userErrors": []}})
+            if "themeFiles" in q or "themeDuplicate" in q:
+                self.theme_writes += 1  # Twigs must never write themes
         return httpx.Response(404)
 
     @staticmethod
@@ -142,31 +141,96 @@ def test_bad_store_address_is_refused(env):
     assert client.get("/auth/shopify", params={"shop": "evil.com/x"}).status_code == 400
 
 
-def test_theme_as_a_repo_preview_then_publish(env, tmp_path):
-    client, db, shop, fake = env
+def chat_in(tmp_path, db, shop, client, chat_id="abc"):
+    """A connected store's project and a chat branched from its base, with a test set up."""
     connect(client)
     client.post(f"/api/shopify/{SHOP}/password", json={"password": "letmein"})
-    assert shop.storefront_password(ME, SHOP) == "letmein"
-    slug = client.post(f"/api/shopify/{SHOP}/project").json()["slug"]
-    project = db.project(slug)
-    assert shopify.is_shopify(project) and slug == "demo"
-
-    # base folder = git copy of the live theme; the chat branches from it like a GitHub chat
+    project = db.project(client.post(f"/api/shopify/{SHOP}/project").json()["slug"])
     asyncio.run(shop.sync_base(project, ME))
-    base, folder = Path(project["directory"]), tmp_path / "chat"
-    assert (base / "sections/hero.liquid").read_text() == "<h1>Shop now</h1>"
-    asyncio.run(ws.add_worktree(base, folder, "le/abc", shopify.BASE_BRANCH))
-    (folder / "sections/hero.liquid").write_text("<h1>Start free trial</h1>")
-    (folder / "notes.txt").write_text("not a theme file")  # never uploaded
-    chat = {"id": "abc", "user_email": ME, "directory": str(folder)}
+    folder = tmp_path / chat_id
+    asyncio.run(ws.add_worktree(Path(project["directory"]), folder, f"le/{chat_id}", shopify.BASE_BRANCH))
+    db.add_chat(id=chat_id, project=project["slug"], user_email=ME, directory=str(folder), branch=f"le/{chat_id}", session_id="s")
+    db.save_experiment(chat_id, flag="demo__cta", feature_id=1, variant_key="new", variation_id=1, event="cta_click", metric_id=1)
+    db.set_flagsmith_env(project["slug"], 1, "env-key")
+    return project, {"id": chat_id, "user_email": ME, "directory": str(folder)}, folder
 
-    assert asyncio.run(shop.preview(chat, project)) == "2"  # a private copy of the live theme
-    assert fake.writes == [(COPY, ["sections/hero.liquid"])]
-    assert fake.themes[MAIN]["sections/hero.liquid"] == "<h1>Shop now</h1>"  # the live store is untouched
 
-    out = asyncio.run(shop.publish(chat, project, "Start free trial button"))
-    assert out == {"kind": "live", "live_url": f"https://{SHOP}/", "state": "ready", "files": ["sections/hero.liquid"]}
-    assert fake.themes[MAIN]["sections/hero.liquid"] == "<h1>Start free trial</h1>"
+def test_tests_preview_then_publish_through_the_embed(env, tmp_path):
+    client, db, shop, fake = env
+    project, chat, folder = chat_in(tmp_path, db, shop, client)
+    base = Path(project["directory"])
+    assert (base / "sections/hero.liquid").read_text() == "<h1>Shop now</h1>"  # the theme, for reference
+
+    (folder / "twigs/demo__cta").mkdir(parents=True)
+    (folder / "twigs/demo__cta/new.css").write_text(".hero h1 { color: red }")
+    (folder / "twigs/demo__cta/track.js").write_text("twigs.track('cta_click')")
+    (folder / "twigs/demo__cta/notes.md").write_text("ignored")
+    (folder / "sections/hero.liquid").write_text("<h1>Start free trial</h1>")  # theme edits never go up
+
+    urls = asyncio.run(shop.preview_urls(chat, project, "/", "?variant=new"))
+    assert urls["before"] == f"https://{SHOP}/?twigs_off=1" and urls["password"] == "letmein"
+    token = parse_qs(urlparse(urls["after"]).query)["twigs_preview"][0]
+    assert parse_qs(urlparse(urls["after"]).query)["variant"] == ["new"]
+
+    feed = client.get(f"/api/shopify/preview/{token}")  # what the embed fetches: no login, the token is the key
+    assert feed.headers["access-control-allow-origin"] == "*"
+    assert feed.json() == {"env": "env-key", "preview": {"flag": "demo__cta"},
+                           "files": {"demo__cta/new.css": ".hero h1 { color: red }", "demo__cta/track.js": "twigs.track('cta_click')"}}
+    assert client.get("/api/shopify/preview/forged").status_code == 404
+
+    out = asyncio.run(shop.publish(chat, project, "Red headline"))
+    assert out["kind"] == "live" and out["files"] == ["twigs/demo__cta/new.css", "twigs/demo__cta/track.js"]
+    assert json.loads(fake.metafield) == {"env": "env-key", "files": feed.json()["files"]}
+    assert fake.theme_writes == 0
+
+    # a later chat starts from what's published, and publishing it keeps the other test
+    asyncio.run(shop.sync_base(project, ME))
+    assert (base / "twigs/demo__cta/new.css").read_text() == ".hero h1 { color: red }"
+    asyncio.run(ws.add_worktree(base, tmp_path / "two", "le/two", shopify.BASE_BRANCH))
+    (tmp_path / "two/twigs/demo__price").mkdir(parents=True)
+    (tmp_path / "two/twigs/demo__price/new.js").write_text("document.title = 'x'")
+    asyncio.run(shop.publish({"id": "two", "user_email": ME, "directory": str(tmp_path / "two")}, project, "Price"))
+    assert sorted(json.loads(fake.metafield)["files"]) == ["demo__cta/new.css", "demo__cta/track.js", "demo__price/new.js"]
+
+
+def test_preview_and_publish_wait_for_the_embed_to_be_switched_on(env, tmp_path):
+    client, db, shop, fake = env
+    project, chat, folder = chat_in(tmp_path, db, shop, client)
+    fake.themes[MAIN]["config/settings_data.json"] = json.dumps({"current": {"blocks": {}}})
+    (folder / "twigs/demo__cta").mkdir(parents=True)
+    (folder / "twigs/demo__cta/new.css").write_text("h1 { color: red }")
+    with pytest.raises(shopify.SiteError, match="activateAppId=client/twigs"):
+        asyncio.run(shop.publish(chat, project, "x"))
+    assert fake.metafield is None
+    store = client.get("/api/shopify").json()["stores"][0]
+    assert store["embed_on"] is False and store["turn_on_url"].startswith(f"https://{SHOP}/admin/themes/1/editor?")
+
+
+def test_embed_on():
+    on = {"type": "shopify://apps/twigs/blocks/twigs/abc", "disabled": False}
+    assert shopify.embed_on(json.dumps({"current": {"blocks": {"x": on}}}).encode())
+    assert not shopify.embed_on(json.dumps({"current": {"blocks": {"x": {**on, "disabled": True}}}}).encode())
+    assert not shopify.embed_on(json.dumps({"current": {"blocks": {"x": {"type": "shopify://apps/other/blocks/reviews/1"}}}}).encode())
+    assert not shopify.embed_on(json.dumps({"current": "Default"}).encode())  # old themes name a preset
+    assert not shopify.embed_on(b"not json")
+
+
+def webhook(client, topic, body, secret=SECRET):
+    raw = json.dumps(body).encode()
+    sig = base64.b64encode(hmac.new(secret.encode(), raw, hashlib.sha256).digest()).decode()
+    return client.post("/api/shopify/webhooks", content=raw,
+                       headers={"x-shopify-topic": topic, "x-shopify-hmac-sha256": sig, "content-type": "application/json"})
+
+
+def test_compliance_webhooks(env, tmp_path):
+    client, db, shop, _ = env
+    project, chat, folder = chat_in(tmp_path, db, shop, client)
+    assert webhook(client, "shop/redact", {"shop_domain": SHOP}, secret="wrong").status_code == 401
+    assert db.shopify_store(ME, SHOP)
+    assert webhook(client, "customers/redact", {"shop_domain": SHOP, "customer": {"id": 1}}).status_code == 200
+    assert webhook(client, "shop/redact", {"shop_domain": SHOP}).status_code == 200
+    assert db.shopify_store(ME, SHOP) is None
+    assert not Path(project["directory"]).exists() and not folder.exists()
 
 
 def test_valid_hmac():

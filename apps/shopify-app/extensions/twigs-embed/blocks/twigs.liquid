@@ -1,0 +1,14 @@
+{%- comment -%}
+  Twigs A/B tests. Published tests live in the app's twigs.config metafield; twigs.js runs them.
+  "</" is escaped so test code can never close this script tag.
+{%- endcomment -%}
+<script id="twigs-config" type="application/json">{{ app.metafields.twigs.config.value | json | replace: '</', '<\/' }}</script>
+<script src="{{ 'twigs.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "Twigs A/B tests",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}

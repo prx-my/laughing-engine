@@ -140,8 +140,8 @@ function WhatsAppRow() {
 }
 
 // Shopify: connect a store (Shopify's own consent screen), give the storefront password if the
-// store has one (development stores always do), then use it as a project: the agent edits a copy
-// of its theme and publishes to the live theme after you approve.
+// store has one (development stores always do), switch the Twigs app embed on in the theme (one
+// Save in Shopify's theme editor), then use it as a project: tests go live after you approve.
 function ShopifyRow() {
   const router = useRouter();
   const [st, setSt] = useState<ShopifyStatus | null>(null);
@@ -186,7 +186,7 @@ function ShopifyRow() {
           <span className="connect-note">
             {st && !st.configured
               ? "Shopify isn't set up on this server yet."
-              : "Type your store's name and connect. The agent changes a private copy of your theme; your live store only changes when you approve."}
+              : "Type your store's name and connect. Twigs never edits your theme; a test only reaches visitors when you approve it."}
           </span>
         </div>
         {st?.configured && (
@@ -203,6 +203,11 @@ function ShopifyRow() {
             <button type="button" className="btn" onClick={() => (s.project ? router.push(`/home/${s.project}`) : void makeProject(s.shop))} disabled={busy}>Open</button>
             <button type="button" className="chip" onClick={() => void disconnect(s.shop)} disabled={busy}>Disconnect</button>
           </div>
+          {s.embed_on === false && s.turn_on_url && (
+            <span className="connect-note">
+              One more step: <a href={s.turn_on_url} target="_blank" rel="noreferrer">switch Twigs on in your theme</a>, click Save, then come back.
+            </span>
+          )}
           {/* only stores that ask visitors for a password need this (development stores always do) */}
           {s.has_password ? (
             <span className="connect-note">Store password saved.</span>

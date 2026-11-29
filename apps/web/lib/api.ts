@@ -124,7 +124,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type WordPressSite = { site: string; name: string | null; since: string; project: string | null };
 export type WordPressStatus = { configured: boolean; sites: WordPressSite[] };
-export type ShopifyStore = { shop: string; has_password: boolean; since: string; project: string | null };
+// embed_on: is the Twigs app embed switched on in the live theme (null = couldn't check)
+export type ShopifyStore = {
+  shop: string; has_password: boolean; since: string; project: string | null; embed_on: boolean | null; turn_on_url: string | null;
+};
 export type ShopifyStatus = { configured: boolean; stores: ShopifyStore[] };
 export type WhatsAppStatus = { configured: boolean; connected: boolean; phone?: string | null; since?: string | null };
 export type WhatsAppCode = { code: string; minutes: number; number: string | null; open_url: string | null };
