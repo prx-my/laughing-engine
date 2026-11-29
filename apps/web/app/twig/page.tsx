@@ -1,23 +1,24 @@
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import JsonLd from "@/components/json-ld";
+import {
+  flagsmithDocsUrl, hackathonName, hackathonUrl as eventUrl, projectDescription,
+  projectPath, publicMetadata, repositoryUrl as sourceUrl, siteName, siteUrl,
+} from "@/lib/seo";
 import DemoPlaceholder from "./demo-placeholder";
 import "./page.css";
 
-const sourceUrl = "https://github.com/prx-my/laughing-engine";
-const appUrl = "https://twig.vertexfold.com/";
-const eventUrl = "https://www.wemakedevs.org/hackathons/flagsmith";
-const title = "Twig | Run website A/B tests from chat";
-const description = "Flagsmith runs the experiments. Twig connects it to the messaging apps and website platforms businesses already use, so anyone can start an A/B test with a message.";
+const appUrl = `${siteUrl}/`;
+const projectUrl = `${siteUrl}${projectPath}`;
+const title = "Twig | Toggle Wars Flagsmith Hackathon Project";
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 const assetPath = "/brand/twig-brief";
 
-export const metadata: Metadata = {
+export const metadata = publicMetadata(
+  projectPath,
   title,
-  description,
-  applicationName: "Twig",
-  openGraph: { title, description, type: "website" },
-};
+  "Twig is a chat-based A/B testing app built for the WeMakeDevs and Flagsmith Toggle Wars hackathon. See the signup-form experiment and how it worked.",
+);
 
 const integrations = [
   { label: "Website platforms", brands: ["Shopify", "WordPress", "Git"] },
@@ -53,6 +54,30 @@ function Icon({ name, className }: { name: keyof typeof iconPaths; className?: s
 export default function TwigBrief() {
   return (
     <div className="brief-page" id="top">
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "@id": `${projectUrl}#webpage`,
+            url: projectUrl,
+            name: title,
+            isPartOf: { "@id": `${siteUrl}/#website` },
+            mainEntity: { "@id": `${siteUrl}/#twig` },
+            mentions: { "@type": "Event", name: hackathonName, url: eventUrl, startDate: "2026-11-26", endDate: "2026-11-29" },
+          },
+          {
+            "@type": "WebApplication",
+            "@id": `${siteUrl}/#twig`,
+            name: siteName,
+            url: appUrl,
+            description: projectDescription,
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Web browser",
+            subjectOf: { "@type": "SoftwareSourceCode", name: "Twig source code", codeRepository: sourceUrl, url: sourceUrl },
+          },
+        ],
+      }} />
       <a href="#main" className="brief-skip">Skip to content</a>
       <header className="brief-masthead brief-width">
         <a href="#top" className="brief-brand" aria-label="Twig, top of page">
@@ -73,7 +98,7 @@ export default function TwigBrief() {
         <div className="brief-opening">
           <section id="overview" className="brief-summary" aria-labelledby="project-title">
             <h1 id="project-title">Run website A/B tests from chat.</h1>
-            <p className="brief-description">{description}</p>
+            <p className="brief-description">{projectDescription}</p>
             <p className="brief-principles"><strong>Test changes to your site or store from Twig or WhatsApp.</strong></p>
 
             <blockquote className="brief-example">“Try a shorter signup form and see if more people sign up.”</blockquote>
@@ -116,7 +141,7 @@ export default function TwigBrief() {
                   <Icon name="toggle" className="brief-sourceIcon" />
                   <span>
                     <span className="brief-sourceLabel">WeMakeDevs × Flagsmith</span>
-                    <span className="brief-researchTitle">Toggle Wars</span>
+                    <span className="brief-researchTitle">{hackathonName}</span>
                     <span className="brief-researchNote">Our hackathon demo shows a marketer running a Flagsmith test from chat, using simulated visitors.</span>
                     <span className="brief-previewCredit">November 26–29, 2026 · Online</span>
                   </span>
@@ -127,7 +152,7 @@ export default function TwigBrief() {
                 </a>
               </li>
               <li>
-                <a href="https://docs.flagsmith.com/experimentation" {...external} className="brief-sourceFlagsmith">
+                <a href={flagsmithDocsUrl} {...external} className="brief-sourceFlagsmith">
                   <Icon name="flag" className="brief-sourceIcon" />
                   <span>
                     <span className="brief-sourceLabel">Flagsmith · Documentation</span>
@@ -166,6 +191,12 @@ export default function TwigBrief() {
             </ul>
           </section>
         </div>
+        <section id="experiment" className="brief-experiment" aria-labelledby="experiment-title">
+          <h2 id="experiment-title">The signup-form experiment</h2>
+          <p>For the WeMakeDevs and Flagsmith Toggle Wars hackathon, Twig tested whether a shorter signup form would lead to more completed signups. The original form and the shorter version received simulated visitors, and form errors were tracked alongside signups.</p>
+          <p>Twig prepared the shorter form and showed a preview for approval. Flagsmith assigned the two versions and calculated the results. The team could ask for those results in chat and approve the final rollout.</p>
+          <Link href="/how-it-works">See how Twig runs a test</Link>
+        </section>
       </main>
 
       <footer className="brief-footer brief-width">

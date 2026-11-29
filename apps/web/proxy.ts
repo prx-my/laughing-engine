@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { indexNowKeyPath } from "./lib/seo";
 
 // The API still verifies the session signature on authenticated requests.
 const publicPages = new Set([
   "/", "/home", "/how-it-works", "/login", "/twig", "/twig/video",
+  "/robots.txt", "/sitemap.xml", "/llms.txt", "/twig/opengraph-image", indexNowKeyPath,
   "/twig-cormorant.woff2",
   "/twig-title-grain.png",
   "/twig-feather.png",

@@ -114,6 +114,10 @@
 .brief-researchEntries a:is(:hover, :focus-visible) .brief-researchTitle { text-decoration: underline; }
 .brief-footer { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; border-top: 1px solid var(--brief-line); padding-block: 24px; font-size: 12px; color: var(--brief-secondary); }
 .brief-footer a { text-decoration: underline; }
+.brief-experiment { border-top: 1px solid var(--brief-line); padding-block: 20px 28px; }
+.brief-experiment h2 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+.brief-experiment p { margin-top: 8px; max-width: 72ch; color: var(--brief-secondary); }
+.brief-experiment a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; font-size: 14px; }
 @media (width > 1100px) {
   .brief-people, .brief-researchEntries { display: grid; flex: 1; grid-auto-rows: 1fr; }
   .brief-researchEntries a { height: 100%; align-content: center; }

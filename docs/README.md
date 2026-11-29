@@ -11,6 +11,7 @@ Twig (this repo: `laughing-engine`). Small files, one topic each. **Resuming wor
 | [setup.md](setup.md) | Use the live app, work on the web app, run everything locally, deploy |
 | [connectors.md](connectors.md) | WhatsApp, Shopify and WordPress: how each is built |
 | [flagsmith.md](flagsmith.md) | How tests run in Flagsmith, and the API details that matter |
+| [seo.md](seo.md) | Public page SEO and GEO checklist, indexing submissions, and verification |
 | [on-hold.md](on-hold.md) | Parked ideas, so nothing gets lost |
 
 The long-term vision stays in the repo root: [`README.md`](../README.md) (product flow) and [`opencode.md`](../opencode.md) (runtime).

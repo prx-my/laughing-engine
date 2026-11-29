@@ -1,0 +1,27 @@
+import {
+  flagsmithDocsUrl, hackathonName, hackathonUrl, projectDescription,
+  projectPath, repositoryUrl, siteUrl,
+} from "@/lib/seo";
+
+export function GET() {
+  return new Response(
+    `# Twig
+
+> ${projectDescription}
+
+Twig was built for ${hackathonName}, hosted by WeMakeDevs with Flagsmith. Twig prepares a preview for human approval. Flagsmith runs the experiment and measures the selected outcome. The team decides which version to roll out. The hackathon signup-form test used simulated visitors.
+
+## Project
+
+- [Twig at Toggle Wars](${siteUrl}${projectPath}): Project overview, experiment walkthrough, and team.
+- [How Twig works](${siteUrl}/how-it-works): From a chat request to a rollout decision.
+- [Source repository](${repositoryUrl}): Code and implementation notes.
+
+## References
+
+- [Official Toggle Wars event](${hackathonUrl}): WeMakeDevs hackathon details.
+- [Flagsmith Experimentation](${flagsmithDocsUrl}): How Flagsmith runs and measures experiments.
+`,
+    { headers: { "Content-Type": "text/plain; charset=utf-8" } },
+  );
+}

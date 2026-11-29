@@ -1,14 +1,13 @@
-import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import JsonLd from "@/components/json-ld";
+import { projectPath, publicMetadata, siteName, siteUrl } from "@/lib/seo";
 import { fetchProjects } from "@/lib/server";
 import { TwigLink } from "../twig-shell";
 import TwigTitle from "../twig-title";
 
-export const metadata: Metadata = {
-  title: "Twig",
-  description: "A/B testing for your website.",
-};
+const description = "Twig lets you test changes to a website or store from chat. Preview a change, run an A/B test with Flagsmith, and decide what to roll out.";
+export const metadata = publicMetadata("/", "Twig | A/B testing for websites and stores", description);
 
 // The public landing and signed-in project entry share this URL.
 export const instant = false;
@@ -24,6 +23,13 @@ export default async function Home() {
 
   return (
     <main className="twig-hero" aria-labelledby="twig-title">
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        name: siteName,
+        url: `${siteUrl}/`,
+      }} />
       <header className="twig-landing-header twig-arrive">
         <TwigLink href="/login" className="twig-text-link twig-header-action">Sign in</TwigLink>
       </header>
@@ -34,10 +40,11 @@ export default async function Home() {
         tone="ivory"
       />
       <div className="twig-hero-copy twig-arrive">
-        <p>Design experiments, refine decisions, and shape better outcomes with a calm, premium workflow.</p>
+        <p>{description}</p>
         <div className="twig-actions">
           <TwigLink href="/home" className="twig-action">Get started</TwigLink>
           <TwigLink href="/how-it-works" className="twig-text-link">How it works</TwigLink>
+          <TwigLink href={projectPath} className="twig-text-link">Toggle Wars project</TwigLink>
         </div>
       </div>
     </main>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import { siteUrl } from "@/lib/seo";
 import TwigFavicon from "./twig-favicon";
 import "./globals.css";
 import "./chat.css";
@@ -9,6 +10,7 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Twig",
   description: "Ask for a change, approve the preview, and let Flagsmith pick the winner.",
   robots: { index: false, follow: false },

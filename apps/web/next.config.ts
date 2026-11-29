@@ -10,6 +10,7 @@ try {
 // The browser only ever talks to Next. Auth and API calls are forwarded to
 // FastAPI so the session cookie stays on one origin.
 const API = process.env.API_URL ?? "http://127.0.0.1:8000";
+const dashboardRoutes = ["/project/:path*", "/organisation/:path*"];
 
 // The shared tunnel address(es) from PUBLIC_URL, so the dev server serves its assets there too.
 const sharedHosts = (process.env.PUBLIC_URL ?? "")
@@ -28,8 +29,14 @@ const nextConfig: NextConfig = {
   // tunnel) turns `no-cache` into a 4-hour browser cache, so teammates kept old CSS.
   // `no-store` is passed through as is. Production chunks are content-hashed, so leave them.
   async headers() {
-    if (process.env.NODE_ENV === "production") return [];
-    return [{ source: "/_next/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] }];
+    const headers = dashboardRoutes.map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
+    if (process.env.NODE_ENV !== "production") {
+      headers.push({ source: "/_next/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] });
+    }
+    return headers;
   },
   // Project pages moved from /p/... to /home/...; links already shared (chat links, WhatsApp
   // messages, bookmarks) still land in the right place.
@@ -41,7 +48,7 @@ const nextConfig: NextConfig = {
       { source: "/auth/:path*", destination: `${API}/auth/:path*` },
       { source: "/api/:path*", destination: `${API}/api/:path*` },
       // Flagsmith's own dashboard, read-only for shared links: its pages and files (the API serves them)
-      ...["/project/:path*", "/organisation/:path*", "/static/:path*", "/config/:path*", "/version", "/_backend_version"]
+      ...[...dashboardRoutes, "/static/:path*", "/config/:path*", "/version", "/_backend_version"]
         .map((source) => ({ source, destination: `${API}${source}` })),
     ];
   },
