@@ -28,7 +28,7 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Verify the public [1200 × 630 social PNG](https://twig.vertexfold.com/twig/opengraph-image) and render it in a browser.
 - [x] Google Search Console processed the sitemap and reported three discovered pages on November 29, 2026. Google queued `/twig` for priority crawling after the indexing request.
 - [x] Submit the three public URLs to IndexNow. HTTP 202 means the submission was accepted and key verification is pending.
-- [ ] Confirm a signed-in Bing Webmaster Tools account with access to Twig and submit the sitemap there. The browser’s automatic review rejected cross-service Google sign-in to Bing. The separate IndexNow notification was accepted.
+- [x] Verify the Twig property with Bing’s homepage meta tag and submit the sitemap in [Bing Webmaster Tools](https://www.bing.com/webmasters/sitemaps?siteUrl=https%3A%2F%2Ftwig.vertexfold.com). Bing showed **Submitted / Processing** on November 29, 2026.
 - [x] Brave Search accepted the public `/twig` recrawl request on November 29, 2026.
 
 ## Verify and measure
