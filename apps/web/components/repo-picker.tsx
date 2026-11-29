@@ -51,7 +51,6 @@ export function RepoPicker() {
   if (!gh.connected) {
     return (
       <div className="card">
-        <p className="label">Connect GitHub first</p>
         <p>Connect GitHub so you can pick a repo. The agent works in its own copy of it, and nothing reaches your visitors until you approve it.</p>
         <div className="chips">
           <a className="btn" href="/auth/github?next=/new">Connect GitHub</a>

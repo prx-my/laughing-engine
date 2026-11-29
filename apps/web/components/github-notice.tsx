@@ -13,7 +13,7 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
 
 // ...and with ?vercel=<result> after installing the Twig Bot integration on Vercel.
 const VERCEL: Record<string, { text: string; ok?: boolean }> = {
-  connected: { text: "Vercel is connected. Your repos now get live links on your own Vercel.", ok: true },
+  connected: { text: "Vercel is connected. Every change now gets its own live version on your Vercel.", ok: true },
   denied: { text: "Vercel access was not granted." },
   expired: { text: "That Vercel connection timed out. Try again." },
   failed: { text: "Vercel could not be connected. Try again." },

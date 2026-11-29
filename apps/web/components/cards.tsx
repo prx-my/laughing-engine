@@ -75,7 +75,7 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
 // The server watches for the link and pushes it, so `liveUrl` (from the chat) fills in by itself.
 export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null }) {
   if (card.status === "running" || card.status === "pending") {
-    return <div className="card"><p className="thinking">Putting it live on its own preview link</p></div>;
+    return <div className="card"><p className="thinking">Putting the new version live on its own link</p></div>;
   }
   if (card.error) {
     return <div className="card card-error"><p className="small">{card.error}</p></div>;
@@ -83,21 +83,21 @@ export function Live({ card, liveUrl }: { card: LiveCard; liveUrl: string | null
   const url = card.live_url || liveUrl;
   return (
     <div className="card live">
-      <p className="label">Live preview</p>
+      <p className="label">Live version</p>
       {url ? (
         <>
           <p>The new version is live on its own link. Your real site hasn&apos;t changed.</p>
           <div className="chips">
-            <a className="btn" href={url} target="_blank" rel="noreferrer">Open the live preview</a>
+            <a className="btn" href={url} target="_blank" rel="noreferrer">Open the live version</a>
             {card.github_url && <a className="chip" href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}
           </div>
         </>
       ) : card.state === "failed" ? (
         <p className="small">The site&apos;s host couldn&apos;t build this version. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
       ) : card.state === "none" ? (
-        <p className="small">Saved as its own version. Your site has no preview host connected, so there&apos;s no live link yet; connect Vercel on the Connections page to get one. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
+        <p className="small">Saved as its own version. There&apos;s no live version yet because nothing builds this site; connect Vercel on the Connections page and every change gets one. {card.github_url && <a href={card.github_url} target="_blank" rel="noreferrer">See it on GitHub</a>}</p>
       ) : (
-        <p className="thinking">Building the live preview</p>
+        <p className="thinking">Building the live version</p>
       )}
     </div>
   );

@@ -296,8 +296,8 @@ function VercelRow() {
             {st && !st.configured
               ? "Vercel isn't set up on this server yet."
               : st?.connected
-                ? `Connected to ${st.account ? `${st.team ? "team " : ""}${st.account}` : "your Vercel account"}. Each of your sites gets its own Vercel project, and every change gets its own live link.`
-                : "Connect your Vercel account so each change gets its own live link, built on your Vercel. Repos without it still get screenshots."}
+                ? `Connected to ${st.account ? `${st.team ? "team " : ""}${st.account}` : "your Vercel account"}. Each of your sites gets its own Vercel project, and every change gets its own live version.`
+                : "Connect your Vercel account so each change gets its own live version, built on your Vercel. Without it you still get before and after pictures."}
           </span>
         </div>
         <div className="connect-actions-row">

@@ -41,7 +41,7 @@ export function stagesOf(chat: Chat): Stage[] {
       detail: n ? `${n === 1 ? "1 version" : `${n} versions`} shown${preview === "current" && !chat.busy ? ", waiting for you" : ""}` : "Before/after pictures appear here",
     },
     {
-      key: "live", label: "Live preview link", state: live,
+      key: "live", label: "Live version", state: live,
       detail: liveUrl ? host(liveUrl) : live === "current" ? "Building the link" : "After you approve",
     },
     {
