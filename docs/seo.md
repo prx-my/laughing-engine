@@ -9,7 +9,7 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Link the marketing pages to each other with descriptive link text and list only those pages in the sitemap.
 - [x] Serve `robots.txt` and `sitemap.xml` directly. Allow search, AI retrieval, and AI training crawlers on public pages. Exclude API and authentication endpoints from crawling.
 - [x] Keep login, chat, workspace, dashboard, legal, and placeholder-video pages out of search. Apply an HTTP noindex directive to proxied Flagsmith dashboard pages.
-- [ ] Verify redirects, anonymous HTTP responses, canonical tags, crawler files, and noindex behavior on production after deployment.
+- [x] Verify canonical tags, anonymous HTTP responses, crawler files, and noindex on login and the demo placeholder in production.
 
 ## Content and entity
 
@@ -24,19 +24,21 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 
 ## Release and discovery
 
-- [ ] Verify the production build and deployment from `main`.
-- [ ] Check the rendered social image and ensure its PNG URL is public.
-- [ ] Submit the sitemap for `twig.vertexfold.com` in Google Search Console and request indexing for `/twig`.
-- [ ] Notify IndexNow about the three public URLs using the publicly hosted verification key. Record the response independently of whether Bing indexes each URL.
-- [ ] Check Bing Webmaster Tools for a verified Twig property. Submit the sitemap there if the account can manage it.
-- [ ] Check Brave’s first-party URL submission for the project page.
+- [x] Production API tests, web build, and deployment passed in [GitHub Actions](https://github.com/prx-my/laughing-engine/actions/runs/46276665440).
+- [x] Verify the public [1200 × 630 social PNG](https://twig.vertexfold.com/twig/opengraph-image) and render it in a browser.
+- [x] Google Search Console processed the sitemap and reported three discovered pages on November 29, 2026. Google queued `/twig` for priority crawling after the indexing request.
+- [x] Submit the three public URLs to IndexNow. HTTP 202 means the submission was accepted and key verification is pending.
+- [ ] Confirm a signed-in Bing Webmaster Tools account with access to Twig and submit the sitemap there. The browser’s automatic review rejected cross-service Google sign-in to Bing. The separate IndexNow notification was accepted.
+- [x] Brave Search accepted the public `/twig` recrawl request on November 29, 2026.
 
 ## Verify and measure
 
-- [ ] Validate published HTML, JSON-LD, mobile layout, and public link targets.
-- [ ] Establish a mobile performance baseline. Use lab results to diagnose the page and Search Console or CrUX for field data once it is available.
+- [x] Check production indexing metadata, canonical URLs, social metadata, JSON-LD syntax, and public discovery endpoints.
+- [x] Record the [November 29 mobile PageSpeed baseline](https://pagespeed.web.dev/analysis/https-twig-vertexfold-com-twig/bv3mfmllb89jljptz0l61p?form_factor=mobile). Performance 90, accessibility 100, best practices 96, SEO 100, lab LCP 0.92 s, and lab CLS 0.09. Field data was unavailable.
+- [ ] Recheck mobile performance in lab and field data after adding the demo video.
 - [ ] Check Search Console URL Inspection for crawl date, indexing status, and Google-selected canonical. Check Bing URL Inspection if available.
 - [ ] Track impressions and clicks for `Twig`, `Twig Flagsmith`, `Twig Toggle Wars`, `Flagsmith WeMakeDevs hackathon project`, and chat-based A/B testing terms. Track the site URL that actually appears for each query.
+- [ ] Look for independent project mentions and links, starting with the organizer’s results or showcase if published. The initial bare `Twig` search surfaced unrelated results including the Symfony template engine.
 - [ ] Sample AI citations for `What is Twig A/B testing?` and `Which projects were built at the WeMakeDevs Flagsmith hackathon?` Record cited URLs and factual accuracy.
 - [ ] Refresh copy and references when product availability changes. Keep Slack and Discord status tied to the deployed integrations.
 
