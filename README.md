@@ -1,5 +1,7 @@
 # Twig
 
+![Twig: design experiments, refine decisions, and shape better outcomes](docs/images/banner.jpg)
+
 **Run website A/B tests from chat.** Ask for a change in plain words, approve the preview, and Twig tests it on half your visitors with [Flagsmith](https://www.flagsmith.com) and tells you which version wins.
 
 **[Open Twig](https://twig.vertexfold.com/)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
