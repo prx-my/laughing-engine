@@ -235,8 +235,9 @@ def outlook(numbers: dict, history: list[dict]) -> dict | None:
             "towards": towards, "visitors": round(more), "minutes": round(more / pace)}
 
 
-def money(metric: dict, history: list[dict]) -> dict | None:
-    """For a "total" metric with a currency: extra per visitor, per 1,000 visitors and per month at this pace."""
+def money(metric: dict, history: list[dict], real_traffic: bool = True) -> dict | None:
+    """For a "total" metric with a currency: extra per visitor, per 1,000 visitors, and per month at this pace
+    (only with real visitors: simulated ones arrive far faster than real traffic, so a month of them means nothing)."""
     if metric.get("kind") != "sum" or not metric.get("unit") or metric.get("reading") == "too early":
         return None  # no estimate from too little data (Flagsmith's own bar)
     a, b = metric["now"].get("per_visitor"), metric["new"].get("per_visitor")
@@ -246,7 +247,7 @@ def money(metric: dict, history: list[dict]) -> dict | None:
     sign = "" if extra >= 0 else "-"
     out = {"unit": unit, "per_visitor": round(extra, 2), "per_1000": round(extra * 1000),
            "text": f"{sign}{unit}{abs(extra * 1000):,.0f} per 1,000 visitors"}
-    pace = _pace(history)
+    pace = _pace(history) if real_traffic else None
     if pace:
         out["per_month"] = round(extra * pace * 60 * 24 * 30)
         out["text"] += f", about {sign}{unit}{abs(out['per_month']):,} a month at this pace"
@@ -533,8 +534,9 @@ class ExperimentTools:
         # estimates from the same numbers: time until it's clear, and money for "total" metrics with a currency
         if exp["status"] == "running":
             numbers["outlook"] = outlook(numbers, history)
+        simulated = bool((exp.get("rounds") or {}).get("total"))
         for m in numbers["metrics"]:
-            m["money"] = money(m, history)
+            m["money"] = money(m, history, real_traffic=not simulated)
         next_minutes = max(1, math.ceil((REFRESH_EVERY - (since or 0)) / 60))
         self.db.save_experiment(chat_id, results={**numbers, "next_update_minutes": next_minutes}, history=history)
         # "test" (not "status"): a card's own status is its tool call's state

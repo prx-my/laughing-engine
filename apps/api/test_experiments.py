@@ -237,6 +237,8 @@ def test_money_only_for_totals_with_a_currency():
     assert out["text"].startswith("$500 per 1,000 visitors")
     assert money({**m, "unit": None}, two) is None and money({**m, "kind": "occurrence"}, two) is None
     assert money({**m, "reading": "too early"}, two) is None  # not from too little data
+    sim = money(m, two, real_traffic=False)  # simulated visitors: no per-month figure
+    assert "per_month" not in sim and sim["text"] == "$500 per 1,000 visitors, if the difference holds"
 
 
 # ---------------------------------------------------------------- the report
