@@ -34,7 +34,16 @@ def main() -> None:
             page.locator("input[type=password]").press("Enter")
             page.wait_for_load_state("networkidle", timeout=60_000)
             page.goto(url, wait_until="networkidle", timeout=90_000)
-        page.wait_for_timeout(500)  # let fonts and the first animation settle
+        # The page may still be drawing after the network goes quiet (e.g. a version chosen by a test
+        # flag renders a moment later): wait until nothing on it has changed for a second, at most 10 s.
+        page.evaluate("""() => new Promise((done) => {
+            let quiet = setTimeout(finish, 1000);
+            const stop = setTimeout(finish, 10000);
+            const watch = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(finish, 1000); });
+            watch.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+            function finish() { watch.disconnect(); clearTimeout(quiet); clearTimeout(stop); done(); }
+        })""")
+        page.wait_for_timeout(300)  # let fonts and the last paint settle
         page.screenshot(path=out, full_page=True)
         browser.close()
 
