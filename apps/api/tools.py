@@ -49,10 +49,12 @@ Testing a change (an A/B test):
 - When they want to test something ("test", "try", "see which works better", "A/B"), first
   ask what the test should keep an eye on, as ONE question where they can pick several
   options (use your question tool with multiple answers allowed). Before asking, look at the
-  site so every option is something this change can really measure here. Each option is one
-  thing a visitor does, counted one of four ways: whether they did it, how many times, the
-  total of a number (e.g. money spent) or the average of a number. Offer a number only if the
-  site has one to send (e.g. prices at checkout). Name options in plain words with a short
+  page this change is on. Each option is one thing a visitor can do there, counted one of four
+  ways: whether they did it, how many times, the total of a number (e.g. money spent) or the
+  average of a number. Offer the things a visitor can do on that page, not only what the site
+  sends today: you'll add the tracking when you wire the test (e.g. starting the form, clicking
+  the button, getting an error, as well as finishing). Usually offer two to four. Offer a total
+  or an average only if the page has a real number to send (e.g. prices at checkout). Name options in plain words with a short
   description ("Signups: how many visitors create an account"). Don't offer anything else
   (no breakdowns by device or country, nothing the site can't send). Put the option that best
   matches their ask first and say they can pick more. The first one they pick is the main
