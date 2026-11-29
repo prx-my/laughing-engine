@@ -1,5 +1,7 @@
 # Twig
 
+![Twig: design experiments, refine decisions, and shape better outcomes](docs/images/banner.jpg)
+
 **Run website A/B tests from chat.** Ask for a change in plain words, approve the preview, and Twig tests it on half your visitors with [Flagsmith](https://www.flagsmith.com) and tells you which version wins.
 
 **[Open Twig](https://twig.vertexfold.com/)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
@@ -33,9 +35,10 @@ The name comes from the idea of two twigs growing off the same branch: the contr
 | Step | What you see | What happens |
 |---|---|---|
 | Ask | "Make the signup form shorter" | A coding agent works on your repo in its own folder and git branch |
-| Preview | Before and after screenshots, phone and desktop | Twig starts your dev server and screenshots both versions with Playwright |
 | Pick what counts | One multi-select question | The agent lists things a visitor can actually do on that page |
-| Gate 1 | "Looks good, test it" | Flagsmith flag, metric and experiment are created, tracking is added, the branch is published |
+| Set up | A "test ready" card | Flagsmith environment, flag, variation and metrics are created; the agent keeps the current version, adds the new one beside it and wires the flag and events |
+| Preview | Before and after screenshots, phone and desktop | Twig starts your dev server (or opens the store's own preview) and screenshots both versions with Playwright |
+| Gate 1 | "Looks good, test it" | The branch is published to its own link (a store or site: to the real site) and the experiment starts at 50/50 |
 | Watch | Cards that update on their own | A server-side watcher refreshes Flagsmith results and pushes them to the chat |
 | Ask about results | "How much did signups go up?" | Answers come from Flagsmith's numbers, and every number is checked in code |
 | Gate 2 | "Ship it" | The winner is rolled out, the experiment is completed, and the losing code is deleted |
@@ -96,21 +99,21 @@ The home screen is a single text box.
 
 ![What should we change?](docs/images/02-new-change.jpg)
 
-### 2. The agent edits the site and shows you
-
-The agent reads the repo, finds the form and removes two fields. Twig then takes before and after screenshots on phone and desktop sizes. The real site is untouched; the change lives on a branch named `le/<chat-id>`.
-
-![The request and the before and after preview](docs/images/03-ask-and-preview.jpg)
-
-### 3. Choosing what the test counts
+### 2. Choosing what the test counts
 
 Most A/B tools ask you to configure a metric. Twig asks one question instead and only offers things a visitor can do on that page, then adds the tracking code itself. The first choice is the main goal. Any others are watch-outs that shouldn't get worse.
 
 ![The agent asks what the test should keep an eye on](docs/images/12-metric-question.jpg)
 
+### 3. The agent builds it and shows you
+
+The agent reads the repo, finds the form and keeps it as the current version, with the new one (two fields fewer) beside it behind the flag. Twig then takes before and after screenshots on phone and desktop sizes. The real site is untouched; the change lives on a branch named `le/<chat-id>`.
+
+![The request and the before and after preview](docs/images/03-ask-and-preview.jpg)
+
 ### 4. Gate 1: start the test
 
-Approving creates a Flagsmith environment, multivariate flag, metric and experiment, adds the Flagsmith JS SDK to the branch, and publishes it to its own Vercel link. Production is still unchanged.
+Before the preview, the agent already called `setup_experiment`: the Flagsmith environment, multivariate flag, variation and metrics exist, and the branch carries the Flagsmith JS SDK, the flag check and the events. Approving publishes the branch to its own Vercel link and starts the experiment at 50/50. Production is still unchanged.
 
 ![Test ready, with Signups as the main goal and Form errors as a watch-out](docs/images/04-test-ready.jpg)
 
@@ -150,7 +153,36 @@ After "I'm happy with the shorter form. Ship it to everyone", Twig completes the
 
 ### Shopify and WordPress
 
-Shopify stores and WordPress sites work too. On Shopify, Twig never edits the theme. The store switches on Twig's [theme app embed](apps/shopify-app) with one Save in the theme editor, the agent writes each test as a few small CSS and JS files, and the embed loads Flagsmith on the storefront and shows each visitor their version. The app only asks for `read_themes`, so once Shopify's App Store review passes, any store can install it. WordPress sites use the [Twigs plugin](apps/wordpress-plugin). Here is a Shopify development store with a test running in Flagsmith:
+Shopify stores and WordPress sites work too. On Shopify, Twig never edits the theme. The store switches on Twig's [theme app embed](apps/shopify-app) with one Save in the theme editor, the agent writes each test as a few small CSS and JS files, and the embed loads Flagsmith on the storefront and shows each visitor their version. The app only asks for `read_themes`, so once Shopify's App Store review passes, any store can install it. WordPress sites use the [Twigs plugin](apps/wordpress-plugin).
+
+```text
+  CONNECT ONCE                                    SHOPIFY
+  ────────────                                    ───────
+  Connections → store name → Shopify OAuth ─────▶ approve: read_themes only (no theme writes)
+  "switch Twigs on in your theme" link ─────────▶ theme editor, App embeds: Twigs A/B tests → Save
+  Twig checks config/settings_data.json ◀──────── the embed is on in the live theme
+
+  EACH TEST
+  ─────────
+  agent writes twigs/<flag>/<variant>.css|js and twigs/<flag>/track.js (never theme files)
+      │
+      ├─ preview ─▶ https://<store>/?twigs_preview=<signed chat id>&variant=<key>
+      │               the embed fetches that chat's draft from Twig (only for this store)
+      │
+      └─ publish ─▶ metafieldsSet ─▶ app-owned metafield twigs.config = { env, files }
+                                     (tests from other chats are kept)
+
+  EVERY STOREFRONT VISIT                                       visitor's browser
+  ──────────────────────                                       ─────────────────
+  theme app embed (blocks/twigs.liquid) ─▶ <script id="twigs-config"> + twigs.js
+      load Flagsmith ─▶ stable visitor id ─▶ getExperimentFlag(flag) ─▶ "control" or "<variant>"
+      run <variant>.css / .js ─▶ the page changes for that visitor only
+      track.js ─▶ twigs.track(event) ─▶ trackEvent, sent at once with keepalive (survives a click
+                                        that opens the next page)
+  ?twigs_off=1 shows the store with no tests (the "before" screenshot)
+```
+
+Here is a Shopify development store with a test running in Flagsmith:
 
 ![Shopify store preview: the main button changed to "Shop the sale"](docs/images/13-shopify-preview.jpg)
 
@@ -162,33 +194,148 @@ The Flagsmith card logs each recalculation and counts down to the next one:
 
 ## Architecture
 
+### The whole system
+
 ```text
-internet ─▶ Cloudflare ─▶ cloudflared ─▶ one container on a VPS
-                                         ├─ Next.js 16      the web app (chat, cards, results)
-                                         ├─ FastAPI         sign-in, connections, chats, webhooks,
-                                         │                  our MCP tools, the results watcher
-                                         └─ opencode        the coding agent (localhost only)
+      WHO TALKS TO TWIG
+      ┌──────────────────┬──────────────────┬───────────────────┬────────────────────┬──────────────────┐
+      │ web app          │ WhatsApp         │ Slack             │ Discord            │ Shopify          │
+      │ browser, signed  │ Meta Cloud API   │ Events API, Block │ Interactions over  │ OAuth, privacy   │
+      │ in with Google   │ webhook          │ Kit buttons, DM   │ HTTP, /twig        │ webhooks         │
+      └────────┬─────────┴────────┬─────────┴─────────┬─────────┴─────────┬──────────┴────────┬─────────┘
+               │                  │                   │                   │                   │
+               └──────────────────┴───────────────────┬───────────────────┴───────────────────┘
+                                                      ▼
+                 Cloudflare ─▶ cloudflared tunnel (container) · no port is open on the VPS
+                                                      │
+                              /api/*  /auth/*  ───────┴────────────  everything else
+                                 │                                                 │
+      ┌─ app container ──────────┼─────────────────────────────────────────────────┼────────────────────┐
+      │                          ▼                                                 ▼                    │
+      │  ┌─ FastAPI :8000 · apps/api ──────────────────────┐   ┌─ Next.js :3000 · apps/web ──────────┐  │
+      │  │ auth.py         Google sign-in, sessions        │   │ chat, preview / live / test /       │  │
+      │  │ github.py       repos, tokens (encrypted)       │   │ results cards, Connections,         │  │
+      │  │ vercel.py       Twig Bot: preview per branch    │   │ projects; each chat's events (SSE)  │  │
+      │  │ shopify.py      stores, embed, publish          │   │                                     │  │
+      │  │ wordpress.py    sites through the plugin        │   └─────────────────────────────────────┘  │
+      │  │ channels/       whatsapp · slack · discord      │                                            │
+      │  │ conversation.py one chat flow, every channel    │                                            │
+      │  │ chat.py         chats, worktrees, event stream  │◀── MCP tools, per chat folder ───┐         │
+      │  │ /mcp            the agent's tools               │                                  │         │
+      │  │ present.py      allowlist: what people may see  │                                  │         │
+      │  │ watcher.py      every 15 s: test results and    │── prompts, answers ────┐         │         │
+      │  │                 live links, pushed to chats     │   ┌─ opencode :4097 ──▼──────────┴──────┐  │
+      │  │ SQLite app.db   users, chats, tests, links      │   │ the coding agent, localhost only:   │  │
+      │  └───────┬─────────────────────────┬───────────────┘   │ one session per chat, inside its    │  │
+      │          ▼                         ▼                   │ folder; calls Twig's tools (MCP)    │  │
+      │    volume: data            volume: workspaces          └─────────────┬───────────────────────┘  │
+      │    app.db, screenshots,    <project>/   the base: a clone,           │                          │
+      │    dev-server logs                       or the live theme           │                          │
+      │                            chats/<project>/<chat>/ ◀── edits files ──┘                          │
+      │                              a git worktree on le/<chat>                                        │
+      │                                                                                                 │
+      └──────────┬──────────────────┬──────────────────┬───────────────────┬───────────────────┬────────┘
+                 ▼                  ▼                  ▼                   ▼                   ▼
+         ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐  ┌────────────────┐
+         │ Flagsmith     │  │ GitHub        │  │ Vercel        │  │ Shopify         │  │ WordPress      │
+         │ flags,        │  │ push le/<chat>│  │ a preview     │  │ reads theme;    │  │ Twigs plugin:  │
+         │ experiments,  │  │ as you; PR,   │  │ link per      │  │ metafield holds │  │ private copy,  │
+         │ results       │  │ merge         │  │ branch        │  │ the tests       │  │ publish+backup │
+         └───────────────┘  └───────────────┘  └───────────────┘  └─────────────────┘  └────────────────┘
 ```
 
 The agent is [opencode](https://opencode.ai). Twig is the harness around it. There is no hand-written state machine or prompt chain: we give the agent tools through our own MCP server, registered for each chat folder, and the UI draws cards from its tool calls.
 
 | Tool | What it does |
 |---|---|
-| `show_preview` | starts dev servers and takes before/after screenshots (`?variant=<key>` forces the new version) |
-| `publish` | pushes the chat's branch so Vercel builds it |
+| `show_preview` | starts dev servers (or opens the store's own preview) and takes before/after screenshots; `?variant=<key>` forces the new version |
+| `publish` | pushes the chat's branch so Vercel builds it; on a store or site, puts the change on the real site |
+| `merge` | puts a published branch on the real site: a pull request, merged as you |
 | `setup_experiment` | creates the Flagsmith environment, flag, variation and metrics |
 | `start_experiment` | creates the experiment at 50/50 and starts it |
 | `simulate_visitors` | sends simulated visitors through the SDK in rounds |
 | `show_results`, `explain_results` | returns numbers computed in code as a fact sheet |
+| `send_report` | a PDF of the test for download or chat |
 | `ship_winner` | completes the experiment with the winner |
 
-The Approve button in the web app doesn't call a special endpoint. It sends a chat message, the same one you would type on WhatsApp, which is why every channel shares one flow. WhatsApp, Slack (**Add to Slack**, then a DM) and Discord (**Add to Discord**, then `/twig`) all go through one [`conversation.py`](apps/api/conversation.py), and each webhook checks its platform's own signature.
+### A test's life
+
+```text
+  YOU                                TWIG (API, agent, watcher)                   FLAGSMITH
+  ───                                ──────────────────────────                   ─────────
+  "make the signup form shorter" ─▶  new chat: worktree le/<chat>, an opencode
+  (web, WhatsApp, Slack, /twig)      session, Twig's tools registered for it
+                                          │
+                                          ▼
+  "what should the test count?"  ◀── the agent reads the page and asks ONE
+  pick: main goal + watch-outs ───▶  question: things a visitor can do there
+                                          │
+                                          ▼
+                                     setup_experiment ─────────────────────────▶  environment, flag,
+                                          │                                       variation, metrics
+                                          ▼
+                                     the agent keeps the current version, adds
+                                     the new one beside it, wires the flag and
+                                     the events exactly as setup said
+                                          │
+                                          ▼
+  before / after, phone + desktop ◀─ show_preview: dev servers (or the store's
+                                     own preview link), Playwright screenshots
+                                          │
+  ══ GATE 1 ═══ "looks good" ════════════▶│ publish: branch → its own Vercel link
+                                          │ (a store or site: it's on the real site)
+                                          │ start_experiment ───────────────────▶  experiment at 50/50,
+                                          │                                       counting starts
+                                          ▼
+  live result cards ◀─────────────── watcher, every 15 s ◀──── results ───────────  recalculated at most
+                                     (refreshes when Flagsmith allows)            once every 5 minutes
+  "how is it going?" ──────────────▶ explain_results: a fact sheet in code
+  the answer, every number checked ◀ against it; "the test can't tell" when it can't
+                                          │
+  ══ GATE 2 ═══ "ship it" ═══════════════▶│ ship_winner ────────────────────────▶  experiment completed
+                                          │ the losing version removed, preview,     with the winner
+                                          ▼ publish, merge
+  the winner for everyone; "send me the report" → send_report → PDF
+```
+
+### Every chat channel, one flow
+
+```text
+  WhatsApp ── POST /api/webhooks/whatsapp ──── X-Hub-Signature-256 (HMAC, app secret) ──┐
+  Slack ───── POST /api/webhooks/slack ─────── v0 HMAC of timestamp + body,             │
+              POST /api/webhooks/slack/actions  refused if older than 5 minutes ─────────┤
+  Discord ─── POST /api/webhooks/discord ───── Ed25519 (app public key); PING ───────────┤
+                                                registers /twig                          │
+                         answered at once, retries deduped, work in the background       │
+                                                                                         ▼
+               Message(channel, sender id, text, button)  ◀── a typed line, a tapped button,
+                                                                a pick, or Discord's text box
+                                     │
+                                     ▼
+   conversation.py ── linked?  no ─▶ "open /connect and add this app"
+                         │ yes      (Add to Slack / Add to Discord link in one step;
+                         ▼           WhatsApp: send the 6-character code)
+             the person's current chat, or a new one in their latest project
+             chats.say / chats.start: exactly what the web does
+                         │
+                         ▼
+             relay: wait for the agent's turn to end (permission asks and questions
+             come through as buttons on the way) → deliver its text and cards
+                         │
+                         ▼
+             OUTBOX[channel]   send(text, buttons) · send_list(choices) · send_image_file(screenshot)
+               whatsapp        reply buttons, list message, media upload
+               slack           Block Kit buttons / select; screenshots uploaded into the DM
+               discord         buttons / select in the channel, attachments, no mentions
+```
+
+The Approve button in the web app doesn't call a special endpoint. It sends a chat message, the same one you would type on WhatsApp, which is why every channel shares one flow.
 
 Each chat gets its own git worktree outside the app's repo. Early on, chat folders lived inside the repo and the agent could read the app's own code and `.env`; moving them out fixed that.
 
-Everything a person sees goes through one allowlist in `present.py`. Only named fields from our tools' cards reach the browser or WhatsApp, so file paths, shell commands, API keys, stack traces and model reasoning stay on the server. A test in CI pushes all of those through every mapper and fails if any of them come out the other side.
+Everything a person sees goes through one allowlist in `present.py`. Only named fields from our tools' cards reach the browser or a chat app, so file paths, shell commands, API keys, stack traces and model reasoning stay on the server. A test in CI pushes all of those through every mapper and fails if any of them come out the other side.
 
-Deploys: each push to `main` runs the API tests and the web build in CI, then deploys to the VPS over SSH and waits for `/health`.
+Deploys: each push to `main` runs the API tests and the web build in CI, then deploys to the VPS over SSH and waits for `/health`. The Shopify embed is released separately with `shopify app deploy` from `apps/shopify-app`.
 
 ---
 
@@ -253,7 +400,7 @@ Layer 4 can't catch an invented reason that contains no numbers, such as "people
 ## Stats
 
 - About 72 hours from the first commit to submission
-- 130+ commits across the web app, API, Shopify app, WordPress plugin, and the WhatsApp, Slack and Discord channels
+- 130+ commits on `main` across the web app, API, Shopify app, WordPress plugin, and the WhatsApp, Slack and Discord channels
 - One full run verified on the live app: request, preview, metrics, test, rounds of visitors, questions about results, ship, cleanup, publish and a PDF report
 
 ## What's next
