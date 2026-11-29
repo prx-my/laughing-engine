@@ -14,4 +14,4 @@ Twig (this repo: `laughing-engine`). Small files, one topic each. **Resuming wor
 | [seo.md](seo.md) | Public page SEO and GEO checklist, indexing submissions, and verification |
 | [on-hold.md](on-hold.md) | Parked ideas, so nothing gets lost |
 
-The repo [`README.md`](../README.md) shows what is live (with screenshots) and keeps the long-term product flow at the end; [`opencode.md`](../opencode.md) covers the runtime.
+The repo [`README.md`](../README.md) is the project write-up with screenshots, and keeps the original product-flow diagrams at the end; [`opencode.md`](../opencode.md) covers the runtime.
