@@ -10,6 +10,30 @@
 
 Live app: [twig.vertexfold.com](https://twig.vertexfold.com) · Code: [github.com/prx-my/laughing-engine](https://github.com/prx-my/laughing-engine)
 
+## Try it now (no setup)
+
+1. Open **[twig.vertexfold.com](https://twig.vertexfold.com)** and click **Continue with Google**. Any Google account works.
+2. Open the demo project **signup-demo** and type a change, for example *"make the signup form shorter"*.
+3. Pick what the test should count, check the before and after screenshots, click **Looks good**, then **Start the test**.
+4. Let Twig send simulated visitors, watch the result cards update, ask *"how is it going?"*, then say **ship it**.
+
+From a chat app instead: on **Connections**, click **Add to Slack** (then message Twig in a DM), **Add to Discord** (then type `/twig <change>`), or **Connect WhatsApp**. To test a Shopify store, type its name on Connections and click **Connect**.
+
+## Run it locally
+
+You need Node 24 and pnpm 10 (`corepack enable` sets up pnpm).
+
+```bash
+git clone https://github.com/prx-my/laughing-engine.git
+cd laughing-engine
+corepack enable
+pnpm install
+cd apps/web
+API_URL=https://twig.vertexfold.com pnpm dev
+```
+
+Open **http://localhost:3000** (3000 or 3001; sign-in comes back to those) and sign in with Google. Your laptop serves the pages, and `/api` and `/auth` go to the live server, so you get the same account, projects and chats as on the live site. Connect Slack, Discord, Shopify or WhatsApp on the live site.
+
 ---
 
 ## The problem
