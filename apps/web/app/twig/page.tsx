@@ -74,7 +74,7 @@ export default function TwigBrief() {
           <section id="overview" className="brief-summary" aria-labelledby="project-title">
             <h1 id="project-title">Run website A/B tests from chat.</h1>
             <p className="brief-description">{description}</p>
-            <p className="brief-principles"><strong>Run tests in Twig or WhatsApp on a Shopify store, a WordPress site, or a site connected through a Git repository.</strong></p>
+            <p className="brief-principles"><strong>Test changes to your site or store from Twig or WhatsApp.</strong></p>
 
             <blockquote className="brief-example">“Try a shorter signup form and see if more people sign up.”</blockquote>
             <p className="brief-workflow">Twig turns the request into a preview. After approval, Flagsmith splits traffic and measures the results. The team can check performance and decide what goes live from the same chat.</p>
