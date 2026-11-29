@@ -166,6 +166,16 @@ async def send(
     return await _post({"to": to, **msg})
 
 
+async def send_list(to: str, text: str, rows: list[tuple[str, str, str]], label: str = "Choose"):
+    """A pick-list for more than 3 choices: up to 10 (id, title, description) rows."""
+    return await _post({"to": to, "type": "interactive", "interactive": {
+        "type": "list", "body": {"text": text[:1024]},
+        "action": {"button": label[:20], "sections": [{"rows": [
+            {"id": i, "title": t[:24], **({"description": d[:72]} if d else {})} for i, t, d in rows[:10]
+        ]}]},
+    }})
+
+
 async def send_image_file(to: str, path, caption: str = ""):
     """Upload a local image to WhatsApp and send it: no public URL needed, so screenshots stay private."""
     phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
