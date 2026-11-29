@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { NewChat } from "@/components/chat";
 import { Rail } from "@/components/rail";
 import { fetchProjects } from "@/lib/server";
-import { TwigLink } from "../../twig-shell";
+import { TwigBrand, TwigLink } from "../../twig-shell";
 
 export const metadata: Metadata = { title: "Home · Twig" };
 export const instant = false;
@@ -35,7 +35,7 @@ export default async function TwigHome() {
   return (
     <div className="twig-home-layout">
       <aside className="twig-home-sidebar" aria-label="Sidebar">
-        <TwigLink href="/" className="twig-brand">Twig</TwigLink>
+        <TwigBrand />
       </aside>
       <main className="twig-home-content" aria-labelledby="twig-home-title">
         <h1 id="twig-home-title" className="twig-arrive">Home</h1>

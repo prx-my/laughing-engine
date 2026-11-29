@@ -1,7 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // The API still verifies the session signature on authenticated requests.
-const publicPages = new Set(["/", "/home", "/how-it-works", "/login", "/twig-cormorant.woff2"]);
+const publicPages = new Set([
+  "/", "/home", "/how-it-works", "/login",
+  "/twig-cormorant.woff2",
+  "/twig-feather.png",
+  "/twig-wordmark.png",
+  "/twig-wordmark.svg",
+  "/twig-icon-dark.svg",
+  "/twig-icon-light.svg",
+]);
 
 export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has("le_session");

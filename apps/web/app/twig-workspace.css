@@ -40,6 +40,7 @@
 
 .twig-workspace .twig-workspace-brand {
   width: fit-content;
+  max-width: 100%;
   color: #eac596;
   font: 400 clamp(1.45rem, 2.15vw, 2.1rem)/1 var(--twig-display);
   letter-spacing: 0.30em;

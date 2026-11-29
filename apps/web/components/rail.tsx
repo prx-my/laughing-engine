@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type GitHubStatus, type Me, type Project, type WhatsAppStatus } from "@/lib/api";
+import { TwigBrandArt } from "@/app/twig-shell";
 import { ChevronLeft, Plus } from "./icons";
 
 // The left rail: each project (one per repo) with its chats nested under it, newest first,
@@ -83,7 +84,9 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
         <button type="button" className="rail-fold" onClick={() => setFolded((f) => !f)} aria-label={folded ? "Open the sidebar" : "Fold the sidebar"} aria-expanded={!folded}>
           <ChevronLeft />
         </button>
-        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">{folded ? "T" : "Twig"}</Link>
+        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">
+          <TwigBrandArt compact={folded} />
+        </Link>
         <Link href="/new" className="rail-new" title={folded ? "New project" : undefined}>
           <Plus />
           {!folded && "New project"}
@@ -109,7 +112,9 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
       </aside>
 
       <header className="topbar">
-        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">Twig</Link>
+        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">
+          <TwigBrandArt />
+        </Link>
         <nav className="topbar-nav">
           <button type="button" className="rail-link" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             Projects

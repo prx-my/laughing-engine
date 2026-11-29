@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import TwigFavicon from "./twig-favicon";
 import "./globals.css";
 import "./chat.css";
 
@@ -16,7 +17,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} ${serif.variable}`}>
-      <body>{children}</body>
+      <head>
+        <link id="twig-favicon" rel="icon" href="/favicon.ico?v=2" />
+      </head>
+      <body>
+        <TwigFavicon />
+        {children}
+      </body>
     </html>
   );
 }

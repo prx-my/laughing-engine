@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import IvoryFogBackground from "./ivory-fog-background";
@@ -22,6 +23,33 @@ export function TwigLink({ href, className, children }: { href: string; classNam
     }}>
       {children}
     </Link>
+  );
+}
+
+export function TwigBrandArt({ adaptive = false, compact = false }: { adaptive?: boolean; compact?: boolean }) {
+  return (
+    <>
+      <Image
+        data-fog-wordmark={adaptive ? "" : undefined}
+        className={compact ? "twig-brand-image twig-brand-image-compact" : "twig-brand-image"}
+        src={compact ? "/twig-icon-dark.svg" : "/twig-wordmark.png"}
+        alt="Twig"
+        width={compact ? 32 : 1192}
+        height={compact ? 32 : 360}
+        loading="eager"
+        unoptimized
+      />
+      <span className="twig-brand-text" aria-hidden="true">{compact ? "T" : "Twig"}</span>
+    </>
+  );
+}
+
+export function TwigBrand({ back = false }: { back?: boolean }) {
+  return (
+    <TwigLink href="/" className={back ? "twig-brand twig-home-link" : "twig-brand"}>
+      {back && <span className="twig-return-arrow" aria-hidden="true">←</span>}
+      <TwigBrandArt adaptive />
+    </TwigLink>
   );
 }
 
@@ -69,7 +97,7 @@ export default function TwigShell({ children }: { children: ReactNode }) {
         </div>
         {pathname === "/how-it-works" && (
           <header className="twig-header">
-            <TwigLink href="/" className="twig-home-link"><span aria-hidden="true">←</span> Twig</TwigLink>
+            <TwigBrand back />
           </header>
         )}
         <div ref={scene} key={workspace ? "workspace" : pathname} className="twig-scene" data-leaving={leaving ? "true" : undefined}>

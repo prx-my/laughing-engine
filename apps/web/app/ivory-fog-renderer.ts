@@ -1,4 +1,5 @@
 import { compileFogShader, createFogAdvection } from "./fog-advection";
+import { createFogComposite, type FogWordmark } from "./twig-fog-composite";
 
 const vertexSource = `
   attribute vec2 position;
@@ -23,6 +24,12 @@ const fragmentSource = `
   uniform bool hasLoginDye;
   uniform sampler2D homeDye;
   uniform sampler2D loginDye;
+  float luminance(vec3 color) {
+    vec3 srgb = clamp(color, 0.0, 1.0);
+    vec3 linear = mix(srgb / 12.92, pow((srgb + 0.055) / 1.055, vec3(2.4)),
+                      step(vec3(0.04045), srgb));
+    return dot(linear, vec3(0.2126, 0.7152, 0.0722));
+  }
 
   float hash(vec2 p) {
     vec3 n = fract(vec3(p.xyx) * 0.1031);
@@ -157,6 +164,7 @@ const fragmentSource = `
     float dustLight = 0.016 + 0.105 * smoothstep(0.13, 0.72, light) * (1.0 - 0.5 * light);
     color += vec3(1.0, 0.90, 0.71) * dust * dustLight;
 
+    float smokeLuminance = luminance(color);
     // Mostly stationary film grain with a small changing component.
     vec2 pixel = floor(gl_FragCoord.xy);
     float fixedGrain = hash(pixel + 73.3) - 0.5;
@@ -165,7 +173,8 @@ const fragmentSource = `
     float grain = fixedGrain * 0.049 + movingGrain * 0.014 + paper * 0.024;
     color += grain * mix(0.64, 1.08, smoothstep(0.05, 0.72, light));
 
-    gl_FragColor = vec4(color, 1.0);
+    // The composite pass uses pre-grain luminance so the ink stays steady.
+    gl_FragColor = vec4(color, smokeLuminance);
   }
 `;
 
@@ -204,6 +213,7 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
 
   const homeFlow = createFogAdvection(gl, vertex, "horizontal");
   const loginFlow = createFogAdvection(gl, vertex, "vertical");
+  const composite = createFogComposite(gl, vertex);
   gl.deleteShader(vertex);
 
   gl.useProgram(program);
@@ -229,25 +239,36 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
   const hasLoginDye = gl.getUniformLocation(program, "hasLoginDye");
 
   return {
-    draw(width: number, height: number, seconds: number, progress: { home: number; login: number }, target: { home: number; login: number }) {
+    draw(
+      width: number,
+      height: number,
+      seconds: number,
+      progress: { home: number; login: number },
+      target: { home: number; login: number },
+      wordmark?: FogWordmark,
+    ) {
       const scale = Math.min(window.devicePixelRatio || 1, 1.15, Math.sqrt(MAX_PIXELS / (width * height)));
       const pixelWidth = Math.max(1, Math.round(width * scale));
       const pixelHeight = Math.max(1, Math.round(height * scale));
+      const [outputWidth, outputHeight] = wordmark && composite
+        ? composite.outputSize(width, height)
+        : [pixelWidth, pixelHeight];
 
-      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-        canvas.width = pixelWidth;
-        canvas.height = pixelHeight;
+      if (canvas.width !== outputWidth || canvas.height !== outputHeight) {
+        canvas.width = outputWidth;
+        canvas.height = outputHeight;
       }
 
       const aspect = width / height;
       const homeDye = homeFlow?.advance(seconds, progress.home, target.home, aspect);
       const loginDye = loginFlow?.advance(seconds, progress.login, target.login, aspect);
+      const wordmarkReady = wordmark && composite?.prepare(wordmark, pixelWidth, pixelHeight);
       gl.useProgram(program);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, homeDye ?? emptyDye);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, loginDye ?? emptyDye);
-      gl.viewport(0, 0, pixelWidth, pixelHeight);
+      gl.viewport(0, 0, wordmarkReady ? pixelWidth : outputWidth, wordmarkReady ? pixelHeight : outputHeight);
       gl.uniform2f(viewport, width, height);
       gl.uniform1f(time, seconds);
       gl.uniform1f(home, progress.home);
@@ -257,6 +278,8 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1i(hasHomeDye, homeDye ? 1 : 0);
       gl.uniform1i(hasLoginDye, loginDye ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (wordmark && wordmarkReady) composite?.draw(wordmark, outputWidth, outputHeight);
+      return Boolean(wordmarkReady);
     },
     dispose() {
       homeFlow?.dispose();
@@ -264,6 +287,7 @@ export function createFogRenderer(canvas: HTMLCanvasElement) {
       gl.deleteProgram(program);
       gl.deleteBuffer(triangle);
       gl.deleteTexture(emptyDye);
+      composite?.dispose();
     },
   };
 }

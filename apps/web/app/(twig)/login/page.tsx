@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { TwigLink } from "../../twig-shell";
+import { TwigBrand, TwigLink } from "../../twig-shell";
 import TwigTitle from "../../twig-title";
 import { LoginError } from "./login-error";
 
@@ -31,7 +31,7 @@ export default function LoginPage() {
       </main>
       <footer className="twig-login-footer">
         <div className="twig-login-footer-links twig-arrive">
-          <TwigLink href="/" className="twig-brand">Twig</TwigLink>
+          <TwigBrand />
           <TwigLink href="/how-it-works" className="twig-text-link">How it works</TwigLink>
         </div>
       </footer>

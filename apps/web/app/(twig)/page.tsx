@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { fetchProjects } from "@/lib/server";
-import { TwigLink } from "../twig-shell";
+import { TwigBrand, TwigLink } from "../twig-shell";
 import TwigTitle from "../twig-title";
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ export default async function Home() {
   return (
     <main className="twig-hero" aria-labelledby="twig-title">
       <header className="twig-landing-header twig-arrive">
-        <TwigLink href="/" className="twig-brand">Twig</TwigLink>
+        <TwigBrand />
         <TwigLink href="/login" className="twig-text-link twig-header-action">Sign in</TwigLink>
       </header>
       <TwigTitle

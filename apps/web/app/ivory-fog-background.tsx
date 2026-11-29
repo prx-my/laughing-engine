@@ -25,7 +25,9 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: ke
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const stage = canvas.closest(".twig-stage");
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const forcedColors = window.matchMedia("(forced-colors: active)");
     let renderer: ReturnType<typeof createFogRenderer>;
     let frame = 0;
     let lastDraw: number | undefined;
@@ -38,7 +40,27 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: ke
       const height = canvas.clientHeight;
       if (!width || !height) return;
 
-      renderer.draw(width, height, elapsed, progress, destination.current);
+      const image = stage?.querySelector<HTMLImageElement>("[data-fog-wordmark]");
+      if (image?.complete && image.naturalWidth && !forcedColors.matches) {
+        const bounds = image.getBoundingClientRect();
+        const origin = canvas.getBoundingClientRect();
+        const animation = image.closest(".twig-arrive");
+        const opacity = animation ? Number(getComputedStyle(animation).opacity) : 1;
+        const drawn = renderer.draw(width, height, elapsed, progress, destination.current, {
+          image,
+          bounds: [
+            (bounds.left - origin.left) / width,
+            (bounds.top - origin.top) / height,
+            bounds.width / width,
+            bounds.height / height,
+          ],
+          opacity,
+        });
+        canvas.toggleAttribute("data-fog-ink", drawn);
+      } else {
+        renderer.draw(width, height, elapsed, progress, destination.current);
+        canvas.removeAttribute("data-fog-ink");
+      }
       canvas.style.visibility = "visible";
     };
 
@@ -84,26 +106,37 @@ export default function IvoryFogBackground({ layout = "landing" }: { layout?: ke
     const loseContext = (event: Event) => {
       event.preventDefault();
       renderer = null;
+      canvas.removeAttribute("data-fog-ink");
       canvas.style.visibility = "hidden";
       syncMotion();
     };
 
     const resize = new ResizeObserver(paint);
+    const sceneChanges = new MutationObserver(paint);
     resize.observe(canvas);
+    if (stage) {
+      sceneChanges.observe(stage, { childList: true, subtree: true });
+      stage.addEventListener("load", paint, true);
+    }
     canvas.addEventListener("webglcontextlost", loseContext);
     canvas.addEventListener("webglcontextrestored", connect);
     document.addEventListener("visibilitychange", syncMotion);
     motion.addEventListener("change", syncMotion);
+    forcedColors.addEventListener("change", paint);
     connect();
 
     return () => {
       sync.current = null;
       cancelAnimationFrame(frame);
       resize.disconnect();
+      sceneChanges.disconnect();
+      stage?.removeEventListener("load", paint, true);
       canvas.removeEventListener("webglcontextlost", loseContext);
       canvas.removeEventListener("webglcontextrestored", connect);
       document.removeEventListener("visibilitychange", syncMotion);
       motion.removeEventListener("change", syncMotion);
+      forcedColors.removeEventListener("change", paint);
+      canvas.removeAttribute("data-fog-ink");
       renderer?.dispose();
     };
   }, []);
