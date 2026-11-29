@@ -2,8 +2,10 @@
 
 - Connect: Vercel has no plain OAuth login for this, so it is an Integration. Its install page
   (https://vercel.com/integrations/<slug>/new) sends the person back to /auth/vercel/callback with
-  a `code`; we trade it at /v2/oauth/access_token for a token that doesn't expire, scoped to the
-  account or team they picked. Stored encrypted (Fernet), like GitHub's.
+  a `code`; we trade it at /v2/oauth/access_token for a token scoped to the account or team they
+  picked. Twig Bot issues short-lived tokens (about an hour), so we keep the installation id and get a
+  fresh one when needed (client_credentials + installation_id), with a retry if Vercel rejects one early.
+  Stored encrypted (Fernet), like GitHub's.
 - Projects: when a repo is added (or Vercel is connected after), we reuse the Vercel project
   already linked to that repo, else create one linked to it. Either way previews are made public
   (Deployment Protection off for previews), so anyone with the live link, the screenshots and the
@@ -14,6 +16,7 @@
 
 import re
 import secrets
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import httpx
@@ -100,19 +103,52 @@ class Vercel:
             raise VercelError(str(body.get("error_description") or body.get("error") or resp.text)[:200])
         return body
 
-    async def api(self, user: str, method: str, path: str, params: dict | None = None, **kw) -> httpx.Response:
+    @staticmethod
+    def _expiry(tok: dict) -> str | None:
+        """When a token stops working, kept with a 2-minute margin; None when Vercel doesn't say."""
+        seconds = tok.get("expires_in")
+        return (datetime.now(timezone.utc) + timedelta(seconds=int(seconds) - 120)).isoformat() if seconds else None
+
+    async def renew(self, user: str) -> str:
+        """A fresh short-lived token for this user's installation (client_credentials + installation_id)."""
+        acct = self.db.vercel_account(user)
+        if not acct or not acct.get("configuration_id"):
+            raise NotConnected
+        resp = await self.http.post(f"{API}/v2/oauth/access_token", data={
+            "grant_type": "client_credentials", "installation_id": acct["configuration_id"],
+            "client_id": self.settings.vercel_client_id, "client_secret": self.settings.vercel_client_secret,
+        })
+        body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+        if resp.status_code >= 400 or "access_token" not in body:
+            raise NotConnected  # the integration was removed, or the installation is gone
+        self.db.update_vercel_account(user, access_token=self._seal(body["access_token"]), access_expires_at=self._expiry(body))
+        return body["access_token"]
+
+    async def token(self, user: str) -> str:
         acct = self.db.vercel_account(user)
         token = self._open(acct["access_token"]) if acct else None
-        if not token:
+        if not acct:
+            raise NotConnected
+        expires = acct.get("access_expires_at")
+        if token and not (expires and datetime.fromisoformat(expires) <= datetime.now(timezone.utc)):
+            return token
+        return await self.renew(user)
+
+    async def api(self, user: str, method: str, path: str, params: dict | None = None, **kw) -> httpx.Response:
+        acct = self.db.vercel_account(user)
+        if not acct:
             raise NotConnected
         params = dict(params or {})
         if acct.get("team_id"):
             params["teamId"] = acct["team_id"]
-        resp = await self.http.request(method, API + path, params=params,
-                                       headers={"authorization": f"Bearer {token}"}, **kw)
-        if resp.status_code in (401, 403) and "invalidToken" in resp.text:
-            raise NotConnected
-        return resp
+        for attempt in range(2):
+            token = await self.token(user) if attempt == 0 else await self.renew(user)
+            resp = await self.http.request(method, API + path, params=params,
+                                           headers={"authorization": f"Bearer {token}"}, **kw)
+            rejected = resp.status_code == 401 or (resp.status_code == 403 and "invalidToken" in resp.text)
+            if not rejected:
+                return resp  # a rejected token gets one fresh try
+        raise NotConnected
 
     @staticmethod
     def _error(resp: httpx.Response) -> str:
@@ -273,6 +309,7 @@ def build_router(settings: Settings, db: DB, vercel: Vercel, current_user) -> AP
         db.save_vercel_account(
             user["email"], access_token=vercel._seal(tok["access_token"]), team_id=tok.get("team_id") or q.get("teamId"),
             vercel_user_id=tok.get("user_id"), configuration_id=tok.get("installation_id") or q.get("configurationId"),
+            access_expires_at=vercel._expiry(tok),
         )
         try:
             db.update_vercel_account(user["email"], account=await vercel.account_name(user["email"]))

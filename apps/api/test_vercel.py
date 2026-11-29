@@ -26,14 +26,25 @@ class FakeVercel:
         self.created: list[dict] = []
         self.team_params: list[str | None] = []
         self.deployments: list[dict] = []
+        self.renewed = 0
+        self.expired: set[str] = set()
+        self.installation_gone = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, q = request.url.path, dict(request.url.params)
+        if path == "/v2/oauth/access_token" and b"client_credentials" in request.content:
+            form = parse_qs(request.content.decode())
+            if form["installation_id"] != ["icfg_1"] or self.installation_gone:
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            self.renewed += 1
+            return httpx.Response(200, json={"access_token": f"vc-token-{self.renewed + 1}", "expires_in": 3600})
         if path == "/v2/oauth/access_token":
             form = parse_qs(request.content.decode())
             assert form["client_id"] == ["vc-client"] and form["code"] == ["the-code"]
             return httpx.Response(200, json={"access_token": "vc-token", "installation_id": "icfg_1", "user_id": "u1", "team_id": "team_1"})
-        assert request.headers["authorization"] == "Bearer vc-token"
+        if request.headers["authorization"] in self.expired:
+            return httpx.Response(401, json={"error": {"code": "forbidden", "message": "invalidToken"}})
+        assert request.headers["authorization"].startswith("Bearer vc-token")
         self.team_params.append(q.get("teamId"))
         if path == "/v2/teams/team_1":
             return httpx.Response(200, json={"slug": "my-team"})
@@ -142,3 +153,19 @@ def test_a_seeded_repo_in_your_own_github_gets_linked_too(env):
     assert db.get_state(ME, "mine", "vercel")["name"] == "mine"
     assert db.get_state(ME, "theirs", "vercel") is None
     assert [b["gitRepository"]["repo"] for b in fake.created] == ["me/mine"]
+
+
+def test_short_lived_tokens_are_renewed(env):
+    client, db, fake, vc = env
+    connect(client)
+    # the stored token's hour is up: the next call gets a fresh one first
+    db.update_vercel_account(ME, access_expires_at="2000-01-01T00:00:00+00:00")
+    assert asyncio.run(vc.account_name(ME)) == "my-team" and fake.renewed == 1
+    # Vercel rejects a token early: one fresh try, then it works
+    fake.expired.add("Bearer vc-token-2")
+    assert asyncio.run(vc.account_name(ME)) == "my-team" and fake.renewed == 2
+    # the integration was removed on Vercel: shows as not connected
+    fake.expired.add("Bearer vc-token-3")
+    fake.installation_gone = True
+    with pytest.raises(vercel.NotConnected):
+        asyncio.run(vc.account_name(ME))

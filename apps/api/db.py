@@ -129,6 +129,7 @@ create table if not exists vercel_accounts (
   team_id text,
   vercel_user_id text,
   configuration_id text,
+  access_expires_at text,            -- Twig Bot issues ~1-hour tokens; renewed per installation
   account text,                      -- the username or team slug, for showing
   connected_at text not null default (datetime('now'))
 );
@@ -151,6 +152,8 @@ class DB:
             for col in ("metrics", "history", "rounds"):
                 if col not in have:
                     conn.execute(f"alter table experiments add column {col} text")
+            if "access_expires_at" not in {r["name"] for r in conn.execute("pragma table_info(vercel_accounts)")}:
+                conn.execute("alter table vercel_accounts add column access_expires_at text")
             if "current_chat" not in {r["name"] for r in conn.execute("pragma table_info(chat_links)")}:
                 conn.execute("alter table chat_links add column current_chat text")
 
