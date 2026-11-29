@@ -75,14 +75,22 @@
     }
     if (!cfg.env || !flags.length) return;
     return loadFlagsmith().then(function (fs) {
-      return fs.init({ environmentID: cfg.env, identity: visitor(), enableEvents: true, cacheFlags: true }).then(function () {
+      // Flagsmith holds events and sends them every 10 s, so a click that opens another page (or a quick
+      // bounce) would lose them. Send right away, with keepalive so the browser finishes the request
+      // after the page has gone.
+      var send = function () { try { fs.flushEvents && fs.flushEvents(); } catch (e) {} };
+      var keepalive = function (url, opts) { return fetch(url, Object.assign({}, opts, { keepalive: true })); };
+      return fs.init({ environmentID: cfg.env, identity: visitor(), enableEvents: true, cacheFlags: true, fetch: keepalive }).then(function () {
         var track = function (event, value) {
           try { fs.trackEvent(event, value == null ? undefined : { value: value }); } catch (e) {}
+          send();
         };
         flags.forEach(function (f) {
           var got = fs.getExperimentFlag ? fs.getExperimentFlag(f) : null;
           run(cfg.files, f, (got && got.variant) || "control", track);
         });
+        send(); // who saw which version
+        addEventListener("pagehide", send);
       });
     });
   }).catch(function (e) { console.warn("Twigs", e); }); // Flagsmith down: everyone sees the store as it is
