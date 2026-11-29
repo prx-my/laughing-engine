@@ -42,13 +42,15 @@ For changes to `apps/web` only: run the web app on your laptop and let it use th
    ```bash
    cd apps/web && API_URL=https://twig.vertexfold.com pnpm dev
    ```
+   Port 3000 busy? Add `-p 3001` and open http://localhost:3001 instead.
 3. Open **http://localhost:3000** and sign in with Google. Sign-in returns to localhost.
 
 What to know:
 - It's the **real** data: your projects and chats on the live server. Your edits only change the UI on your laptop.
 - Connect GitHub on https://twig.vertexfold.com (its callback is the live address); your laptop then sees it.
 - Changing `apps/api`? Run everything locally instead (next section), or open a PR: CI deploys `main` automatically.
-- Port must be **3000**: the live server only accepts sign-ins that start from `http://localhost:3000`.
+- Use port **3000 or 3001**: the live server (its `PUBLIC_URL`) and the Google client only accept sign-ins that start
+  from `http://localhost:3000` or `http://localhost:3001`. Another port needs adding in both places first.
 
 ## Run it on your laptop (developers)
 
