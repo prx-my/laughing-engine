@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type GitHubStatus, type ShopifyStatus, type WhatsAppCode, type WhatsAppStatus } from "@/lib/api";
+import { api, type GitHubStatus, type ShopifyStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
 // the other rows say plainly how they're handled instead of showing dead buttons.
@@ -46,6 +46,7 @@ export function Connections() {
       </li>
       <WhatsAppRow />
       <ShopifyRow />
+      <WordPressRow />
       <li className="connect-item">
         <div>
           <strong>Flagsmith</strong>
@@ -220,6 +221,52 @@ function ShopifyRow() {
           ) : (
             <button type="button" className="chip" onClick={() => setAskPassword((a) => ({ ...a, [s.shop]: true }))}>Store asks visitors for a password?</button>
           )}
+        </div>
+      ))}
+    </li>
+  );
+}
+
+// WordPress: no OAuth in WordPress itself, so the Twigs plugin does it. Install the plugin, click
+// "Connect to Twigs" in WordPress (Settings → Twigs), approve here, and you land in the site's project.
+function WordPressRow() {
+  const router = useRouter();
+  const [st, setSt] = useState<WordPressStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api<WordPressStatus>("/api/wordpress").then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function disconnect(site: string) {
+    setBusy(true);
+    await api("/api/wordpress/disconnect", { method: "POST", body: JSON.stringify({ site }) }).catch(() => {});
+    await load();
+    setBusy(false);
+  }
+
+  const sites = st?.sites ?? [];
+  return (
+    <li className="connect-item" style={{ flexDirection: "column", alignItems: "stretch" }}>
+      <div className="connect-store" style={{ paddingTop: 0 }}>
+        <div>
+          <strong>WordPress</strong>
+          <span className="connect-note">
+            {st && !st.configured
+              ? "WordPress isn't set up on this server yet."
+              : "Install the Twigs plugin, then click Connect to Twigs in WordPress (Settings → Twigs). Your live site only changes when you approve."}
+          </span>
+        </div>
+        {st?.configured && <a className="btn" href="/api/wordpress/plugin.zip">Download plugin</a>}
+      </div>
+      {sites.map((s) => (
+        <div key={s.site} className="connect-store">
+          <span><span className="connect-state on">Connected</span> {s.name || s.site}</span>
+          <div className="connect-actions-row">
+            {s.project && <button type="button" className="btn" onClick={() => router.push(`/p/${s.project}`)}>Open</button>}
+            <button type="button" className="chip" onClick={() => void disconnect(s.site)} disabled={busy}>Disconnect</button>
+          </div>
         </div>
       ))}
     </li>

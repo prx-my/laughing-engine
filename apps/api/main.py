@@ -13,6 +13,7 @@ import github
 import mcp_server
 import settings
 import shopify
+import wordpress
 import workspace
 from channels import whatsapp
 from conversation import Conversation
@@ -29,8 +30,9 @@ oc = Opencode(config.opencode_url, config.opencode_password)
 current_user = auth.current_user_dependency(config)
 gh = github.GitHub(config, db)
 shop = shopify.Shopify(config, db)
+wp = wordpress.WordPress(config, db)
 dev = workspace.DevServers(config.data_dir / "devlogs")
-tools = Tools(config, db, gh, dev, shop)
+tools = Tools(config, db, gh, dev, [shop, wp])
 fs = Flagsmith(config.flagsmith_api_key, config.flagsmith_project_id) if config.flagsmith_api_key and config.flagsmith_project_id else None
 experiments = ExperimentTools(db, fs)
 bus = Bus()
@@ -65,7 +67,8 @@ app = FastAPI(title="Laughing Engine API", lifespan=lifespan)
 app.include_router(auth.build_router(config))
 app.include_router(github.build_router(config, db, gh, current_user))
 app.include_router(shopify.build_router(config, db, shop, current_user))
-chats = chat.Chats(config, db, oc, gh, config.opencode_model, MCP_URL, MCP_KEY, shop)
+app.include_router(wordpress.build_router(config, db, wp, current_user))
+chats = chat.Chats(config, db, oc, gh, config.opencode_model, MCP_URL, MCP_KEY, [shop, wp])
 app.include_router(chat.build_router(config, db, oc, tools, current_user, chats, bus, experiments))
 app.include_router(mcp_server.build_router(MCP_KEY, tools.mcp_tools() + experiments.mcp_tools()))
 # Meta calls the webhook (it checks its own signature); /api/whatsapp/* uses the session.

@@ -86,6 +86,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type WordPressSite = { site: string; name: string | null; since: string; project: string | null };
+export type WordPressStatus = { configured: boolean; sites: WordPressSite[] };
 export type ShopifyStore = { shop: string; has_password: boolean; since: string; project: string | null };
 export type ShopifyStatus = { configured: boolean; stores: ShopifyStore[] };
 export type WhatsAppStatus = { configured: boolean; connected: boolean; phone?: string | null; since?: string | null };

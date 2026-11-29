@@ -23,7 +23,7 @@ from db import DB
 from github import GitHub, NotConnected
 from opencode_client import Opencode
 from settings import Settings
-from shopify import BASE_BRANCH as SHOPIFY_BASE, NOTES as SHOPIFY_NOTES, NotConnected as ShopifyNotConnected, Shopify, ShopifyError, is_shopify
+from sites import BASE_BRANCH as SITE_BASE, NotConnected as SiteNotConnected, SiteError
 from tools import INSTRUCTIONS, Tools, chat_slug
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
@@ -107,32 +107,36 @@ class Chats:
     """Start a chat and send it messages. Shared by the web routes and the chat channels (WhatsApp)."""
 
     def __init__(self, settings: Settings, db: DB, oc: Opencode, gh: GitHub, model: str | None, mcp_url: str, mcp_key: str,
-                 shopify: Shopify | None = None):
+                 sites: list | None = None):
         self.settings, self.db, self.oc, self.gh = settings, db, oc, gh
         self.model, self.mcp_url, self.mcp_key = model, mcp_url, mcp_key
-        self.shopify = shopify
+        self.sites = sites or []  # site connectors (sites.py): Shopify, WordPress
         self.clone_locks: dict[str, asyncio.Lock] = {}
 
     async def instruct(self, chat: dict) -> None:
         """Our rules for the agent, plus the Shopify notes for a store's theme. Sent with every message."""
         await self.oc.set_instructions(chat["session_id"], "laughing-engine", INSTRUCTIONS)
         project = self.db.project(chat["project"])
-        if project and is_shopify(project):
-            await self.oc.set_instructions(chat["session_id"], "shopify", SHOPIFY_NOTES)
+        site = project and self.site_for(project)
+        if site:
+            await self.oc.set_instructions(chat["session_id"], "site", site.NOTES)
+
+    def site_for(self, project: dict):
+        """The connector for a store or site project (Shopify, WordPress); None for a GitHub repo."""
+        return next((s for s in self.sites if s.owns(project)), None)
 
     async def branch_from_base(self, p: dict, user_email: str, directory: Path, branch: str) -> None:
         """The chat's own folder and branch, from the latest live code: a GitHub clone, or a Shopify store's live theme."""
         base = Path(p["directory"])
-        if is_shopify(p):
-            if not self.shopify:
-                raise HTTPException(409, "Shopify isn't set up on this server")
+        site = self.site_for(p)
+        if site:  # a store or site: its live theme is the base
             try:
                 async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
-                    await self.shopify.sync_base(p, user_email)
-                    await ws.add_worktree(base, directory, branch, SHOPIFY_BASE)
-            except ShopifyNotConnected:
-                raise HTTPException(409, "Connect Shopify again to work on this store")
-            except ShopifyError as err:
+                    await site.sync_base(p, user_email)
+                    await ws.add_worktree(base, directory, branch, SITE_BASE)
+            except SiteNotConnected:
+                raise HTTPException(409, "Connect this site again on the Connections page")
+            except (SiteError, httpx.HTTPError) as err:
                 raise HTTPException(502, str(err))
             return
         env = await self.git_env(p, user_email)

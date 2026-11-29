@@ -97,6 +97,15 @@ create table if not exists link_codes (
   user_email text not null,
   expires_at text not null
 );
+-- WordPress sites connected through the Twigs plugin (the site key arrives here encrypted)
+create table if not exists wordpress_sites (
+  user_email text not null,
+  site_url text not null,            -- normalized, ends with /
+  site_key text not null,
+  name text,
+  connected_at text not null default (datetime('now')),
+  primary key (user_email, site_url)
+);
 -- Shopify stores a user connected (tokens and the storefront password arrive here encrypted)
 create table if not exists shopify_stores (
   user_email text not null,
@@ -366,3 +375,26 @@ class DB:
                 "where chat_links.channel = ? and chat_links.handle = ?", (channel, handle)
             ).fetchone()
         return dict(row) if row else None
+
+    # WordPress sites
+    def save_wordpress_site(self, user: str, site: str, **fields) -> None:
+        cols = ["user_email", "site_url", *fields]
+        with self.connect() as conn:
+            conn.execute(
+                f"insert into wordpress_sites ({', '.join(cols)}) values ({', '.join('?' for _ in cols)}) "
+                f"on conflict (user_email, site_url) do update set {', '.join(f'{c} = excluded.{c}' for c in fields)}",
+                (user, site, *fields.values()),
+            )
+
+    def wordpress_site(self, user: str, site: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from wordpress_sites where user_email = ? and site_url = ?", (user, site)).fetchone()
+        return dict(row) if row else None
+
+    def wordpress_sites(self, user: str) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute("select * from wordpress_sites where user_email = ? order by connected_at", (user,))]
+
+    def delete_wordpress_site(self, user: str, site: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from wordpress_sites where user_email = ? and site_url = ?", (user, site))
