@@ -7,7 +7,10 @@ import { TwigLink } from "../twig-shell";
 import TwigTitle from "../twig-title";
 
 const description = "Twig lets you test changes to a website or store from chat. Preview a change, run an A/B test with Flagsmith, and decide what to roll out.";
-export const metadata = publicMetadata("/", "Twig | A/B testing for websites and stores", description);
+export const metadata = {
+  ...publicMetadata("/", "Twig | A/B testing for websites and stores", description),
+  verification: { other: { "msvalidate.01": "A6B0EFFACAC93BC8CF9A0147BE5836AD" } },
+};
 
 // The public landing and signed-in project entry share this URL.
 export const instant = false;
