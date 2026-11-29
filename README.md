@@ -4,11 +4,11 @@
 
 **Run website A/B tests from chat.** Ask for a change in plain words, approve the preview, and Twig tests it on half your visitors with [Flagsmith](https://www.flagsmith.com) and tells you which version wins.
 
-**[Open Twig](https://twig.vertexfold.com/)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
+**[Open Twig](https://twig.vertexfold.com/)** · **[Read the write-up on dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
 
 **TL;DR:** You type "my signup form asks for too much, make it shorter." Twig edits your site on a separate branch, sends you before and after screenshots, asks what the test should count, and waits for your approval. Then it sets up a real Flagsmith experiment, reports the results in plain language, and when you say "ship it", removes the losing version from your code. It works from the web app, WhatsApp, Slack and Discord. Four of us built it in 72 hours for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith).
 
-Live app: [twig.vertexfold.com](https://twig.vertexfold.com) · Code: [github.com/prx-my/laughing-engine](https://github.com/prx-my/laughing-engine)
+Live app: [twig.vertexfold.com](https://twig.vertexfold.com) · Write-up: [dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2) · Code: [github.com/prx-my/laughing-engine](https://github.com/prx-my/laughing-engine)
 
 ## Try it now (no setup)
 
@@ -213,6 +213,34 @@ Here is a Shopify development store with a test running in Flagsmith:
 The Flagsmith card logs each recalculation and counts down to the next one:
 
 ![Shopify test running in Flagsmith, with a countdown to the next update](docs/images/14-shopify-flagsmith-running.jpg)
+
+### Slack and Discord
+
+Slack and Discord are two more windows onto the same chats. On Twig's Connect page, **Add to Slack** installs the bot in your workspace and links it to your Twig account. From then on you talk to Twig in a DM:
+
+![Slack: Twig confirms the account is linked](docs/images/15-slack-linked.jpg)
+
+Ask for a change in plain words. Twig says which project it's working on, links the same chat in the web app, and sends the before and after screenshots:
+
+![Slack: asking for a change and getting the before screenshot](docs/images/16-slack-ask.jpg)
+
+The preview comes with three buttons: publish, change something, or start a new change. Each one sends the same message you could type.
+
+![Slack: the new version with Looks good, publish / Change something / New change](docs/images/17-slack-preview.jpg)
+
+**Add to Discord** adds the bot to a server you manage. Discord lists exactly what it asks for: create commands, view channels, send messages, attach files and read message history.
+
+![Discord: adding Twig to a server and the permissions it asks for](docs/images/18-discord-add.jpg)
+
+![Discord: Twig joins the server](docs/images/19-discord-joined.jpg)
+
+In Discord you start a change with `/twig`. The follow-along link unfolds into a Twig card with the chat's title:
+
+![Discord: /twig make the main button say Browse the collection](docs/images/20-discord-twig.jpg)
+
+The preview arrives with the same three buttons as in Slack:
+
+![Discord: the new version with the same three buttons](docs/images/21-discord-preview.jpg)
 
 ---
 
@@ -448,6 +476,7 @@ Twig was built for Toggle Wars, the Flagsmith experimentation hackathon run by [
 
 ### Links
 
+- Read the write-up on [dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2)
 - Try Twig at [twig.vertexfold.com](https://twig.vertexfold.com): sign in and describe a change
 - Star the repo: [github.com/prx-my/laughing-engine](https://github.com/prx-my/laughing-engine)
 - Star [Flagsmith](https://github.com/Flagsmith/flagsmith), the open-source flag and experimentation platform Twig runs on
