@@ -122,4 +122,5 @@ def test_nothing_from_the_agent_or_our_tools_leaks_to_the_person():
 
 def test_a_person_error_is_shown_as_written_and_a_ref_is_kept():
     assert present.card("live", "error", {"error": "Connect GitHub first.", "plain": True})["error"] == "Connect GitHub first."
+    assert present.card("live", "completed", {"kind": "live", "site": "shopify", "live_url": "https://x/"})["site"] == "shopify"
     assert present.card("live", "error", {"error": "boom", "ref": "a1b2c3"})["error"] == present.CARD_FAILED["live"] + " (ref a1b2c3)"

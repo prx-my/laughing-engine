@@ -78,12 +78,23 @@ export function Preview({ card, latest, canAct, onApprove, onChange }: {
 // message; the agent calls merge.
 export function Live({ card, liveUrl, onMerge }: { card: LiveCard; liveUrl: string | null; onMerge?: () => void }) {
   if (card.status === "running" || card.status === "pending") {
-    return <div className="card"><p className="thinking">Putting the new version live on its own link</p></div>;
+    return <div className="card"><p className="thinking">Publishing the new version</p></div>;
   }
   if (card.error) {
     return <div className="card card-error"><p className="small">{card.error}</p></div>;
   }
   const url = card.live_url || liveUrl;
+  if (card.site) { // Shopify / WordPress: there is no separate link and nothing left to merge
+    return (
+      <div className="card live">
+        <p className="label">Published</p>
+        <p>{card.site === "shopify"
+          ? "It's on your store now. Visitors only see the new version while the test runs, and only the half the test picks."
+          : "It's on your live site now. The files it replaced are backed up in wp-content/twigs-backups."}</p>
+        {url && <div className="chips"><a className="btn" href={url} target="_blank" rel="noreferrer">{card.site === "shopify" ? "Open your store" : "Open your site"}</a></div>}
+      </div>
+    );
+  }
   return (
     <div className="card live">
       <p className="label">Live version</p>

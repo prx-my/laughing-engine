@@ -27,6 +27,7 @@ WATCH_MINUTES = 15
 AFTER_PREVIEW = [("approve", "Looks good, publish"), ("tweak", "Change something"), ("new", "New change")]
 MERGE = "Put it on my real site."  # what the web's merge button sends
 AFTER_LIVE = [("merge", "Put on real site"), ("start", "Start the test"), ("new", "New change")]
+AFTER_SITE_LIVE = [("start", "Start the test"), ("new", "New change")]  # a store or site: publishing put it there already
 AFTER_MERGED = [("new", "New change")]
 AFTER_RESULTS = [("ship", "Ship the winner"), ("more", "More visitors"), ("new", "New change")]
 AFTER_SHIPPED = [("new", "New change")]
@@ -188,10 +189,10 @@ class Conversation:
                 path = self.tools.shot_file(chat["id"], preview["shots"][side]["mobile"].rsplit("/", 1)[1])
                 if path:
                     await whatsapp.send_image_file(to, path, "Before" if side == "before" else f"After: {preview.get('summary', '')}".strip(": "))
-        if preview and preview.get("preview_url") and closing:  # a Shopify store's own preview of the private theme copy
+        if preview and preview.get("preview_url") and closing:  # a store or site's own page showing this chat's change
             text += f"\n\nOpen the preview: {preview['preview_url']}"
         if live and live.get("live_url"):
-            text += f"\n\nLive preview: {live['live_url']}"
+            text += f"\n\n{'On your real site' if live.get('site') else 'Live preview'}: {live['live_url']}"
         if merged and merged.get("site_url"):
             text += f"\n\nYour real site: {merged['site_url']}"
         if results:
@@ -199,7 +200,8 @@ class Conversation:
         text = text.strip()
         # the next step follows the newest card
         newest = next((c["kind"] for c in reversed(cards) if c["kind"] in ("preview", "live", "results", "shipped", "merged")), None)
-        buttons = {"preview": AFTER_PREVIEW, "live": AFTER_LIVE, "results": AFTER_RESULTS, "shipped": AFTER_SHIPPED,
+        buttons = {"preview": AFTER_PREVIEW, "live": AFTER_SITE_LIVE if live and live.get("site") else AFTER_LIVE,
+                   "results": AFTER_RESULTS, "shipped": AFTER_SHIPPED,
                    "merged": AFTER_MERGED}.get(newest) if closing else None
         if buttons:
             await self.send(to, (text or "What next?")[:1024], buttons=buttons)

@@ -10,7 +10,8 @@ type Shots = { before: Record<"desktop" | "mobile", string>; after: Record<"desk
 // Cards are drawn from the agent's calls to our tools (show_preview → preview, publish → live).
 export type Card =
   | { kind: "preview"; status: string; n?: number; path?: string; summary?: string; shots?: Shots; error?: string }
-  | { kind: "live"; status: string; pushed?: boolean; live_url?: string | null; github_url?: string; state?: string; error?: string }
+  | { kind: "live"; status: string; pushed?: boolean; live_url?: string | null; github_url?: string; state?: string; error?: string;
+      site?: "shopify" | "wordpress" } // a store or site: publishing already put it on the real site
   | { kind: "experiment"; status: string; state?: "ready" | "running"; goal?: string; metrics?: MetricName[]; error?: string }
   | { kind: "visitors"; status: string; sent?: number; planned?: number; simulated?: boolean; now?: Tally; new?: Tally;
       round?: number; rounds?: number; minutes_left?: number; error?: string }
