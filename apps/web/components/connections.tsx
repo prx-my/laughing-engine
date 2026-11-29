@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type GitHubStatus, type WhatsAppCode, type WhatsAppStatus } from "@/lib/api";
+import { api, type GitHubStatus, type ShopifyStatus, type WhatsAppCode, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
 // the other rows say plainly how they're handled instead of showing dead buttons.
@@ -44,6 +45,7 @@ export function Connections() {
         </div>
       </li>
       <WhatsAppRow />
+      <ShopifyRow />
       <li className="connect-item">
         <div>
           <strong>Flagsmith</strong>
@@ -138,6 +140,80 @@ function WhatsAppRow() {
           )
         )}
       </div>
+    </li>
+  );
+}
+
+// Shopify: connect a store (Shopify's own consent screen), give the storefront password if the
+// store has one (development stores always do), then use it as a project: the agent edits a copy
+// of its theme and publishes to the live theme after you approve.
+function ShopifyRow() {
+  const router = useRouter();
+  const [st, setSt] = useState<ShopifyStatus | null>(null);
+  const [shop, setShop] = useState("");
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api<ShopifyStatus>("/api/shopify").then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function savePassword(store: string) {
+    setBusy(true);
+    await api(`/api/shopify/${store}/password`, { method: "POST", body: JSON.stringify({ password: passwords[store] ?? "" }) }).catch(() => {});
+    setPasswords((p) => ({ ...p, [store]: "" }));
+    await load();
+    setBusy(false);
+  }
+
+  async function makeProject(store: string) {
+    setBusy(true);
+    const made = await api<{ slug: string }>(`/api/shopify/${store}/project`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    if (made) router.push(`/p/${made.slug}`);
+  }
+
+  async function disconnect(store: string) {
+    setBusy(true);
+    await api(`/api/shopify/${store}/disconnect`, { method: "POST" }).catch(() => {});
+    await load();
+    setBusy(false);
+  }
+
+  const stores = st?.stores ?? [];
+  return (
+    <li className="connect-item" style={{ flexDirection: "column", alignItems: "stretch" }}>
+      <div className="connect-store" style={{ paddingTop: 0 }}>
+        <div>
+          <strong>Shopify</strong>
+          <span className="connect-note">
+            {st && !st.configured
+              ? "Shopify isn't set up on this server yet."
+              : "Test changes to your store's theme. The agent works on a private copy; your live theme only changes when you approve."}
+          </span>
+        </div>
+        {st?.configured && (
+          <form className="connect-actions-row" onSubmit={(e) => { e.preventDefault(); if (shop.trim()) window.location.assign(`/auth/shopify?shop=${encodeURIComponent(shop.trim())}`); /* a server redirect to Shopify */ }}>
+            <input className="connect-field" placeholder="your-store.myshopify.com" value={shop} onChange={(e) => setShop(e.target.value)} aria-label="Store address" />
+            <button type="submit" className="btn" disabled={!shop.trim()}>Connect store</button>
+          </form>
+        )}
+      </div>
+      {stores.map((s) => (
+        <div key={s.shop} className="connect-store">
+          <span><span className="connect-state on">Connected</span> {s.shop}</span>
+          <form className="connect-actions-row" onSubmit={(e) => { e.preventDefault(); void savePassword(s.shop); }}>
+            <input className="connect-field" type="password" placeholder={s.has_password ? "Storefront password saved" : "Storefront password (if any)"}
+              value={passwords[s.shop] ?? ""} onChange={(e) => setPasswords((p) => ({ ...p, [s.shop]: e.target.value }))} aria-label={`Storefront password for ${s.shop}`} />
+            <button type="submit" className="chip" disabled={busy || !(passwords[s.shop] ?? "").trim()}>Save</button>
+            {s.project
+              ? <a className="btn" href={`/p/${s.project}`}>Open project</a>
+              : <button type="button" className="btn" onClick={() => void makeProject(s.shop)} disabled={busy}>Use for changes</button>}
+            <button type="button" className="chip" onClick={() => void disconnect(s.shop)} disabled={busy}>Disconnect</button>
+          </form>
+        </div>
+      ))}
     </li>
   );
 }

@@ -23,6 +23,7 @@ from db import DB
 from github import GitHub, NotConnected
 from opencode_client import Opencode
 from settings import Settings
+from shopify import BASE_BRANCH as SHOPIFY_BASE, NOTES as SHOPIFY_NOTES, NotConnected as ShopifyNotConnected, Shopify, ShopifyError, is_shopify
 from tools import INSTRUCTIONS, Tools, chat_slug
 
 SLUG = re.compile(r"^[a-z0-9-]{1,64}$")
@@ -105,10 +106,40 @@ def upstream(err: Exception) -> HTTPException:
 class Chats:
     """Start a chat and send it messages. Shared by the web routes and the chat channels (WhatsApp)."""
 
-    def __init__(self, settings: Settings, db: DB, oc: Opencode, gh: GitHub, model: str | None, mcp_url: str, mcp_key: str):
+    def __init__(self, settings: Settings, db: DB, oc: Opencode, gh: GitHub, model: str | None, mcp_url: str, mcp_key: str,
+                 shopify: Shopify | None = None):
         self.settings, self.db, self.oc, self.gh = settings, db, oc, gh
         self.model, self.mcp_url, self.mcp_key = model, mcp_url, mcp_key
+        self.shopify = shopify
         self.clone_locks: dict[str, asyncio.Lock] = {}
+
+    async def instruct(self, chat: dict) -> None:
+        """Our rules for the agent, plus the Shopify notes for a store's theme. Sent with every message."""
+        await self.oc.set_instructions(chat["session_id"], "laughing-engine", INSTRUCTIONS)
+        project = self.db.project(chat["project"])
+        if project and is_shopify(project):
+            await self.oc.set_instructions(chat["session_id"], "shopify", SHOPIFY_NOTES)
+
+    async def branch_from_base(self, p: dict, user_email: str, directory: Path, branch: str) -> None:
+        """The chat's own folder and branch, from the latest live code: a GitHub clone, or a Shopify store's live theme."""
+        base = Path(p["directory"])
+        if is_shopify(p):
+            if not self.shopify:
+                raise HTTPException(409, "Shopify isn't set up on this server")
+            try:
+                async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
+                    await self.shopify.sync_base(p, user_email)
+                    await ws.add_worktree(base, directory, branch, SHOPIFY_BASE)
+            except ShopifyNotConnected:
+                raise HTTPException(409, "Connect Shopify again to work on this store")
+            except ShopifyError as err:
+                raise HTTPException(502, str(err))
+            return
+        env = await self.git_env(p, user_email)
+        await self.ensure_clone(p, env)
+        async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
+            default = await ws.refresh_base(base, env)
+            await ws.add_worktree(base, directory, branch, f"origin/{default}")
 
     async def git_env(self, p: dict, user_email: str) -> dict | None:
         try:
@@ -131,20 +162,16 @@ class Chats:
 
     async def start(self, p: dict, user_email: str, text: str) -> dict:
         """Start a change: fresh folder and branch from the latest code, a session there, then the first message."""
-        env = await self.git_env(p, user_email)
         chat_id = secrets.token_hex(4)
         directory = self.settings.workspaces_dir / "chats" / p["slug"] / chat_id
         try:
-            await self.ensure_clone(p, env)
-            async with self.clone_locks.setdefault(p["slug"], asyncio.Lock()):
-                default = await ws.refresh_base(Path(p["directory"]), env)
-                await ws.add_worktree(Path(p["directory"]), directory, f"le/{chat_id}", f"origin/{default}")
+            await self.branch_from_base(p, user_email, directory, f"le/{chat_id}")
             session_id = await self.oc.create_session(str(directory), self.model)
             chat = {"id": chat_id, "project": p["slug"], "user_email": user_email, "session_id": session_id,
                     "title": text.strip().splitlines()[0][:60], "branch": f"le/{chat_id}", "directory": str(directory)}
             self.db.add_chat(**chat)
             await self.wire_agent(chat)
-            await self.oc.set_instructions(session_id, "laughing-engine", INSTRUCTIONS)
+            await self.instruct(chat)
             await self.oc.prompt(session_id, text)
         except (httpx.HTTPError, ws.WorkspaceError) as err:
             raise upstream(err)
@@ -153,7 +180,7 @@ class Chats:
     async def say(self, chat: dict, text: str) -> None:
         try:
             await self.wire_agent(chat)
-            await self.oc.set_instructions(chat["session_id"], "laughing-engine", INSTRUCTIONS)  # keep older chats current
+            await self.instruct(chat)  # keep older chats current
             await self.oc.prompt(chat["session_id"], text)
         except httpx.HTTPError as err:
             raise upstream(err)
