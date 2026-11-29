@@ -236,6 +236,7 @@ def test_money_only_for_totals_with_a_currency():
     assert out["per_1000"] == 500 and out["per_month"] == round(0.5 * 20 * 60 * 24 * 30)
     assert out["text"].startswith("$500 per 1,000 visitors")
     assert money({**m, "unit": None}, two) is None and money({**m, "kind": "occurrence"}, two) is None
+    assert money({**m, "reading": "too early"}, two) is None  # not from too little data
 
 
 # ---------------------------------------------------------------- the report

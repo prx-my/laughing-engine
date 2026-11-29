@@ -237,8 +237,8 @@ def outlook(numbers: dict, history: list[dict]) -> dict | None:
 
 def money(metric: dict, history: list[dict]) -> dict | None:
     """For a "total" metric with a currency: extra per visitor, per 1,000 visitors and per month at this pace."""
-    if metric.get("kind") != "sum" or not metric.get("unit"):
-        return None
+    if metric.get("kind") != "sum" or not metric.get("unit") or metric.get("reading") == "too early":
+        return None  # no estimate from too little data (Flagsmith's own bar)
     a, b = metric["now"].get("per_visitor"), metric["new"].get("per_visitor")
     if a is None or b is None:
         return None
