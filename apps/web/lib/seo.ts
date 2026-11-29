@@ -7,7 +7,7 @@ export const repositoryUrl = "https://github.com/prx-my/laughing-engine";
 export const hackathonName = "Toggle Wars: The Flagsmith Experimentation Hackathon";
 export const hackathonUrl = "https://www.wemakedevs.org/hackathons/flagsmith";
 export const flagsmithDocsUrl = "https://docs.flagsmith.com/experimentation";
-export const projectDescription = "Twig brings Flagsmith A/B testing to chat so marketers and business owners can try website changes and see what works.";
+export const projectDescription = "Flagsmith runs the experiments. Twig connects it to the messaging apps and website platforms businesses already use, so anyone can start an A/B test with a message.";
 export const publicPagePaths = ["/", projectPath, "/how-it-works"] as const;
 export const indexNowKeyPath = "/indexnow-key.txt";
 

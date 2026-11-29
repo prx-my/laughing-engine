@@ -13,7 +13,7 @@ Twig was built for ${hackathonName}, hosted by WeMakeDevs with Flagsmith. Twig p
 
 ## Project
 
-- [Twig at Toggle Wars](${siteUrl}${projectPath}): Project overview, experiment walkthrough, and team.
+- [Twig at Toggle Wars](${siteUrl}${projectPath}): Project overview, hackathon demo, and team.
 - [How Twig works](${siteUrl}/how-it-works): From a chat request to a rollout decision.
 - [Source repository](${repositoryUrl}): Code and implementation notes.
 

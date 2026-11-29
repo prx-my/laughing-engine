@@ -2,7 +2,7 @@
 
 Twig brings Flagsmith A/B testing to chat. Test changes to a website or store, review the results, and decide what goes live.
 
-[Toggle Wars project and experiment](https://twig.vertexfold.com/twig) · [Open Twig](https://twig.vertexfold.com/) · [Official WeMakeDevs and Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
+[Toggle Wars project](https://twig.vertexfold.com/twig) · [Open Twig](https://twig.vertexfold.com/) · [Official WeMakeDevs and Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
 
 ```text
       ┌──────────────────────────────────────────────────────────────┐

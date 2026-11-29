@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import JsonLd from "@/components/json-ld";
-import { projectPath, publicMetadata, siteName, siteUrl } from "@/lib/seo";
+import { publicMetadata, siteName, siteUrl } from "@/lib/seo";
 import { fetchProjects } from "@/lib/server";
 import { socialPreviewImage } from "@/lib/social-metadata";
 import { TwigLink } from "../twig-shell";
@@ -49,11 +49,10 @@ export default async function Home() {
         tone="ivory"
       />
       <div className="twig-hero-copy twig-arrive">
-        <p>{description}</p>
+        <p>Design experiments, refine decisions, and shape better outcomes with a calm, premium workflow.</p>
         <div className="twig-actions">
           <TwigLink href="/home" className="twig-action">Get started</TwigLink>
           <TwigLink href="/how-it-works" className="twig-text-link">How it works</TwigLink>
-          <TwigLink href={projectPath} className="twig-text-link">Toggle Wars project</TwigLink>
         </div>
       </div>
     </main>

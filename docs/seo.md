@@ -6,7 +6,7 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 
 - [x] Give each marketing page a distinct purpose. The homepage describes Twig, `/twig` documents the Toggle Wars project, and `/how-it-works` explains the experiment workflow.
 - [x] Set indexability, self-referencing canonical URLs, distinct titles and descriptions, and social cards on all three marketing pages.
-- [x] Link the marketing pages to each other with descriptive link text and list only those pages in the sitemap.
+- [x] List only the three marketing pages in the sitemap. The homepage links to the workflow page, and the repository README links to the project page.
 - [x] Serve `robots.txt` and `sitemap.xml` directly. Allow search, AI retrieval, and AI training crawlers on public pages. Exclude API and authentication endpoints from crawling.
 - [x] Keep login, chat, workspace, dashboard, legal, and placeholder-video pages out of search. Apply an HTTP noindex directive to proxied Flagsmith dashboard pages.
 - [x] Verify canonical tags, anonymous HTTP responses, crawler files, and noindex on login and the demo placeholder in production.
@@ -14,7 +14,7 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 ## Content and entity
 
 - [x] Use the name Twig consistently and document the relationship between Twig, Flagsmith, and the WeMakeDevs Toggle Wars hackathon.
-- [x] Publish a crawlable plain-language explanation and an actual test walkthrough with the outcome measured, the approval steps, and the simulated-traffic disclosure.
+- [x] Retain the public project page’s original workflow copy and simulated-traffic disclosure.
 - [x] Add linked JSON-LD for the site, project page, and application. Associate the app with its source code and cite the official event.
 - [x] Publish a concise `llms.txt` pointing to canonical public pages and primary sources.
 - [x] Link the project page from the GitHub README.

@@ -17,7 +17,7 @@ const assetPath = "/brand/twig-brief";
 export const metadata = publicMetadata(
   projectPath,
   title,
-  "Twig is a chat-based A/B testing app built for the WeMakeDevs and Flagsmith Toggle Wars hackathon. See the signup-form experiment and how it worked.",
+  "Twig is a chat-based A/B testing app built for the WeMakeDevs and Flagsmith Toggle Wars hackathon. See how Twig brings Flagsmith experiments into chat.",
 );
 
 const integrations = [
@@ -141,7 +141,7 @@ export default function TwigBrief() {
                   <Icon name="toggle" className="brief-sourceIcon" />
                   <span>
                     <span className="brief-sourceLabel">WeMakeDevs × Flagsmith</span>
-                    <span className="brief-researchTitle">{hackathonName}</span>
+                    <span className="brief-researchTitle">Toggle Wars</span>
                     <span className="brief-researchNote">Our hackathon demo shows a marketer running a Flagsmith test from chat, using simulated visitors.</span>
                     <span className="brief-previewCredit">November 26–29, 2026 · Online</span>
                   </span>
@@ -191,12 +191,6 @@ export default function TwigBrief() {
             </ul>
           </section>
         </div>
-        <section id="experiment" className="brief-experiment" aria-labelledby="experiment-title">
-          <h2 id="experiment-title">The signup-form experiment</h2>
-          <p>For the WeMakeDevs and Flagsmith Toggle Wars hackathon, Twig tested whether a shorter signup form would lead to more completed signups. The original form and the shorter version received simulated visitors, and form errors were tracked alongside signups.</p>
-          <p>Twig prepared the shorter form and showed a preview for approval. Flagsmith assigned the two versions and calculated the results. The team could ask for those results in chat and approve the final rollout.</p>
-          <Link href="/how-it-works">See how Twig runs a test</Link>
-        </section>
       </main>
 
       <footer className="brief-footer brief-width">
