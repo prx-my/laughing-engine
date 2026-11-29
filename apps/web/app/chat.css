@@ -321,7 +321,7 @@ a.btn, a.chip { display: inline-flex; align-items: center; justify-content: cent
 
 /* ---- Project results ---- */
 .report-main { --report-width: 72rem; }
-.report-main > .scroll { scrollbar-color: #a88365 transparent; scrollbar-width: thin; }
+.report-main > .scroll { scrollbar-color: #a88365 transparent; scrollbar-width: thin; scrollbar-gutter: stable both-edges; }
 .dashboard {
   --s1: #584037;
   --s2: #9b4d24;

@@ -2,7 +2,7 @@
   --rail: 20%;
   --bar: var(--twig-header-height);
   --topbar: var(--twig-header-height);
-  --workspace-gutter: clamp(21px, 5.3vw, 88px);
+  --workspace-gutter: max(clamp(21px, 5.3vw, 88px), var(--workspace-safe-inset, 0px));
   --measure: 55rem;
   --measure-text: 43rem;
   --font-serif: var(--twig-display);
@@ -54,7 +54,15 @@
 .twig-workspace .rail-fold:hover { background: var(--surface-active); color: var(--ink); }
 .twig-workspace .rail.folded { padding-inline: 0.62rem; }
 .twig-workspace .rail.folded .rail-fold { position: static; order: -1; }
-.twig-workspace:has(.rail.folded) .main { margin-inline-start: max(0px, calc(20% - var(--rail-folded))); }
+@media (min-width: 48rem) {
+  .twig-workspace:has(> .rail.folded) { --workspace-safe-inset: var(--rail-folded); }
+  .twig-workspace .rail.folded {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 20;
+  }
+}
 
 .twig-workspace .rail-new {
   min-height: 42px;
@@ -75,17 +83,14 @@
 .twig-workspace .rail-who { margin-block: 0.4rem; }
 
 .twig-workspace .pagebar {
-  --gutter: var(--workspace-gutter);
-  padding-inline: var(--workspace-gutter) clamp(18px, 3vw, 48px);
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--workspace-gutter);
   background: transparent;
 }
 
-.twig-workspace .report-pagebar {
-  width: 100%;
-  max-width: var(--report-width);
-  margin-inline: auto;
-  padding-inline: var(--workspace-gutter);
-}
+.twig-workspace .report-pagebar { max-width: var(--report-width); }
 
 .twig-workspace .pagebar .rail-link { flex-shrink: 0; }
 .twig-workspace .pagebar > :is(.pagebar-actions, .share-button) { margin-inline-start: auto; }
@@ -144,7 +149,16 @@
 .twig-workspace .q-own input { color: var(--ink); }
 .twig-workspace .q-own input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
-.twig-workspace .stages { display: block; width: clamp(48px, 5.2vw, 82px); background: transparent; }
+.twig-workspace .stages {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: block;
+  width: clamp(48px, 5.2vw, 82px);
+  background: transparent;
+  pointer-events: none;
+}
+.twig-workspace .stages > :is(.stage-trigger, .stage-panel) { pointer-events: auto; }
 .twig-workspace .stage-trigger {
   position: relative;
   z-index: 1;
@@ -194,7 +208,6 @@
 .twig-workspace .center > .suggestions { align-self: start; }
 
 .twig-open-chat {
-  --chat-offset: clamp(0px, calc(17vw - 10.6rem), 7rem);
   --chat-top-fade: 8px;
   --chat-paper: rgb(255 248 232 / 0.88);
   --ink: #2d1a10;
@@ -207,11 +220,6 @@
 }
 
 .twig-open-chat .thread { padding-top: var(--space-3); }
-
-.twig-open-chat :is(.thread, .composer) {
-  position: relative;
-  inset-inline-start: calc(-1 * var(--chat-offset));
-}
 
 .twig-open-chat :is(.pagebar .rail-link, .topbar-nav) {
   border-radius: 999px;
@@ -253,7 +261,7 @@
 
 @media (max-width: 47.99rem) {
   .twig-workspace { --workspace-gutter: clamp(16px, 5vw, 42px); }
-  .twig-workspace:has(.rail.folded) .main { margin-inline-start: 0; }
+  .twig-workspace .visitor-rail { width: 100%; max-height: 30dvh; overflow-y: auto; }
   .twig-workspace .topbar { z-index: 20; }
   .twig-workspace .topbar-panel {
     padding: 0.85rem;
@@ -263,10 +271,9 @@
   }
   .twig-workspace .topbar-panel .rail-foot { margin-top: 1rem; }
   .twig-workspace .topbar-nav .rail-link { padding-inline: clamp(5px, 2vw, 10px); font-size: clamp(0.70rem, 3.1vw, 0.86rem); }
-  .twig-workspace .pagebar { padding-inline-end: var(--workspace-gutter); }
-  .twig-workspace:has(.stages) .pagebar { padding-inline-end: calc(var(--workspace-gutter) + 4.2rem); }
+  .twig-open-chat .pagebar { padding-inline-end: calc(var(--workspace-gutter) + 4.2rem); }
   .twig-workspace .pagebar .rail-link { padding: 0; font-size: 0.72rem; }
-  .twig-workspace .stages { position: absolute; top: calc(var(--topbar) + var(--space-2)); right: var(--workspace-gutter); width: auto; }
+  .twig-workspace .stages { inset-block: var(--space-2) auto; inset-inline-end: var(--workspace-gutter); width: auto; }
   .twig-workspace .stage-dots { display: none; }
   .twig-workspace .stage-compact { display: block; padding: 0.48rem 0.65rem; border-radius: 999px; background: var(--surface-active); font-size: 0.72rem; }
   .twig-workspace .stage-panel { right: 0; top: 2.35rem; }

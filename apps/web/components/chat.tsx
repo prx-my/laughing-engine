@@ -350,7 +350,6 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     );
 
   return (
-    <>
     <main className="main">
       <div className="pagebar">
         <span className="pagebar-actions">
@@ -401,8 +400,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
       <Composer value={text} onChange={setText} onSend={() => void send()} onStop={stop} busy={chat.busy} sending={sending}
         placeholder="Reply, or ask for something different" err={err} inputRef={input}
         disabled={meta && !canWrite ? "Viewing only" : undefined} />
+      {loaded && <StageRail chat={chat} />}
     </main>
-    {loaded && <StageRail chat={chat} />}
-    </>
   );
 }
