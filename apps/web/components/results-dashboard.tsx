@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { api, type MetricResult, type ProjectResults, type TestRow } from "@/lib/api";
 import { PoweredBy } from "./activity";
+import { ShareButton } from "./share";
 import { IntervalPlot, type Interval, Sparkline, StackedArea, TimeLines } from "./charts";
 import { Bars, RoundsBar } from "./test-cards";
 
@@ -241,7 +242,10 @@ export function ResultsDashboard({ project, title }: { project: string; title: s
     <main className="main report-main">
       <header className="pagebar report-pagebar no-print">
         <span className="report-project">{title}</span>
-        <button type="button" className="chip report-control" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
+        <span className="pagebar-actions">
+          <ShareButton />
+          <button type="button" className="chip report-control" onClick={() => window.print()} disabled={!data?.has_data}>Export to PDF</button>
+        </span>
       </header>
       <div className="scroll">
         <div className="page dashboard">

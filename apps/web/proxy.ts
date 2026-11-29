@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // The API still verifies the session signature on authenticated requests.
 const publicPages = new Set([
-  "/", "/home", "/how-it-works", "/login",
+  "/", "/home", "/how-it-works", "/login", "/twig", "/twig/video",
   "/twig-cormorant.woff2",
   "/twig-feather.png",
   "/twig-wordmark.png",
@@ -15,7 +15,9 @@ export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has("le_session");
   const pathname = request.nextUrl.pathname;
 
-  if (!signedIn && !publicPages.has(pathname)) {
+  // /home/<project>, its chats and its results are shareable links: anyone can read them, signed in or not
+  const shared = pathname.startsWith("/home/");
+  if (!signedIn && !shared && !publicPages.has(pathname)) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (signedIn && pathname === "/login") {

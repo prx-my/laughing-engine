@@ -1,6 +1,8 @@
 // Shapes the API returns, and one fetch helper that sends signed-out users back to /login.
 
 export type ChatSummary = { id: string; slug: string; title: string; status: string; updated_at: string };
+// A project as anyone with its link sees it (no sign-in needed).
+export type PublicProject = { slug: string; title: string; repo: string; can_write: boolean; signed_in: boolean; chats: ChatSummary[] };
 export type Project = { slug: string; title: string; repo: string; private?: boolean; chats?: ChatSummary[] };
 // A step of the agent's work, as the server describes it: a plain label, never a path or command.
 export type Tool = { label: string; status: "pending" | "running" | "completed" | "error" | null };
@@ -72,7 +74,7 @@ export type ChatMeta = {
   project_title: string;
   status: string;
   live_url: string | null;
-  owner: string;
+  owner: string | null; // null for a visitor without an account
   can_write: boolean;
 };
 export type QuestionField = {
@@ -104,6 +106,8 @@ export type ActivityStatus = {
   progress: { done: number; total: number; label: string } | null;
   eta: { visitors_in_at?: number; final_at: number; label?: string } | null;
   started_at?: number | null;
+  dashboard_url?: string; // Flagsmith: the flag in the team's dashboard
+  can_start?: boolean; // Flagsmith: set up and waiting for the go-ahead
 };
 export type Activity = { flagsmith: ActivityStatus | null; build: ActivityStatus | null };
 export type Chat = {

@@ -1,19 +1,25 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Chat } from "@/components/chat";
 import { Rail } from "@/components/rail";
+import { VisitorRail } from "@/components/share";
+import { fetchProject } from "@/lib/server";
 
-// Reads the URL, so it renders per request.
+// Reads the URL and who is looking, so it renders per request.
 export const instant = false;
 
-/** One change request: /home/<project>/<title-slug>-<id>. Only the id matters, so a renamed chat's old links still work. */
+/** One change request: /home/<project>/<title-slug>-<id>. Only the id matters, so a renamed chat's old links still work.
+ *  Anyone with the link can read it; only its owner can reply. */
 export default async function ChatPage({ params }: PageProps<"/home/[slug]/[chat]">) {
   const { slug, chat } = await params;
   const id = /-?([0-9a-f]{8})$/.exec(chat)?.[1];
   if (!id) notFound();
+  const project = await fetchProject(slug, (await cookies()).toString());
+  if (!project) notFound();
 
   return (
     <div className="app twig-workspace twig-open-chat">
-      <Rail project={slug} chat={id} />
+      {project.signed_in ? <Rail project={slug} chat={id} /> : <VisitorRail project={project} chat={id} />}
       <Chat key={id} chatId={id} project={slug} />
     </div>
   );

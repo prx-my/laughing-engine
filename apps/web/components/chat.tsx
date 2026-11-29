@@ -11,6 +11,7 @@ import { Markdown } from "./markdown";
 import { StageRail } from "./stage-rail";
 import { Experiment, Results, Shipped, Visitors, Report } from "./test-cards";
 import { Question } from "./question";
+import { ShareButton } from "./share";
 
 // A chat is one change request. The conversation lives in its opencode session (the API reads
 // it back); live progress arrives over one event stream and the thread is re-read whenever a
@@ -314,10 +315,11 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
   const testAt = anchorOf(["experiment", "visitors", "results", "shipped"]);
   const buildAt = anchorOf(["live", "merged"]);
   const activity = chat.activity;
+  const startTest = canWrite && !chat.busy ? () => void send("Start the test.") : undefined;
   const statusFor = (id: string) => (
     <>
       {activity?.build && id === buildAt && <ActivityCard status={activity.build} />}
-      {activity?.flagsmith && id === testAt && <ActivityCard status={activity.flagsmith} />}
+      {activity?.flagsmith && id === testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} />}
     </>
   );
 
@@ -348,12 +350,15 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
     <>
     <main className="main">
       <div className="pagebar">
-        {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
+        <span className="pagebar-actions">
+          {meta?.live_url && <a className="rail-link" href={meta.live_url} target="_blank" rel="noreferrer">Open the live version</a>}
+          <ShareButton />
+        </span>
       </div>
       <div className="scroll scroll-slim" ref={box}>
         <div className="thread" aria-live="polite">
           {!loaded && <p className="thinking">Loading</p>}
-          {meta && !canWrite && <p className="notice">You&apos;re viewing {meta.owner}&apos;s chat. Only they can reply.</p>}
+          {meta && !canWrite && <p className="notice">{meta.owner ? <>You&apos;re viewing {meta.owner}&apos;s chat.</> : <>You&apos;re viewing a shared chat.</>} Only its owner can reply.</p>}
           {thread.map((m) =>
             m.who === "you" ? (
               <p key={m.id} className="you"><Text text={m.text} /></p>
@@ -372,7 +377,7 @@ export function Chat({ chatId, project }: { chatId: string; project: string }) {
             <div key={id} className="bot"><Markdown text={t} /></div>
           ))}
           {activity?.build && !buildAt && <ActivityCard status={activity.build} />}
-          {activity?.flagsmith && !testAt && <ActivityCard status={activity.flagsmith} />}
+          {activity?.flagsmith && !testAt && <ActivityCard status={activity.flagsmith} onStart={startTest} />}
           {chat.permissions.map((p) => (
             <div key={p.id} className="card">
               <p className="label">The agent is asking</p>

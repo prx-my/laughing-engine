@@ -89,7 +89,8 @@ function Eta({ status, now }: { status: ActivityStatus; now: number | null }) {
   );
 }
 
-export function ActivityCard({ status }: { status: ActivityStatus }) {
+/** `onStart` (Flagsmith, test set up, for the chat's owner while the agent is free) asks the agent to start it. */
+export function ActivityCard({ status, onStart }: { status: ActivityStatus; onStart?: () => void }) {
   const live = status.state === "working" || status.state === "waiting";
   const now = useNow(live);
   const [first, ...rest] = status.log;
@@ -98,10 +99,17 @@ export function ActivityCard({ status }: { status: ActivityStatus }) {
   return (
     <section className={`card activity a-${status.state}`} aria-label={`${NAME[status.source]}: ${status.headline}`}>
       <header className="activity-head">
-        <span className="activity-brand">
-          <BrandMark source={status.source} />
-          <span>{NAME[status.source]}</span>
-        </span>
+        {status.dashboard_url ? (
+          <a className="activity-brand" href={status.dashboard_url} target="_blank" rel="noreferrer" title="Open this test in Flagsmith">
+            <BrandMark source={status.source} />
+            <span>{NAME[status.source]}</span>
+          </a>
+        ) : (
+          <span className="activity-brand">
+            <BrandMark source={status.source} />
+            <span>{NAME[status.source]}</span>
+          </span>
+        )}
         <span className={`activity-state s-${status.state}`}>
           <span className="activity-dot" aria-hidden />
           {STATE[status.state]}
@@ -140,6 +148,13 @@ export function ActivityCard({ status }: { status: ActivityStatus }) {
           ))}
         </ol>
       )}
+      {(onStart && status.can_start) || status.dashboard_url ? (
+        <div className="chips">
+          {onStart && status.can_start && <button type="button" className="btn" onClick={onStart}>Start the test</button>}
+          {status.dashboard_url && <a className="chip" href={status.dashboard_url} target="_blank" rel="noreferrer">Open in Flagsmith</a>}
+        </div>
+      ) : null}
+
       {older.length > 0 && (
         <details className="activity-older">
           <summary>{older.length} earlier {older.length === 1 ? "step" : "steps"}</summary>

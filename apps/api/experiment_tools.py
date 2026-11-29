@@ -638,8 +638,12 @@ class ExperimentTools:
         if not exp:
             out.update(state="working", headline="Setting up the test in Flagsmith")
             return out
+        env = self.db.flagsmith_env(self.db.chat(chat_id)["project"]) if self.fs else None
+        if env:  # the flag in the team's Flagsmith dashboard
+            out["dashboard_url"] = (f"https://app.flagsmith.com/project/{self.fs.project_id}/environment/"
+                                    f"{env['environment_key']}/features?search={exp['flag']}")
         if exp["status"] == "ready":
-            out.update(state="waiting", headline="Test ready in Flagsmith. It starts when you say so")
+            out.update(state="waiting", headline="Test ready in Flagsmith. It starts when you say so", can_start=True)
             return out
         if exp["status"] == "shipped":
             out.update(state="done", headline="Test finished in Flagsmith")

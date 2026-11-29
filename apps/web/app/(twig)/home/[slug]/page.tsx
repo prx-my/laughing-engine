@@ -1,24 +1,23 @@
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { NewChat } from "@/components/chat";
 import { Rail } from "@/components/rail";
-import { fetchProjects } from "@/lib/server";
+import { SharedProject, VisitorRail } from "@/components/share";
+import { fetchProject } from "@/lib/server";
 
-// Depends on who is signed in, so it renders per request.
+// Depends on who is looking, so it renders per request.
 export const instant = false;
 
-/** A project: start a new change. Its chats are in the sidebar. */
+/** A project: start a new change (its chats are in the sidebar). Anyone else with the link sees it read-only. */
 export default async function ProjectPage({ params }: PageProps<"/home/[slug]">) {
   const { slug } = await params;
-  const projects = await fetchProjects((await cookies()).toString());
-  if (!projects) redirect("/auth/logout");
-  const project = projects.find((p) => p.slug === slug);
+  const project = await fetchProject(slug, (await cookies()).toString());
   if (!project) notFound();
 
   return (
     <div className="app twig-workspace">
-      <Rail project={slug} />
-      <NewChat key={slug} project={slug} title={project.title} />
+      {project.signed_in ? <Rail project={slug} /> : <VisitorRail project={project} />}
+      {project.can_write ? <NewChat key={slug} project={slug} title={project.title} /> : <SharedProject project={project} />}
     </div>
   );
 }

@@ -1,25 +1,24 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Rail } from "@/components/rail";
 import { ResultsDashboard } from "@/components/results-dashboard";
-import { fetchProjects } from "@/lib/server";
+import { VisitorRail } from "@/components/share";
+import { fetchProject } from "@/lib/server";
 
 export const metadata: Metadata = { title: "Results · Twig" };
 
-// Depends on who is signed in, so it renders per request.
+// Depends on who is looking, so it renders per request.
 export const instant = false;
 
-/** A project's test results: /home/<project>/results. */
+/** A project's test results: /home/<project>/results. Anyone with the link can see them. */
 export default async function ResultsPage({ params }: PageProps<"/home/[slug]/results">) {
   const { slug } = await params;
-  const projects = await fetchProjects((await cookies()).toString());
-  if (!projects) redirect("/auth/logout");
-  const project = projects.find((p) => p.slug === slug);
+  const project = await fetchProject(slug, (await cookies()).toString());
   if (!project) notFound();
   return (
     <div className="app twig-workspace">
-      <Rail project={slug} results />
+      {project.signed_in ? <Rail project={slug} results /> : <VisitorRail project={project} results />}
       <ResultsDashboard key={slug} project={slug} title={project.title} />
     </div>
   );

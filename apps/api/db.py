@@ -315,6 +315,11 @@ class DB:
                 "select * from chats where project = ? and user_email = ? order by updated_at desc", (project, user)
             )]
 
+    def project_chats(self, project: str) -> list[dict]:
+        """Every chat in a project, whoever started it (what a shared link shows)."""
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute("select * from chats where project = ? order by updated_at desc", (project,))]
+
     def update_chat(self, chat_id: str, **fields) -> None:
         sets = "".join(f"{c} = ?, " for c in fields)  # no fields = just bump updated_at
         with self.connect() as conn:

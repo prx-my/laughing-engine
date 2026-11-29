@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -194,6 +194,27 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
 
     # ------------------------------------------------------------ helpers
 
+    def viewer(request: Request) -> dict | None:
+        """Whoever is looking: the signed-in person, or None. Projects, chats and results are public to read
+        (a link is enough, and it never expires); only a chat's owner can write in it."""
+        try:
+            return current_user(request)
+        except HTTPException:
+            return None
+
+    def public_project_or_404(slug: str) -> dict:
+        p = db.project(slug) if SLUG.match(slug) else None
+        if not p:
+            raise HTTPException(404, "no such project")
+        return p
+
+    def owns(p: dict, user: dict | None) -> bool:
+        return bool(user) and p["created_by"] in ("seed", user["email"])
+
+    def chats_shown(p: dict, user: dict | None) -> list[dict]:
+        """The person's own chats in a project they work in; everyone's for a visitor."""
+        return db.chats(p["slug"], user["email"]) if owns(p, user) else db.project_chats(p["slug"])
+
     def project_or_404(slug: str, user: dict) -> dict:
         if not SLUG.match(slug):
             raise HTTPException(400, "bad project")
@@ -221,12 +242,13 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             chat = {**chat, "title": title}
         return chat
 
-    def chat_card(chat: dict, project: dict, user: dict) -> dict:
+    def chat_card(chat: dict, project: dict, user: dict | None) -> dict:
         return {
             "id": chat["id"], "slug": chat_slug(chat), "title": chat.get("title") or "New change",
             "project": project["slug"], "project_title": project["title"], "status": chat["status"],
             "live_url": chat.get("live_url"),
-            "owner": chat["user_email"], "can_write": chat["user_email"] == user["email"],
+            # a visitor without an account doesn't get the owner's email
+            "owner": chat["user_email"] if user else None, "can_write": bool(user) and chat["user_email"] == user["email"],
             "updated_at": chat["updated_at"],
         }
 
@@ -243,12 +265,21 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             })
         return out
 
+    @router.get("/projects/{slug}")
+    def project(slug: str, user: dict | None = Depends(viewer)) -> dict:
+        """A project as a shared link shows it: its chats and whether the viewer can start one."""
+        p = public_project_or_404(slug)
+        return {"slug": p["slug"], "title": p["title"], "repo": p["repo_url"], "can_write": owns(p, user),
+                "signed_in": bool(user),
+                "chats": [{"id": c["id"], "slug": chat_slug(c), "title": c.get("title") or "New change",
+                           "status": c["status"], "updated_at": c["updated_at"]} for c in chats_shown(p, user)]}
+
     @router.get("/projects/{slug}/results")
-    def results(slug: str, user: dict = Depends(current_user)) -> dict:
+    def results(slug: str, user: dict | None = Depends(viewer)) -> dict:
         """Every test in this project, newest first, with its last saved numbers (the watcher keeps them fresh)."""
-        p = project_or_404(slug, user)
+        p = public_project_or_404(slug)
         tests = []
-        for c in db.chats(p["slug"], user["email"]):
+        for c in chats_shown(p, user):
             card = present.experiment(experiments.experiment_card(c["id"])) if experiments else None
             if not card:
                 continue
@@ -266,7 +297,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
     # ------------------------------------------------------------ one chat
 
     @router.get("/chats/{chat_id}")
-    async def read_chat(chat_id: str, user: dict = Depends(current_user)) -> dict:
+    async def read_chat(chat_id: str, user: dict | None = Depends(viewer)) -> dict:
         chat = chat_or_404(chat_id)
         project = db.project(chat["project"])
         try:
@@ -330,14 +361,14 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
         return {"ok": True}
 
     @router.get("/chats/{chat_id}/shots/{name}")
-    def shot(chat_id: str, name: str, user: dict = Depends(current_user)) -> FileResponse:
+    def shot(chat_id: str, name: str, user: dict | None = Depends(viewer)) -> FileResponse:
         path = tools.shot_file(chat_or_404(chat_id)["id"], name)
         if not path:
             raise HTTPException(404, "no such screenshot")
-        return FileResponse(path, media_type="image/png", headers={"cache-control": "private, max-age=31536000, immutable"})
+        return FileResponse(path, media_type="image/png", headers={"cache-control": "public, max-age=31536000, immutable"})
 
     @router.get("/chats/{chat_id}/report.pdf")
-    async def report_pdf(chat_id: str, user: dict = Depends(current_user)) -> FileResponse:
+    async def report_pdf(chat_id: str, user: dict | None = Depends(viewer)) -> FileResponse:
         """The test's results as a PDF, built from the same numbers the person sees."""
         chat = chat_or_404(chat_id)
         shown = present.experiment(experiments.experiment_card(chat_id)) if experiments else None
@@ -358,12 +389,12 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
                             headers={"cache-control": "no-store"})
 
     @router.get("/chats/{chat_id}/live")
-    async def live(chat_id: str, user: dict = Depends(current_user)) -> dict:
+    async def live(chat_id: str, user: dict | None = Depends(viewer)) -> dict:
         chat_or_404(chat_id)
         return await tools.live(chat_id)
 
     @router.get("/chats/{chat_id}/events")
-    async def events(chat_id: str, user: dict = Depends(current_user)) -> StreamingResponse:
+    async def events(chat_id: str, user: dict | None = Depends(viewer)) -> StreamingResponse:
         chat = chat_or_404(chat_id)
         sid = chat["session_id"]
 
