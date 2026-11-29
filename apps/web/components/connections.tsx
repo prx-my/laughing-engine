@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type GitHubStatus, type ShopifyStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
+import { api, type GitHubStatus, type ShopifyStatus, type VercelStatus, type WhatsAppCode, type WordPressStatus, type WhatsAppStatus } from "@/lib/api";
 
 // Connections, one row each (after recruit's /connect). GitHub and WhatsApp are connectable today;
 // the other rows say plainly how they're handled instead of showing dead buttons.
@@ -54,13 +54,7 @@ export function Connections() {
         </div>
         <span className="connect-state on">Managed</span>
       </li>
-      <li className="connect-item">
-        <div>
-          <strong>Vercel</strong>
-          <span className="connect-note">Preview links for your own repos come with the Vercel connection, next on the plan.</span>
-        </div>
-        <span className="connect-state">Not yet</span>
-      </li>
+      <VercelRow />
     </ul>
   );
 }
@@ -267,6 +261,61 @@ function WordPressRow() {
             {s.project && <button type="button" className="btn" onClick={() => router.push(`/p/${s.project}`)}>Open</button>}
             <button type="button" className="chip" onClick={() => void disconnect(s.site)} disabled={busy}>Disconnect</button>
           </div>
+        </div>
+      ))}
+    </li>
+  );
+}
+
+// Vercel: install the Twig Bot integration on your own Vercel account or team. Every repo you add
+// then gets its own Vercel project (the one already linked to it, or a new one), and each change's
+// live link is that project's preview of the change's branch.
+function VercelRow() {
+  const [st, setSt] = useState<VercelStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api<VercelStatus>("/api/vercel").then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function disconnect() {
+    setBusy(true);
+    await api("/api/vercel/disconnect", { method: "POST" }).catch(() => {});
+    await load();
+    setBusy(false);
+  }
+
+  const projects = st?.projects ?? [];
+  return (
+    <li className="connect-item" style={{ flexDirection: "column", alignItems: "stretch" }}>
+      <div className="connect-store" style={{ paddingTop: 0 }}>
+        <div>
+          <strong>Vercel</strong>
+          <span className="connect-note">
+            {st && !st.configured
+              ? "Vercel isn't set up on this server yet."
+              : st?.connected
+                ? `Connected to ${st.account ? `${st.team ? "team " : ""}${st.account}` : "your Vercel account"}. Each repo gets its own Vercel project, and every change gets a live link on it.`
+                : "Connect your Vercel account so each change gets its own live link, built on your Vercel. Repos without it still get screenshots."}
+          </span>
+        </div>
+        <div className="connect-actions-row">
+          <span className={`connect-state${st?.connected ? " on" : ""}`}>{st?.connected ? "Connected" : "Not connected"}</span>
+          {st?.connected ? (
+            <button type="button" className="chip" onClick={disconnect} disabled={busy}>Disconnect</button>
+          ) : (
+            st?.configured && <a className="btn" href="/auth/vercel?next=/connect">Connect Vercel</a>
+          )}
+        </div>
+      </div>
+      {projects.map((p) => (
+        <div key={p.project} className="connect-store">
+          <span>
+            <span className={`connect-state${p.error ? "" : " on"}`}>{p.error ? "Needs attention" : "Linked"}</span> {p.title}
+            {p.vercel_project && <span className="muted"> → {p.vercel_project}</span>}
+          </span>
+          {p.error && <span className="connect-note">{p.error}</span>}
         </div>
       ))}
     </li>

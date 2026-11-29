@@ -10,7 +10,7 @@ import { ChevronLeft, Plus } from "./icons";
 
 const STATUS: Record<string, string> = { previewing: "preview ready", published: "live" };
 
-function ProjectList({ projects, project, chat }: { projects: Project[]; project: string; chat: string }) {
+function ProjectList({ projects, project, chat, results = false }: { projects: Project[]; project: string; chat: string; results?: boolean }) {
   if (!projects.length) return <p className="rail-who">No projects yet.</p>;
   return (
     <ul className="rail-list">
@@ -19,14 +19,21 @@ function ProjectList({ projects, project, chat }: { projects: Project[]; project
         return (
           <li key={p.slug} className="proj">
             <div className="proj-row">
-              <Link href={`/p/${p.slug}`} className="rail-item" aria-current={open && !chat ? "page" : undefined}>
+              <Link href={`/p/${p.slug}`} className="rail-item" aria-current={open && !chat && !results ? "page" : undefined}>
                 <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
               </Link>
               <Link href={`/p/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
             </div>
-            {(p.chats?.length ?? 0) > 0 && (
+            {(open || (p.chats?.length ?? 0) > 0) && (
               <ul className="rail-list chats">
-                {p.chats!.map((c) => (
+                {open && (
+                  <li>
+                    <Link href={`/p/${p.slug}/results`} className="rail-item chat-item rail-results" aria-current={results ? "page" : undefined}>
+                      <span className="rail-title">Results</span>
+                    </Link>
+                  </li>
+                )}
+                {(p.chats ?? []).map((c) => (
                   <li key={c.id}>
                     <Link href={`/p/${p.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
                       <span className="rail-title">{c.title}</span>
@@ -44,7 +51,7 @@ function ProjectList({ projects, project, chat }: { projects: Project[]; project
 }
 
 /** `project` / `chat` (chat id) mark where we are. */
-export function Rail({ project = "", chat = "" }: { project?: string; chat?: string }) {
+export function Rail({ project = "", chat = "", results = false }: { project?: string; chat?: string; results?: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [me, setMe] = useState<Me | null>(null);
   const [gh, setGh] = useState<GitHubStatus | null>(null);
@@ -84,7 +91,7 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
         {!folded && (
           <nav aria-label="Projects and chats" className="rail-scroll scroll-slim">
             <p className="label">Projects</p>
-            <ProjectList projects={projects} project={project} chat={chat} />
+            <ProjectList projects={projects} project={project} chat={chat} results={results} />
           </nav>
         )}
         <div className="rail-foot">
@@ -112,7 +119,7 @@ export function Rail({ project = "", chat = "" }: { project?: string; chat?: str
         </nav>
         {open && (
           <div className="topbar-panel scroll-slim">
-            <ProjectList projects={projects} project={project} chat={chat} />
+            <ProjectList projects={projects} project={project} chat={chat} results={results} />
             <div className="rail-foot">
               {me && <span className="rail-who" title={me.email}>{me.email}</span>}
               <a href="/auth/logout" className="rail-link">Sign out</a>

@@ -246,6 +246,20 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             })
         return out
 
+    @router.get("/projects/{slug}/results")
+    def results(slug: str, user: dict = Depends(current_user)) -> dict:
+        """Every test in this project, newest first, with its last saved numbers (the watcher keeps them fresh)."""
+        p = project_or_404(slug, user)
+        tests = []
+        for c in db.chats(p["slug"], user["email"]):
+            card = experiments.experiment_card(c["id"]) if experiments else None
+            if not card:
+                continue
+            tests.append({**card, "chat_id": c["id"], "chat_slug": chat_slug(c), "title": c.get("title") or "New change",
+                          "live_url": c.get("live_url"), "started_at": c["created_at"]})
+        has_data = any(((t["results"] or {}).get("now") or {}).get("visitors") for t in tests)
+        return {"project": {"slug": p["slug"], "title": p["title"]}, "tests": tests, "has_data": has_data}
+
     @router.post("/projects/{slug}/chats", status_code=201)
     async def new_chat(slug: str, body: Prompt, user: dict = Depends(current_user)) -> dict:
         """Start a change: fresh folder and branch from the latest code, a session there, then the first message."""

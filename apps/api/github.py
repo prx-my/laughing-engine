@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from db import DB
 from settings import Settings
+from vercel import NotConnected as VercelGone, VercelError
 
 AUTHORIZE = "https://github.com/login/oauth/authorize"
 TOKEN = "https://github.com/login/oauth/access_token"
@@ -150,7 +151,7 @@ def _slugify(name: str) -> str:
     return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9-]", "-", name.lower())).strip("-")[:48] or "project"
 
 
-def build_router(settings: Settings, db: DB, gh: GitHub, current_user) -> APIRouter:
+def build_router(settings: Settings, db: DB, gh: GitHub, current_user, vercel=None) -> APIRouter:
     router = APIRouter()
     signer = URLSafeTimedSerializer(settings.session_secret)
 
@@ -292,6 +293,11 @@ def build_router(settings: Settings, db: DB, gh: GitHub, current_user) -> APIRou
             slug, repo["name"], repo["clone_url"], str(settings.workspaces_dir / slug), user["email"],
             full_name=repo["full_name"], private=repo["private"],
         )
+        if vercel and vercel.connected(user["email"]):  # its own Vercel project, so every change gets a preview
+            try:
+                await vercel.ensure_project(user["email"], slug, repo["full_name"])
+            except (VercelError, VercelGone, httpx.HTTPError) as err:
+                db.put_state(user["email"], slug, "vercel", {"error": str(err)})
         return {"slug": slug}
 
     return router

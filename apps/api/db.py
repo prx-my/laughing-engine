@@ -119,6 +119,16 @@ create table if not exists shopify_stores (
   connected_at text not null default (datetime('now')),
   primary key (user_email, shop)
 );
+-- Vercel (the Twig Bot integration): one account or team per user; the token arrives encrypted
+create table if not exists vercel_accounts (
+  user_email text primary key,
+  access_token text not null,
+  team_id text,
+  vercel_user_id text,
+  configuration_id text,
+  account text,                      -- the username or team slug, for showing
+  connected_at text not null default (datetime('now'))
+);
 """
 
 
@@ -201,6 +211,31 @@ class DB:
     def delete_github_account(self, user: str) -> None:
         with self.connect() as conn:
             conn.execute("delete from github_accounts where user_email = ?", (user,))
+
+    # Vercel
+    def vercel_account(self, user: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("select * from vercel_accounts where user_email = ?", (user,)).fetchone()
+        return dict(row) if row else None
+
+    def save_vercel_account(self, user: str, **fields) -> None:
+        cols = ["user_email", *fields]
+        with self.connect() as conn:
+            conn.execute(
+                f"insert into vercel_accounts ({', '.join(cols)}) values ({', '.join('?' for _ in cols)}) "
+                f"on conflict (user_email) do update set {', '.join(f'{c} = excluded.{c}' for c in fields)}, "
+                "connected_at = datetime('now')",
+                (user, *fields.values()),
+            )
+
+    def update_vercel_account(self, user: str, **fields) -> None:
+        with self.connect() as conn:
+            conn.execute(f"update vercel_accounts set {', '.join(f'{c} = ?' for c in fields)} where user_email = ?",
+                         (*fields.values(), user))
+
+    def delete_vercel_account(self, user: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from vercel_accounts where user_email = ?", (user,))
 
     # Shopify stores
     def save_shopify_store(self, user: str, shop: str, **fields) -> None:
@@ -322,6 +357,10 @@ class DB:
                 "on conflict (user_email, slug, key) do update set data = excluded.data, updated_at = datetime('now')",
                 (user, slug, key, json.dumps(data)),
             )
+
+    def delete_state(self, user: str, slug: str, key: str) -> None:
+        with self.connect() as conn:
+            conn.execute("delete from project_state where user_email = ? and slug = ? and key = ?", (user, slug, key))
 
     # chat links: which user a WhatsApp number (or other chat account) belongs to
     def add_link_code(self, user: str, code: str, minutes: int) -> None:

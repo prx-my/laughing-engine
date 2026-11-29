@@ -26,6 +26,21 @@ export type Results = {
   split_ok: boolean;
   as_of: string | null;
 };
+export type Over = { at: string; now: number; new: number };
+export type TestRow = {
+  chat_id: string;
+  chat_slug: string;
+  title: string;
+  flag: string;
+  variant: string;
+  event: string;
+  status: "ready" | "running" | "shipped";
+  results: (Results & { conversions_over_time?: Over[]; visitors_over_time?: Over[] }) | null;
+  live_url: string | null;
+  started_at: string;
+  updated_at: string;
+};
+export type ProjectResults = { project: { slug: string; title: string }; tests: TestRow[]; has_data: boolean };
 export type Message = { id: string; who: "you" | "bot"; text: string; tools?: Tool[]; cards?: Card[]; error?: string };
 export type Permission = { id: string; action: string; resources: string[]; message?: string | null };
 export type ChatMeta = {
@@ -92,6 +107,14 @@ export type ShopifyStore = { shop: string; has_password: boolean; since: string;
 export type ShopifyStatus = { configured: boolean; stores: ShopifyStore[] };
 export type WhatsAppStatus = { configured: boolean; connected: boolean; phone?: string | null; since?: string | null };
 export type WhatsAppCode = { code: string; minutes: number; number: string | null; open_url: string | null };
+export type VercelStatus = {
+  configured: boolean;
+  connected: boolean;
+  account?: string | null;
+  team?: boolean;
+  since?: string;
+  projects?: { project: string; title: string; vercel_project: string | null; error: string | null }[];
+};
 export type GitHubStatus = { configured: boolean; connected: boolean; expired?: boolean; login?: string; since?: string };
 export type Repo = {
   full_name: string;

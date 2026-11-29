@@ -13,6 +13,7 @@ import github
 import mcp_server
 import settings
 import shopify
+import vercel
 import wordpress
 import workspace
 from channels import whatsapp
@@ -31,8 +32,9 @@ current_user = auth.current_user_dependency(config)
 gh = github.GitHub(config, db)
 shop = shopify.Shopify(config, db)
 wp = wordpress.WordPress(config, db)
+vc = vercel.Vercel(config, db)
 dev = workspace.DevServers(config.data_dir / "devlogs")
-tools = Tools(config, db, gh, dev, [shop, wp])
+tools = Tools(config, db, gh, dev, [shop, wp], vc)
 fs = Flagsmith(config.flagsmith_api_key, config.flagsmith_project_id) if config.flagsmith_api_key and config.flagsmith_project_id else None
 experiments = ExperimentTools(db, fs)
 bus = Bus()
@@ -65,7 +67,8 @@ app = FastAPI(title="Laughing Engine API", lifespan=lifespan)
 # The browser only talks to Next.js, which forwards /auth/* and /api/* here,
 # so everything is same-origin and no CORS is needed. /mcp is only called by opencode.
 app.include_router(auth.build_router(config))
-app.include_router(github.build_router(config, db, gh, current_user))
+app.include_router(github.build_router(config, db, gh, current_user, vc))
+app.include_router(vercel.build_router(config, db, vc, current_user))
 app.include_router(shopify.build_router(config, db, shop, current_user))
 app.include_router(wordpress.build_router(config, db, wp, current_user))
 chats = chat.Chats(config, db, oc, gh, config.opencode_model, MCP_URL, MCP_KEY, [shop, wp])

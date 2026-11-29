@@ -17,6 +17,7 @@ from db import DB
 from github import GitHub, NotConnected
 from settings import Settings
 from sites import NotConnected as SiteNotConnected, SiteError
+from vercel import NotConnected as VercelGone, VercelError
 
 INSTRUCTIONS = """\
 You work for someone who is not technical, through the Laughing Engine app. They describe
@@ -81,8 +82,9 @@ def repo_full_name(project: dict) -> str | None:
 
 
 class Tools:
-    def __init__(self, settings: Settings, db: DB, gh: GitHub, dev: ws.DevServers, sites: list | None = None):
+    def __init__(self, settings: Settings, db: DB, gh: GitHub, dev: ws.DevServers, sites: list | None = None, vercel=None):
         self.settings, self.db, self.gh, self.dev = settings, db, gh, dev
+        self.vercel = vercel  # Connect Vercel: previews come from the person's own Vercel project
         self.sites = sites or []  # site connectors (sites.py): Shopify, WordPress
         self.shots_dir = settings.data_dir / "shots"
 
@@ -168,13 +170,28 @@ class Tools:
         except httpx.HTTPError:
             return False
 
-    async def _deployment_url(self, owner: str, full_name: str, branch: str) -> tuple[str | None, str]:
-        """The repo's own preview of this branch, from whatever its host reports to GitHub.
+    def _uses_vercel(self, owner: str) -> bool:
+        return bool(self.vercel and self.vercel.connected(owner))
+
+    async def _deployment_url(self, owner: str, full_name: str, branch: str, slug: str = "") -> tuple[str | None, str]:
+        """The repo's own preview of this branch.
+
+        With Vercel connected: from Vercel's API (the person's own Vercel project for this repo).
+        Otherwise from whatever the repo's host reports to GitHub:
 
         1. GitHub deployments (hosts that use them put the site URL in environment_url).
         2. Commit statuses: Netlify-style hosts link the preview itself; Vercel links its dashboard,
            so we build Vercel's branch address from it and check that it loads.
         """
+        if slug and self._uses_vercel(owner):
+            try:
+                url, state = await self.vercel.branch_url(owner, slug, full_name, branch)
+                if url:
+                    return url, state
+                if state != "waiting":
+                    return None, state
+            except (VercelError, VercelGone, httpx.HTTPError) as err:
+                print(f"vercel live link: {err!r}")
         resp = await self.gh.api(owner, "GET", f"/repos/{full_name}/deployments", params={"ref": branch, "per_page": 5})
         for dep in resp.json() if resp.status_code == 200 else []:
             statuses = await self.gh.api(owner, "GET", f"/repos/{full_name}/deployments/{dep['id']}/statuses", params={"per_page": 5})
@@ -219,7 +236,7 @@ class Tools:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait
         while True:
-            url, state = await self._deployment_url(chat["user_email"], full, branch)
+            url, state = await self._deployment_url(chat["user_email"], full, branch, project["slug"])
             out["state"] = state
             if url:
                 self.db.update_chat(chat_id, live_url=url)
@@ -263,6 +280,15 @@ class Tools:
         ahead = await ws.git(folder, "rev-list", "--count", f"origin/{default}..HEAD")
         if ahead == "0":
             return {"error": "There are no changes to publish yet."}
+
+        if self._uses_vercel(owner) and repo_full_name(project):
+            # the Vercel project must exist before the push, or Vercel won't build this branch
+            try:
+                await self.vercel.ensure_project(owner, project["slug"], repo_full_name(project))
+            except VercelError as err:
+                return {"error": str(err)}
+            except (VercelGone, httpx.HTTPError) as err:
+                print(f"vercel project: {err!r}")
 
         # Keep the short le/<id> branch: hosts build preview addresses from branch names, and
         # Vercel cuts long ones unpredictably (the whole label must fit in 63 characters).
