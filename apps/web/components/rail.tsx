@@ -50,6 +50,18 @@ function ProjectList({ projects, project, chat, results = false }: { projects: P
   );
 }
 
+function WorkspaceBrand({ folded = false }: { folded?: boolean }) {
+  return (
+    <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">
+      <span aria-hidden="true">
+        {!folded && "TW"}
+        <span className="twig-workspace-feather" />
+        {!folded && "G"}
+      </span>
+    </Link>
+  );
+}
+
 /** `project` / `chat` (chat id) mark where we are. */
 export function Rail({ project = "", chat = "", results = false }: { project?: string; chat?: string; results?: boolean }) {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -83,7 +95,7 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
         <button type="button" className="rail-fold" onClick={() => setFolded((f) => !f)} aria-label={folded ? "Open the sidebar" : "Fold the sidebar"} aria-expanded={!folded}>
           <ChevronLeft />
         </button>
-        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">{folded ? "T" : "Twig"}</Link>
+        <WorkspaceBrand folded={folded} />
         <Link href="/new" className="rail-new" title={folded ? "New project" : undefined}>
           <Plus />
           {!folded && "New project"}
@@ -109,7 +121,7 @@ export function Rail({ project = "", chat = "", results = false }: { project?: s
       </aside>
 
       <header className="topbar">
-        <Link href="/home" className="wordmark twig-workspace-brand" aria-label="Twig home">Twig</Link>
+        <WorkspaceBrand />
         <nav className="topbar-nav">
           <button type="button" className="rail-link" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             Projects
