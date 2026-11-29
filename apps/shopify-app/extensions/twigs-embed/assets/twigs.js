@@ -6,7 +6,8 @@
   var FLAGSMITH = "https://cdn.jsdelivr.net/npm/@flagsmith/flagsmith@12.6.0/index.js";
   var q = new URLSearchParams(location.search);
   if (q.has("twigs_off")) return;
-  var preview = q.get("twigs_preview");
+  var shop = window.Shopify && window.Shopify.shop; // this store's .myshopify.com name, set by Shopify
+  var preview = shop && q.get("twigs_preview");
   var noop = function () {};
 
   function published() {
@@ -15,7 +16,8 @@
   }
 
   function draft() {
-    return fetch(TWIGS + "/api/shopify/preview/" + encodeURIComponent(preview), { credentials: "omit" })
+    var url = TWIGS + "/api/shopify/preview/" + encodeURIComponent(preview) + "?shop=" + encodeURIComponent(shop);
+    return fetch(url, { credentials: "omit" })
       .then(function (r) { return r.ok ? r.json() : null; });
   }
 
@@ -55,7 +57,9 @@
       style.textContent = css;
       document.head.appendChild(style);
     }
-    [flag + "/" + variant + ".js", flag + "/track.js"].forEach(function (name) {
+    var scripts = [flag + "/" + variant + ".js"];
+    if (variant !== "track") scripts.push(flag + "/track.js"); // a variant named "track" must not run twice
+    scripts.forEach(function (name) {
       if (!files[name]) return;
       try { new Function("twigs", files[name])(api); } catch (e) { console.warn("Twigs: " + name, e); }
     });

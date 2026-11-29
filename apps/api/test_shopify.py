@@ -136,6 +136,13 @@ def test_expired_token_is_refreshed_and_both_tokens_replaced(env):
     assert shop._open(db.shopify_store(ME, SHOP)["refresh_token"]) == "refresh-2"
 
 
+def test_installing_from_shopify_while_signed_out_signs_in_first(env):
+    client, *_ = env
+    client.cookies.clear()
+    resp = client.get("/auth/shopify", params={"shop": SHOP, "hmac": "x", "host": "y", "timestamp": "1"})
+    assert resp.headers["location"] == "http://localhost:3000/auth/google?next=%2Fauth%2Fshopify%3Fshop%3Ddemo.myshopify.com"
+
+
 def test_bad_store_address_is_refused(env):
     client, *_ = env
     assert client.get("/auth/shopify", params={"shop": "evil.com/x"}).status_code == 400
@@ -172,7 +179,8 @@ def test_tests_preview_then_publish_through_the_embed(env, tmp_path):
     token = parse_qs(urlparse(urls["after"]).query)["twigs_preview"][0]
     assert parse_qs(urlparse(urls["after"]).query)["variant"] == ["new"]
 
-    feed = client.get(f"/api/shopify/preview/{token}")  # what the embed fetches: no login, the token is the key
+    feed = client.get(f"/api/shopify/preview/{token}", params={"shop": SHOP})  # what the embed fetches: no login, the token is the key
+    assert client.get(f"/api/shopify/preview/{token}", params={"shop": "other.myshopify.com"}).status_code == 404  # not on another store
     assert feed.headers["access-control-allow-origin"] == "*"
     assert feed.json() == {"env": "env-key", "preview": {"flag": "demo__cta"},
                            "files": {"demo__cta/new.css": ".hero h1 { color: red }", "demo__cta/track.js": "twigs.track('cta_click')"}}

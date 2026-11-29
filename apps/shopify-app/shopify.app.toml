@@ -2,7 +2,9 @@
 # `shopify app deploy` ships the theme app embed and these settings to the Dev Dashboard.
 client_id = ""
 name = "Twigs"
-application_url = "https://twig.vertexfold.com/connect"
+# Installing or opening the app from Shopify lands here with ?shop=...; it starts OAuth straight away
+# (after Twigs sign-in), so nobody types a store address.
+application_url = "https://twig.vertexfold.com/auth/shopify"
 embedded = false
 
 [access_scopes]

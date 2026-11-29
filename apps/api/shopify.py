@@ -25,7 +25,7 @@ import secrets
 import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -46,7 +46,7 @@ STATE_COOKIE = "le_shopify_state"
 STATE_MAX_AGE = 600
 EMBED = "twigs"                  # the app embed block's handle: apps/shopify-app/extensions/twigs-embed/blocks/twigs.liquid
 TWIGS_DIR = "twigs"              # where the agent writes test files in a chat
-TEST_FILE = re.compile(r"^[a-z0-9_]{1,60}/[a-z0-9_]{1,40}\.(css|js)$")  # <flag>/<variant or track>.css|js
+TEST_FILE = re.compile(r"^[a-z0-9_]{1,60}/[a-z0-9_]{1,60}\.(css|js)$")  # <flag>/<variant or track>.css|js
 METAFIELD_NS, METAFIELD_KEY = "twigs", "config"
 # shortcut: one JSON metafield holds every published test; ~60 KB is a safe cap. If stores outgrow it,
 # serve big tests from Twigs and keep only an index in the metafield.
@@ -426,10 +426,17 @@ def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> 
         return shop
 
     @router.get("/auth/shopify")
-    def connect(request: Request, shop: str, user: dict = Depends(current_user)) -> RedirectResponse:
+    def connect(request: Request, shop: str) -> RedirectResponse:
+        """Connect from Connections, or Shopify's install/launch (the app URL; Shopify adds ?shop=&hmac=...).
+        Signed out? Sign in first, then come back here; OAuth itself proves who owns the store."""
+        shop = shop_or_400(shop)
+        try:
+            user = current_user(request)
+        except HTTPException:
+            back_here = f"/auth/shopify?{urlencode({'shop': shop})}"
+            return RedirectResponse(f"{base(request)}/auth/google?next={quote(back_here, safe='')}", status_code=302)
         if not shopify.configured:
             return back(request, "unconfigured")
-        shop = shop_or_400(shop)
         state = secrets.token_urlsafe(24)
         query = urlencode({
             "client_id": settings.shopify_client_id, "scope": SCOPES,
@@ -479,15 +486,16 @@ def build_router(settings: Settings, db: DB, shopify: Shopify, current_user) -> 
         return {"configured": shopify.configured, "stores": out}
 
     @router.get("/api/shopify/preview/{token}")
-    def preview_feed(token: str) -> JSONResponse:
-        """Read by the app embed on the storefront (any domain the store uses), so no login: the signed token is the key."""
+    def preview_feed(token: str, shop: str = "") -> JSONResponse:
+        """Read by the app embed on the storefront (any domain the store uses), so no login: the signed token is the key.
+        The embed sends its own store (window.Shopify.shop), so a preview link can't run one store's code on another."""
         try:
             chat_id = shopify.signer.loads(token, salt="shopify-preview", max_age=PREVIEW_MAX_AGE)
         except BadSignature:
             raise HTTPException(404)
         chat = db.chat(chat_id)
         project = db.project(chat["project"]) if chat else None
-        if not project or not is_shopify(project):
+        if not project or not is_shopify(project) or shop_of(project) != shop:
             raise HTTPException(404)
         return JSONResponse(shopify.preview_config(chat, project),
                             headers={"access-control-allow-origin": "*", "cache-control": "no-store"})
