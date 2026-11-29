@@ -124,8 +124,15 @@ function RateChart({ points, event }: { points: Point[]; event: string }) {
   );
 }
 
-export function ResultsDashboard({ project }: { project: string }) {
+export function ResultsDashboard({ project, title }: { project: string; title: string }) {
   const [data, setData] = useState<ProjectResults | null>(null);
+  const [exportedAt, setExportedAt] = useState("");
+  useEffect(() => {
+    const stamp = () => setExportedAt(new Date().toLocaleString());
+    stamp();
+    window.addEventListener("beforeprint", stamp);
+    return () => window.removeEventListener("beforeprint", stamp);
+  }, []);
   const [failed, setFailed] = useState("");
   const [pick, setPick] = useState<string | null>(null);
 
@@ -148,13 +155,14 @@ export function ResultsDashboard({ project }: { project: string }) {
   return (
     <main className="main">
       <div className="pagebar">
-        <span className="muted">{data?.project.title ?? "Project"} · Results</span>
+        <span className="muted">{title} · Results</span>
         <button type="button" className="btn no-print" onClick={() => window.print()} disabled={empty || !data}>Export to PDF</button>
       </div>
       <div className="scroll scroll-slim">
         <div className="page dashboard">
           <h1 className="greeting">Results</h1>
-          <p className="print-only small muted">{data?.project.title} · exported {new Date().toLocaleString()}</p>
+          {/* the export time is the browser's: render it only there, after the data, so server and browser HTML match */}
+          {data && <p className="print-only small muted">{title} · exported {exportedAt}</p>}
           {failed && <p className="notice">Couldn&apos;t load the results: {failed}</p>}
           {!data && !failed && <p className="thinking">Loading the tests</p>}
           {empty && (
