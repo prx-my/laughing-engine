@@ -77,7 +77,7 @@ export function ChatDashboard({ chatId, project, chatSlug }: { chatId: string; p
             </div>
           )}
           {fs && (fs.state === "working" || fs.state === "failed") && <ActivityCard status={fs} />}
-          {t && <TestDetail t={t} project={project} />}
+          {t && <TestDetail t={t} project={project} onDashboard />}
         </div>
       </div>
     </main>
