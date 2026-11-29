@@ -155,7 +155,7 @@ class Conversation:
     async def ask(self, to: str, chat: dict, form: dict) -> None:
         """The agent's question (opencode's question tool) as buttons, a pick-list, or a typed answer."""
         fields = form.get("fields") or []
-        if len(fields) != 1 or fields[0].get("type") == "array":  # several parts or several picks: the app does it better
+        if len(fields) != 1 or fields[0].get("type") in ("multiselect", "array"):  # several parts or several picks: the app does it better
             project = self.db.project(chat["project"])
             await self.send(to, f"The assistant has a question with several parts. Answer it here: "
                                 f"{self.app_url}/p/{project['slug']}/{chat_slug(chat)}")

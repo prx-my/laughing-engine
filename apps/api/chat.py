@@ -283,7 +283,7 @@ def build_router(settings: Settings, db: DB, oc: Opencode, tools: Tools, current
             "questions": [{"id": f["id"], "fields": [{
                 "key": q["key"], "title": q.get("title"), "description": q.get("description"),
                 "options": [{"value": o["value"], "label": o.get("label") or o["value"], "description": o.get("description")} for o in q.get("options") or []],
-                "custom": bool(q.get("custom")), "multiple": q.get("type") == "array",
+                "custom": bool(q.get("custom")), "multiple": q.get("type") in ("multiselect", "array"),  # opencode: multiple=true → "multiselect"
             } for q in f.get("fields", [])]} for f in forms],
             # this chat's test as last saved (the watcher keeps it fresh and says so over the stream)
             "experiment": present.experiment(experiments.experiment_card(chat_id)) if experiments else None,
