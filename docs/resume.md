@@ -4,54 +4,49 @@ Last updated **2026-11-29**. Read this first, then [plan.md](plan.md).
 
 ## Where we are
 
-The flow up to a live link works end to end, driven by the agent, in the real UI:
+- **Live at https://twig.vertexfold.com** (VPS, one container + cloudflared). Every push to `main` is tested and deployed.
+- **The whole loop works from the chat:** ask → edits on the chat's own branch → before/after screenshots → tweak → "looks good, publish it" → live link → test in Flagsmith (flag, metric, 50/50) → simulated visitors → results card → "ship it". Proven on `signup-demo` locally: 800 visitors, new version 15.1% vs 9.0%, 98% chance to win, +67%.
+- **Connections:** GitHub, Shopify, WordPress, WhatsApp built ([connectors.md](connectors.md)). Vercel not built.
+- **Web UI:** Twig's design language and layout are in; many screens and details are still missing.
 
-```text
-user asks for a change (plain words, from /p/<project>)
-  → chat gets its own folder + branch, opencode titles it → URL /p/<project>/<title>-<id>
-  → agent edits, then calls show_preview → before/after screenshots (phone + desktop)
-  → user asks for a tweak → agent edits → show_preview again
-  → user clicks "Looks good, publish it" (just a message)
-  → agent calls publish → commit as the user, push le/<id> → live link card
-```
+## Next, in order
 
-Measured on `signup-demo`: first preview in ~32 s, a tweak in ~30 s, live link ~24 s after approval. The live page showed the change; the commit was authored by the user (GitHub noreply email), no co-author.
-
-**Next:** Connect Vercel, then Flagsmith (see [plan.md](plan.md)).
+1. **Verify Gate 2's clean-up on the live app:** after `ship_winner`, the agent removes the losing version, previews and publishes. Locally this failed once: the first preview after moving workspaces raced an unfinished `pnpm install`. Fixed (install counts as done only when the package manager's completion file exists; dev servers get 5 minutes to start), not yet re-run.
+2. **Connect Vercel** (Integration slug `twig-bot`; keys in `.env` as `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG`). Install link: `https://vercel.com/integrations/twig-bot/new`; the redirect URL must be `https://twig.vertexfold.com/auth/vercel/callback`. Build: callback (exchange `code` at `POST https://api.vercel.com/v2/oauth/access_token`), store the token encrypted per workspace, create a Vercel project when a repo is added (`POST /v11/projects` with `gitRepository`), read each branch's preview URL from Vercel's API, Connections row. The `.env.example` Vercel block is ready to commit with it.
+3. **Results dashboard** per project (greyed out until a test has data; Export to PDF).
+4. **Fill in the web UI** within the design language.
+5. **Submission:** README setup + Flagsmith usage, demo video.
 
 ## Rules we agreed (also in memory)
 
-- **One workspace per email**: projects (one repo each), chats inside projects. No organisations or teams.
-- **Agent-driven, not hardcoded.** No stage machine, message classifying or canned prompts. opencode decides; we give it tools and draw their results.
-- **Repo-agnostic.** Nothing tied to `signup-demo`; the agent works out each repo.
+- **One workspace per email:** projects (one repo, store or site each), chats inside projects. No organisations or teams.
+- **Agent-driven, not hardcoded.** opencode decides; we give it tools and draw their results.
+- **Repo-agnostic.** Nothing tied to `signup-demo`.
 - **No time pressure, no production-safety detours** (it's a hackathon project).
+- **Ship by pushing to `main`** (CI then deploys to the VPS).
 - **Never add Claude as co-author** in any commit or PR.
 
 ## How the pieces fit
 
-| Piece | File | Notes |
-|---|---|---|
-| Chats, projects API | `apps/api/chat.py` | `POST /api/projects/{p}/chats` (fetch → worktree → session → our tools + instructions → prompt), `GET/POST /api/chats/{id}…`. View by link for anyone signed in; write owner-only. Instructions re-sent with every message. |
-| Agent tools | `apps/api/tools.py` | `show_preview(path, summary, dev_command?)`, `publish(message)`, and the `INSTRUCTIONS` text. |
-| MCP endpoint | `apps/api/mcp_server.py` | `POST /mcp`, key from the session secret, chat from the `x-le-chat` header. Registered per chat folder with `codemode:false`. |
-| Folders, dev servers, screenshots | `apps/api/workspace.py`, `shoot.py` | Dev server logs in `apps/api/data/devlogs/`, screenshots in `apps/api/data/shots/<chat>/`. |
-| UI | `apps/web/components/chat.tsx`, `cards.tsx`, `rail.tsx`; routes `app/p/[slug]` and `app/p/[slug]/[chat]` | Preview card defaults to the phone view (readable at card size). |
+| Piece | Where |
+|---|---|
+| Projects, chats, events stream | `apps/api/chat.py` |
+| Change tools + agent instructions | `apps/api/tools.py` |
+| Test tools, results summary | `apps/api/experiment_tools.py`, `flagsmith_client.py` |
+| MCP endpoint | `apps/api/mcp_server.py` |
+| Folders, dev servers, screenshots | `apps/api/workspace.py`, `shoot.py` |
+| Watcher + in-process event bus | `apps/api/watcher.py` |
+| WhatsApp brain / Shopify / WordPress | `apps/api/conversation.py`, `shopify.py`, `wordpress.py`, `sites.py` |
+| Web: chat, cards, rail, questions | `apps/web/components/` (`chat.tsx`, `cards.tsx`, `test-cards.tsx`, `question.tsx`, `stage-rail.tsx`, `rail.tsx`) |
+| Deploy | `deploy/`, `.github/workflows/ci.yml` |
 
 ## Things learned the hard way
 
 - opencode must use its **own config** (`XDG_CONFIG_HOME` → `apps/opencode/config/`), or it loads the host's personal MCP servers.
 - MCP registration is per folder: `?location[directory]=…`; set `codemode:false` or tools get wrapped in `execute`.
-- Clones live inside this pnpm workspace → pnpm needs `--ignore-workspace`.
-- **Vercel reports through commit statuses, not GitHub deployments**, and links its dashboard. We build its branch address `<project>-git-<branch>-<team>.vercel.app` and check it loads. That label must fit 63 characters, so branches stay short: `le/<id>`.
-- Windows releases a killed dev server's files a moment later; uvicorn `--reload` misses edits in OneDrive — restart the API after changes.
-
-## Running
-
-`pnpm dev` (web, API, opencode) and `pnpm tunnel` for the shared address. Servers started from a Claude session stop when it closes.
-
-## Paused here (2026-11-29, usage limit)
-
-- **Flagsmith flow works end to end** in chat `8d37ea87` ("Signup form A/B test"): setup → preview (forced `?variant=short`) → publish → start → 800 simulated visitors → results card (98%, +67%) → `ship_winner`. See [flagsmith.md](flagsmith.md).
-- **Last step unverified:** after `ship_winner`, the agent's cleanup preview failed (first preview after moving workspaces to `%LOCALAPPDATA%` raced a half-finished `pnpm install`). Fixed in `workspace.py` (install check uses the package manager's completion file; 5-minute start) and the agent's rules (don't investigate our servers; retry once). **Restart the API**, then in that chat ask it to show the final version and publish.
-- **Not committed:** your `.env.example` edit (Vercel slots) plus my `FLAGSMITH_PROJECT_ID` line — commit it when you're happy with the Vercel part.
-- **Next:** Connect Vercel (needs your Integration's client id/secret/slug in `.env`), then the results dashboard, then submission.
+- Chat folders must live **outside the repo**: the agent otherwise reads the app's code and `.env`, and pnpm treats a clone as part of this workspace.
+- **Vercel reports through commit statuses, not GitHub deployments**, and links its dashboard. We build `<project>-git-<branch>-<team>.vercel.app` and check it loads; the label must fit 63 characters, so branches stay `le/<id>`.
+- **Flagsmith:** free plan = one project (environments per app project instead); results recalculate at most every 5 minutes (429 otherwise) — wait ~45 s after sending visitors, and time refreshes from Flagsmith's own `refresh_requested_at`; variation bodies need `"feature"`.
+- A tool's returned field named `status` overwrites the card's own status — use other names.
+- An empty update in `db.update_chat` once broke sending; there's a test for it now.
+- Next gzip holds back event streams (`compress: false`); Cloudflare caches dev CSS unless sent `no-store`.

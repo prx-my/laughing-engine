@@ -1,7 +1,6 @@
-# Connectors — plan
+# Connectors
 
-> Agreed 2026-11-29. This is the plan for the connector layer, not a description of
-> what is built. Update the **Status** column as pieces land.
+How each connection works. Update the **Status** column as pieces land.
 
 ## Who owns what
 
@@ -25,15 +24,12 @@ OpenCode  ──  private, never exposed; runs on the owner's OpenCode token, on
 Next already forwards `/api/*` to FastAPI and its sign-in gate skips `/api/`, so webhooks
 need no extra routing. Each webhook checks its own signature instead of a session.
 
-**Temporary setup (2026-11-29):** while the full app isn't on the VPS yet, a separate
-Cloudflare tunnel `twigs` sends only `twig.vertexfold.com/api/webhooks/*` straight to a
-local FastAPI. Retire it (tunnel + DNS record) when the app's own tunnel takes the hostname.
 
 ## Scope today
 
 | Piece | Today | Status |
 |---|---|---|
-| WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com (2026-11-29); linking by code built |
+| WhatsApp (Meta Cloud API, verified number) | yes | webhook + sending built (`apps/api/channels/whatsapp.py`), live end to end on twig.vertexfold.com; linking by code built |
 | Shopify | yes | built: theme as the repo (connect, preview on a theme copy, publish); dev stores until Shopify approves |
 | WordPress | yes | built: Twigs plugin (connect, private preview copy, publish with backup) |
 | Telegram | backup channel if time allows | planned |
@@ -79,8 +75,7 @@ A linked number is another window onto the same chats as the web (`apps/api/conv
   A `publish` card becomes the live link plus **[New change]**; a failed publish is plain text.
 - "Looks good, publish" sends exactly what the web's approve button sends; the agent decides to publish.
 - opencode permission requests become **[Allow] [Reject]** buttons.
-- opencode's built-in `question` tool is denied in `apps/opencode/config/opencode/opencode.json`: it waits
-  for an answer in opencode's own UI, which neither WhatsApp nor the web can give, so the turn hung forever.
+- opencode's `question` tool (the agent asking with choices) becomes reply buttons, like on the web.
 - Open: picking the project when a user has several (today: the project of their latest chat).
 
 ## WhatsApp specifics
@@ -164,5 +159,4 @@ Verify exact SDK calls and minimum SDK version against Flagsmith's
 - **Which site a message is about.** One WhatsApp number, several sites per user — "change the button" is
   ambiguous. Proposal: the bot keeps an *active site* per user; asks once if unset; "switch to shop.com" changes it;
   every reply names the site. *To decide.*
-- **Is `twig.vertexfold.com` this repo's `apps/web` or a separate app?** Decides where the profile "Connect" UI lives.
 - **Discord / Slack** — same adapter interface, later.

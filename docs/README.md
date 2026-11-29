@@ -1,16 +1,16 @@
 # Docs
 
-Small files, one topic each. **Resuming work? Start with [resume.md](resume.md).** Otherwise start with **plan**.
+Twig (this repo: `laughing-engine`). Small files, one topic each. **Resuming work? Start with [resume.md](resume.md).**
 
 | File | What's in it |
 |---|---|
-| [resume.md](resume.md) | Where we are, how the pieces fit, things learned the hard way |
-| [plan.md](plan.md) | The hackathon goal, the 10-step flow, what's real today, what's next |
-| [decisions.md](decisions.md) | Choices we made and why (stack, Flagsmith via CLI, storage, design) |
-| [architecture.md](architecture.md) | How it runs now, who shares what, what changes when it goes live |
-| [flagsmith.md](flagsmith.md) | Flagsmith IDs and the exact API calls that work (from the spike) |
-| [setup.md](setup.md) | Run it on your laptop, or open the shared one |
-| [connectors.md](connectors.md) | Chat channels (WhatsApp live) and Shopify/WordPress: the plan and what is built |
-| [on-hold.md](on-hold.md) | Everything from the vision that is parked, so nothing gets lost |
+| [resume.md](resume.md) | Where we are, what's next, rules we agreed, things learned the hard way |
+| [plan.md](plan.md) | The goal, the flow, what's real, what's next |
+| [decisions.md](decisions.md) | Choices we made and why |
+| [architecture.md](architecture.md) | How it runs: VPS, app, agent, data, watcher, deploys |
+| [setup.md](setup.md) | Use the live app, work on the web app, run everything locally, deploy |
+| [connectors.md](connectors.md) | WhatsApp, Shopify and WordPress: how each is built |
+| [flagsmith.md](flagsmith.md) | How tests run in Flagsmith, and the API details that matter |
+| [on-hold.md](on-hold.md) | Parked ideas, so nothing gets lost |
 
 The long-term vision stays in the repo root: [`README.md`](../README.md) (product flow) and [`opencode.md`](../opencode.md) (runtime).
