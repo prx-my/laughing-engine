@@ -32,6 +32,24 @@ pnpm tunnel
 
 Google already allows `https://opencode.medhanshk.me/auth/google/callback`. Everyone shares the host's opencode and its model key (Go plan caps); each person's projects and chats are their own — see [architecture.md](architecture.md).
 
+## Work on the web app against the live server (no keys)
+
+For changes to `apps/web` only: run the web app on your laptop and let it use the live backend on
+**twig.vertexfold.com** (API, agent, Flagsmith, WhatsApp). You need no `.env` secrets at all.
+
+1. Install Node 24 and pnpm 10, then `pnpm install` in the repo root.
+2. Start the web app pointed at the live server:
+   ```bash
+   cd apps/web && API_URL=https://twig.vertexfold.com pnpm dev
+   ```
+3. Open **http://localhost:3000** and sign in with Google. Sign-in returns to localhost.
+
+What to know:
+- It's the **real** data: your projects and chats on the live server. Your edits only change the UI on your laptop.
+- Connect GitHub on https://twig.vertexfold.com (its callback is the live address); your laptop then sees it.
+- Changing `apps/api`? Run everything locally instead (next section), or open a PR: CI deploys `main` automatically.
+- Port must be **3000**: the live server only accepts sign-ins that start from `http://localhost:3000`.
+
 ## Run it on your laptop (developers)
 
 **Once:**
