@@ -33,6 +33,9 @@ services:
       DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}@umami-db:5432/umami
       APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in .env}
       DISABLE_TELEMETRY: "1"
+      # Cloudflare sends only the country; Umami's bundled GeoLite2 City database also gives
+      # region and city from the visitor's IP (cf-connecting-ip, passed through by Next).
+      SKIP_LOCATION_HEADERS: "1"
     depends_on:
       umami-db: { condition: service_healthy }
 
