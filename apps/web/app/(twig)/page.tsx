@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import JsonLd from "@/components/json-ld";
-import { publicMetadata, siteName, siteUrl } from "@/lib/seo";
+import { publicMetadata, siteName, siteUrl, twigApp } from "@/lib/seo";
 import { fetchProjects } from "@/lib/server";
 import { socialPreviewImage } from "@/lib/social-metadata";
 import { TwigLink } from "../twig-shell";
@@ -14,6 +14,7 @@ export const metadata = {
     "Twig | A/B testing for websites and stores",
     description,
     socialPreviewImage("home", "Twig homepage with the TWIG title over a sandy brown background."),
+    ["A/B testing for websites and stores", "chat-based A/B testing"],
   ),
   verification: { other: { "msvalidate.01": "A6B0EFFACAC93BC8CF9A0147BE5836AD" } },
 };
@@ -34,10 +35,19 @@ export default async function Home() {
     <main className="twig-hero" aria-labelledby="twig-title">
       <JsonLd data={{
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "@id": `${siteUrl}/#website`,
-        name: siteName,
-        url: `${siteUrl}/`,
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": `${siteUrl}/#website`,
+            name: siteName,
+            alternateName: "Twig A/B testing",
+            url: `${siteUrl}/`,
+            description,
+            inLanguage: "en",
+            about: { "@id": twigApp["@id"] },
+          },
+          twigApp,
+        ],
       }} />
       <header className="twig-landing-header twig-arrive">
         <TwigLink href="/login" className="twig-text-link twig-header-action">Sign in</TwigLink>

@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Twig",
   description,
+  applicationName: "Twig",
+  authors: [{ name: "The Twig team", url: `${siteUrl}/twig#team` }],
+  category: "technology",
   robots: { index: false, follow: false },
   ...socialMetadata("Twig", description),
 };

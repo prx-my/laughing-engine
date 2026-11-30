@@ -3,7 +3,7 @@ import Link from "next/link";
 import JsonLd from "@/components/json-ld";
 import {
   flagsmithDocsUrl, hackathonUrl as eventUrl, projectDescription,
-  projectPath, publicMetadata, repositoryUrl as sourceUrl, siteName, siteUrl,
+  projectPath, publicMetadata, repositoryUrl as sourceUrl, siteUrl, twigApp,
 } from "@/lib/seo";
 import DemoVideo from "./demo-video";
 import "./page.css";
@@ -18,12 +18,13 @@ export const metadata = publicMetadata(
   projectPath,
   title,
   "Twig is a chat-based A/B testing app built for the WeMakeDevs and Flagsmith Toggle Wars hackathon. See how Twig brings Flagsmith experiments into chat.",
+  undefined,
+  ["Toggle Wars hackathon project", "Flagsmith hackathon", "WeMakeDevs hackathon"],
 );
 
 const integrations = [
   { label: "Website platforms", brands: ["Shopify", "WordPress", "Git"] },
-  { label: "Chat", brands: ["WhatsApp"] },
-  { label: "Planned chat channels", brands: ["Slack", "Discord"] },
+  { label: "Chat", brands: ["WhatsApp", "Slack", "Discord"] },
 ];
 
 const people = [
@@ -66,14 +67,13 @@ export default function TwigBrief() {
             mainEntity: { "@id": `${siteUrl}/#twig` },
           },
           {
-            "@type": "WebApplication",
-            "@id": `${siteUrl}/#twig`,
-            name: siteName,
-            url: appUrl,
-            description: projectDescription,
-            applicationCategory: "BusinessApplication",
-            operatingSystem: "Web browser",
-            subjectOf: { "@type": "SoftwareSourceCode", name: "Twig source code", codeRepository: sourceUrl, url: sourceUrl },
+            ...twigApp,
+            author: people.map((person) => ({
+              "@type": "Person",
+              name: person.name,
+              url: person.portfolio,
+              sameAs: [`https://github.com/${person.github}`, `https://www.linkedin.com/in/${person.linkedin}/`, `https://x.com/${person.x}`],
+            })),
           },
         ],
       }} />
@@ -98,7 +98,7 @@ export default function TwigBrief() {
           <section id="overview" className="brief-summary" aria-labelledby="project-title">
             <h1 id="project-title">Run website A/B tests from chat.</h1>
             <p className="brief-description">{projectDescription}</p>
-            <p className="brief-principles"><strong>Test changes to your site or store from Twig or WhatsApp.</strong></p>
+            <p className="brief-principles"><strong>Test changes to your site or store from Twig, WhatsApp, Slack or Discord.</strong></p>
 
             <blockquote className="brief-example">“Try a shorter signup form and see if more people sign up.”</blockquote>
             <p className="brief-workflow">Twig turns the request into a preview. After approval, Flagsmith splits traffic and measures the results. The team can check performance and decide what goes live from the same chat.</p>

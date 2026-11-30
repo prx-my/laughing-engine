@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
 import { demo } from "@/lib/demo";
-import { demoPath, publicPagePaths, siteUrl } from "@/lib/seo";
+import { demoPath, pageUpdated, publicPagePaths, siteUrl } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return publicPagePaths.map((path) => ({
     url: `${siteUrl}${path}`,
+    lastModified: pageUpdated[path],
     ...(path === demoPath && {
       videos: [{
         title: demo.name,

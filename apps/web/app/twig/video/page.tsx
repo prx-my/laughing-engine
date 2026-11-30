@@ -1,11 +1,14 @@
 import Link from "next/link";
 import JsonLd from "@/components/json-ld";
 import { demo } from "@/lib/demo";
-import { demoPath, projectPath, publicMetadata, writeupUrl } from "@/lib/seo";
+import { demoPath, projectPath, publicMetadata, twigApp, writeupUrl } from "@/lib/seo";
 import DemoVideo from "../demo-video";
 import "../page.css";
 
-export const metadata = publicMetadata(demoPath, "Twig demo | A/B testing from chat with Flagsmith", demo.description);
+export const metadata = publicMetadata(demoPath, "Twig demo | A/B testing from chat with Flagsmith", demo.description, undefined,
+  ["Twig demo", "A/B testing demo video", "Flagsmith experiment demo"]);
+
+const videoSeconds = 102; // demo.duration, PT1M42S
 
 const chapters = [
   { time: "0:00", seconds: 0, title: "Test a website by sending a message" },
@@ -31,6 +34,15 @@ export default function TwigVideo() {
         embedUrl: demo.embedUrl,
         mainEntityOfPage: demo.url,
         sameAs: demo.youtubeUrl,
+        about: { "@id": twigApp["@id"] },
+        // the chapters as key moments in search results
+        hasPart: chapters.map(({ seconds, title }, i) => ({
+          "@type": "Clip",
+          name: title,
+          startOffset: seconds,
+          endOffset: chapters[i + 1]?.seconds ?? videoSeconds,
+          url: `${demo.youtubeUrl}&t=${seconds}s`,
+        })),
       }} />
       <div className="brief-videoPage">
         <nav aria-label="Video navigation">
