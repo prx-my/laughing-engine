@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import DemoPlaceholder from "../demo-placeholder";
+import DemoVideo from "../demo-video";
 import "../page.css";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export default function TwigVideo() {
       <nav aria-label="Video navigation">
         <Link href="/twig#demo">← Back to Twig</Link>
       </nav>
-      <DemoPlaceholder />
+      <DemoVideo />
     </main>
   );
 }

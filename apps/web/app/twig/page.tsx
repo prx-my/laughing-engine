@@ -5,7 +5,7 @@ import {
   flagsmithDocsUrl, hackathonName, hackathonUrl as eventUrl, projectDescription,
   projectPath, publicMetadata, repositoryUrl as sourceUrl, siteName, siteUrl,
 } from "@/lib/seo";
-import DemoPlaceholder from "./demo-placeholder";
+import DemoVideo from "./demo-video";
 import "./page.css";
 
 const appUrl = `${siteUrl}/`;
@@ -115,7 +115,7 @@ export default function TwigBrief() {
               <h2 id="demo-title">Project demo</h2>
               <Link href="/twig/video" className="brief-fullScreen">Full screen</Link>
             </div>
-            <div className="brief-video"><DemoPlaceholder /></div>
+            <div className="brief-video"><DemoVideo /></div>
             <dl className="brief-integrations">
               {integrations.map(({ label, brands }) => (
                 <div key={label}>
