@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import { siteUrl } from "@/lib/seo";
 import { socialMetadata } from "@/lib/social-metadata";
 import TwigFavicon from "./twig-favicon";
+import VisitStats from "./visit-stats";
 import "./globals.css";
 import "./chat.css";
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <TwigFavicon />
         {children}
+        <VisitStats />
       </body>
     </html>
   );

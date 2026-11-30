@@ -35,6 +35,8 @@
 
 **Hosting: one VPS, one container.** `twig.vertexfold.com` runs opencode, the API and the web app in one Docker container behind cloudflared, with no open ports. Every push to `main` is tested by CI and then deployed to the VPS — pushing to `main` is the agreed way to ship.
 
+**Visit stats: self-hosted Umami, first-party.** Like Vercel Analytics (pages, referrers, countries, devices, clicks, page speed) without moving off the VPS: Umami runs next to the app and the site sends to its own `/_t/*`, so ad blockers and Cloudflare's visitor headers work. Every click is counted by name; names that come from people's data (projects, chats, repos) get a fixed `data-track` name, and emails and phone numbers are replaced. No cookies. See [stats.md](stats.md).
+
 **Design: Twig.** The design language and overall layout are set (ivory fog background, Cormorant Garamond titles, the project rail, chat and cards); new screens follow it. Plain words for a non-technical audience; technical steps fold away.
 
 **No time pressure.** Plans follow the ideal flow; deadlines never cut scope.

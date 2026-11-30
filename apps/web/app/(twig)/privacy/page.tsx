@@ -12,6 +12,11 @@ export default function PrivacyPage() {
         <li>Access to the GitHub repos you connect, stored encrypted, so the agent can make changes on a branch.</li>
         <li>Your WhatsApp number if you link it, so the bot knows it&apos;s you.</li>
         <li>Your chats with the agent and the screenshots it takes of your site.</li>
+        <li>
+          Visit statistics: which pages are opened, which buttons and links are clicked, how fast pages load,
+          and the browser, device, country and referring site. They are counted without cookies and without
+          your name or email, and stay on our own server.
+        </li>
       </ul>
       <h2>What we don&apos;t do</h2>
       <ul>
@@ -20,7 +25,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Removing your data</h2>
       <p>Disconnect GitHub or WhatsApp any time from Connections. To delete everything, ask us and we&apos;ll remove it.</p>
-      <p className="muted">Last updated 29 November 2026.</p>
+      <p className="muted">Last updated 30 November 2026.</p>
     </main>
   );
 }

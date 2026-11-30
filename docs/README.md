@@ -11,6 +11,7 @@ Twig (this repo: `laughing-engine`). Small files, one topic each. **Resuming wor
 | [setup.md](setup.md) | Use the live app, work on the web app, run everything locally, deploy |
 | [connectors.md](connectors.md) | WhatsApp, Slack, Discord, Shopify and WordPress: how each is built and set up |
 | [flagsmith.md](flagsmith.md) | How tests run in Flagsmith, and the API details that matter |
+| [stats.md](stats.md) | Visit stats (Umami at stats.vertexfold.com): what's counted, every click, how it's wired |
 | [seo.md](seo.md) | Public page SEO and GEO checklist, indexing submissions, and verification |
 | [on-hold.md](on-hold.md) | Parked ideas, so nothing gets lost |
 

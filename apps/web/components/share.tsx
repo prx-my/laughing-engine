@@ -38,7 +38,7 @@ export function VisitorRail({ project, chat = "" }: { project: PublicProject; ch
       <WorkspaceBrand href="/" />
       <ul className="rail-list">
         <li>
-          <Link href={`/home/${project.slug}`} className="rail-item" aria-current={!chat ? "page" : undefined}>
+          <Link href={`/home/${project.slug}`} className="rail-item" data-track="Open project" aria-current={!chat ? "page" : undefined}>
             <span className="rail-title">{project.title}</span>
           </Link>
           <ul className="rail-list chats">
@@ -51,7 +51,7 @@ export function VisitorRail({ project, chat = "" }: { project: PublicProject; ch
             )}
             {project.chats.map((c) => (
               <li key={c.id}>
-                <Link href={`/home/${project.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
+                <Link href={`/home/${project.slug}/${c.slug}`} className="rail-item chat-item" data-track="Open chat" aria-current={c.id === chat ? "page" : undefined}>
                   <span className="rail-title">{c.title}</span>
                   {STATUS[c.status] && <span className={`chat-status ${c.status}`}>{STATUS[c.status]}</span>}
                 </Link>
@@ -85,7 +85,7 @@ export function SharedProject({ project }: { project: PublicProject }) {
             <ul className="shared-chats">
               {project.chats.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/home/${project.slug}/${c.slug}`}>{c.title}</Link>
+                  <Link href={`/home/${project.slug}/${c.slug}`} data-track="Open chat">{c.title}</Link>
                   {STATUS[c.status] && <span className={`chat-status ${c.status}`}>{STATUS[c.status]}</span>}
                 </li>
               ))}

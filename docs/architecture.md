@@ -11,7 +11,8 @@ internet ─▶ Cloudflare ─▶ cloudflared (container) ─▶ app container o
 ```
 
 - **Live:** https://twig.vertexfold.com. One container (`deploy/Dockerfile`, `deploy/start.sh`) plus cloudflared (`deploy/compose.yaml`); no host ports are opened.
-- **Volumes:** `data` (SQLite, screenshots, dev-server logs), `workspaces` (clones and chat folders), `opencode` (the agent's login and sessions). The repo-root `.env` is mounted read-only.
+- **Visit stats:** Umami (`umami` + `umami-db` in the same compose file), dashboard at https://stats.vertexfold.com; the site sends page views and clicks through `/_t/*`. See [stats.md](stats.md).
+- **Volumes:** `data` (SQLite, screenshots, dev-server logs), `workspaces` (clones and chat folders), `opencode` (the agent's login and sessions), `umami-db` (visit stats). The repo-root `.env` is mounted read-only.
 - **Deploys:** every push to `main` → CI (API tests, web build) → `deploy/deploy.sh` on the VPS over SSH (pull, rebuild, wait for `/health`).
 - Nobody installs anything to use the app; everyone shares the one opencode and its model key.
 

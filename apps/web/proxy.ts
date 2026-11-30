@@ -30,6 +30,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // privacy/terms: public, Google links them; brand/: provider logos; the rest: Flagsmith's read-only dashboard
-  matcher: ["/((?!auth/|api/|_next/|brand/|project/|organisation/|static/|config/|version|_backend_version|favicon.ico|privacy|terms).*)"],
+  // privacy/terms: public, Google links them; brand/: provider logos; _t/: visit stats (next.config.ts);
+  // the rest: Flagsmith's read-only dashboard
+  matcher: ["/((?!auth/|api/|_next/|_t/|brand/|project/|organisation/|static/|config/|version|_backend_version|favicon.ico|privacy|terms).*)"],
 };

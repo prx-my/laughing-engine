@@ -22,10 +22,10 @@ function ProjectList({ projects, project, chat }: { projects: Project[] | null |
         return (
           <li key={p.slug} className="proj">
             <div className="proj-row">
-              <Link href={`/home/${p.slug}`} className="rail-item" aria-current={open && !chat ? "page" : undefined}>
+              <Link href={`/home/${p.slug}`} className="rail-item" data-track="Open project" aria-current={open && !chat ? "page" : undefined}>
                 <span className="rail-title">{p.title}{p.private && <span className="tag">private</span>}</span>
               </Link>
-              <Link href={`/home/${p.slug}`} className="proj-new" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
+              <Link href={`/home/${p.slug}`} className="proj-new" data-track="New change in project" aria-label={`New change in ${p.title}`} title="New change"><Plus /></Link>
             </div>
             {(open || (p.chats?.length ?? 0) > 0) && (
               <ul className="rail-list chats">
@@ -38,7 +38,7 @@ function ProjectList({ projects, project, chat }: { projects: Project[] | null |
                 )}
                 {(p.chats ?? []).map((c) => (
                   <li key={c.id}>
-                    <Link href={`/home/${p.slug}/${c.slug}`} className="rail-item chat-item" aria-current={c.id === chat ? "page" : undefined}>
+                    <Link href={`/home/${p.slug}/${c.slug}`} className="rail-item chat-item" data-track="Open chat" aria-current={c.id === chat ? "page" : undefined}>
                       <span className="rail-title">{c.title}</span>
                       {STATUS[c.status] && <span className={`chat-status ${c.status}`}>{STATUS[c.status]}</span>}
                     </Link>

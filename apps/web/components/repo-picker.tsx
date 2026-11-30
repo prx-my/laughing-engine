@@ -74,7 +74,7 @@ export function RepoPicker() {
         <ul className="repo-list scroll-slim">
           {shown.map((r) => (
             <li key={r.full_name}>
-              <button type="button" className="repo" disabled={!r.can_push || adding !== null} onClick={() => void add(r)}>
+              <button type="button" className="repo" data-track="Pick repo" disabled={!r.can_push || adding !== null} onClick={() => void add(r)}>
                 <span className="repo-name">
                   {r.full_name}
                   {r.private && <span className="tag">private</span>}

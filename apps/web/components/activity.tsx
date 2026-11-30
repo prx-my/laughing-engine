@@ -120,7 +120,7 @@ export function LiveStrip({ status, onOpen }: { status: ActivityStatus; onOpen?:
   const now = useNow(true);
   const left = status.eta && now != null ? status.eta.final_at - now : null;
   return (
-    <button type="button" className="live-strip" onClick={onOpen} aria-label={`${status.headline}. Show the full status`}>
+    <button type="button" className="live-strip" onClick={onOpen} data-track="Show test status" aria-label={`${status.headline}. Show the full status`}>
       <span className="live-strip-head" role="status" aria-live="polite">
         <BrandMark source={status.source} size={16} />
         <span className="live-strip-text">{status.headline}</span>
