@@ -107,6 +107,9 @@ def build_router(api_key: str, http: httpx.AsyncClient | None = None) -> APIRout
         if not api_key:
             return JSONResponse({"detail": "Flagsmith isn't set up on this server"}, status_code=503)
         clean = path.strip("/")
+        if "%" in clean or ".." in clean:
+            # still encoded after our decode: Flagsmith decodes again, so "api%252Dkeys" would slip past BLOCKED
+            return JSONResponse({"detail": "Not found."}, status_code=404)
         if clean in FAKE and request.method in ("GET", "POST"):  # questions about "the person" a key can't answer
             return JSONResponse(FAKE[clean])
         if clean.endswith("/my-permissions") and request.method == "GET":
