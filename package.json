@@ -1,6 +1,7 @@
 {
   "name": "laughing-engine",
   "private": true,
+  "license": "UNLICENSED",
   "packageManager": "pnpm@10.30.3",
   "scripts": {
     "dev": "turbo dev",

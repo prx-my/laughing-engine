@@ -1,0 +1,35 @@
+Twigs — Proprietary License
+
+Copyright (c) 2026 Prakhar Gupta, Medhansh Kapoor and Shreyas Singh
+(the "Twigs team"). All rights reserved.
+
+This repository is public so that it can be judged. Being able to read it
+does not give you any right to use it.
+
+1. No license is granted. You may not use, copy, modify, merge, publish,
+   distribute, sublicense, sell, deploy, host or run this software or any
+   part of it, or make anything derived from it, without the prior written
+   permission of the Twigs team.
+
+2. Hackathon evaluation. As the only exception, the judges and organizers of
+   the Toggle Wars hackathon (WeMakeDevs and Flagsmith) may view, clone,
+   install and run this software, and use the hosted version at
+   https://twig.vertexfold.com, solely to evaluate this submission, until the
+   hackathon's results are announced. This permission then ends. It does not
+   allow redistribution, production use, or use in any other product.
+
+3. Third-party components. Files and dependencies made by others keep their
+   own licenses, including the Flagsmith dashboard (BSD-3-Clause) and the font
+   in apps/web/public (SIL Open Font License 1.1, see twig-font-OFL.txt).
+   Nothing here limits the rights those licenses give you.
+
+4. GitHub. Viewing and forking this repository on GitHub is allowed only as
+   far as GitHub's Terms of Service require. It gives no other right.
+
+5. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE
+   FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS
+   USE.
+
+To ask for permission, open an issue at
+https://github.com/prx-my/laughing-engine.
