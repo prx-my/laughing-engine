@@ -118,14 +118,16 @@ def test_ping_answers_and_registers_twig(env):
 
 def test_install_links_in_one_step(env):
     client, db, fake, _ = env
-    assert install(client).headers["location"] == "http://localhost:3000/connect?discord=connected"
+    assert install(client).headers["location"] == "https://discord.com/channels/@me/dm-1"
     assert db.chat_user("discord", WHO) == ME
     path, body = fake.messages()[-1]
     assert path == "/channels/dm-1/messages" and body["content"].startswith("Linked to me@example.com")
     assert client.get("/api/discord").json()["connected"] is True
     assert install(client, code="bad").headers["location"].endswith("discord=failed")
+    assert client.get("/auth/discord/chat").headers["location"] == "https://discord.com/channels/@me/dm-1"
     client.post("/api/discord/disconnect")
     assert db.chat_user("discord", WHO) is None
+    assert client.get("/auth/discord/chat").headers["location"] == "/connect/discord"
 
 
 def test_signed_out_install_signs_in_first(env):

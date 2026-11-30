@@ -54,7 +54,7 @@ class FakeSlack:
         if method == "oauth.v2.access":
             if body.get("code") != "good":
                 return httpx.Response(200, json={"ok": False, "error": "invalid_code"})
-            return httpx.Response(200, json={"ok": True, "access_token": "xoxb-1", "bot_user_id": "B1",
+            return httpx.Response(200, json={"ok": True, "access_token": "xoxb-1", "app_id": "A1", "bot_user_id": "B1",
                                              "team": {"id": TEAM, "name": "Acme"}, "authed_user": {"id": PERSON}})
         if request.headers.get("authorization") != "Bearer xoxb-1":
             return httpx.Response(200, json={"ok": False, "error": "invalid_auth"})
@@ -117,15 +117,17 @@ def test_signature():
 
 def test_install_links_in_one_step_and_says_hello(env):
     client, db, fake, _ = env
-    assert install(client).headers["location"] == "http://localhost:3000/connect?slack=connected"
+    assert install(client).headers["location"] == "https://slack.com/app_redirect?app=A1&team=T1"
     team = db.slack_team(TEAM)
     assert team["team_name"] == "Acme" and "xoxb-1" not in team["bot_token"]  # stored encrypted
     assert db.chat_user("slack", HANDLE) == ME
     assert fake.posts()[-1]["channel"] == PERSON and "Linked to me@example.com" in fake.posts()[-1]["text"]
     assert client.get("/api/slack").json() == {"configured": True, "connected": True, "team": "Acme",
                                                 "since": db.chat_link("slack", ME)["linked_at"]}
+    assert client.get("/auth/slack/chat").headers["location"] == "https://slack.com/app_redirect?channel=D1&team=T1"
     client.post("/api/slack/disconnect")
     assert db.chat_user("slack", HANDLE) is None
+    assert client.get("/auth/slack/chat").headers["location"] == "/connect/slack"
 
 
 def test_a_refused_or_forged_install_links_nobody(env):

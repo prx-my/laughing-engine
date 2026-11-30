@@ -276,9 +276,9 @@ def test_link_by_code(client, sent, db):
     assert client.get("/api/whatsapp", headers=me).json()["connected"] is False
     got = client.post("/api/whatsapp/link", headers=me).json()
     assert got["minutes"] == 10 and got["number"] == "+918178465273"
-    assert got["open_url"] == f"https://wa.me/918178465273?text={got['code']}"
+    assert got["open_url"] == f"https://wa.me/918178465273?text=Hi%20{got['code']}"
 
-    post(client, text(f"please link {got['code'].lower()}"))  # "PLEASE" looks like a code too
+    post(client, text(f"Hi {got['code']}"))
     assert body(sent[-1]).startswith(f"Linked to {ME}")
     status = client.get("/api/whatsapp", headers=me).json()
     assert status["connected"] is True and status["phone"] == "+91 •••• 9999"

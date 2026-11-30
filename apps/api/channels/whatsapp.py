@@ -75,7 +75,7 @@ def build_router(db: DB, current_user, conversation) -> APIRouter:
             "code": code,
             "minutes": CODE_MINUTES,
             "number": number,
-            "open_url": f"https://wa.me/{number.lstrip('+')}?text={code}" if number else None,
+            "open_url": f"https://wa.me/{number.lstrip('+')}?text=Hi%20{code}" if number else None,
         }
 
     @router.post("/api/whatsapp/disconnect")

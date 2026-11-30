@@ -88,8 +88,8 @@ def build_router(settings: Settings, db: DB, current_user, conversation) -> APIR
     def base(request: Request) -> str:
         return settings.base_for(request.headers.get("x-forwarded-host") or request.headers.get("host"))
 
-    def back(request: Request, result: str) -> RedirectResponse:
-        resp = RedirectResponse(f"{base(request)}/connect?slack={result}", status_code=302)
+    def back(request: Request, result: str, destination: str | None = None) -> RedirectResponse:
+        resp = RedirectResponse(destination or f"{base(request)}/connect?slack={result}", status_code=302)
         resp.delete_cookie(STATE_COOKIE, path="/")
         return resp
 
@@ -171,8 +171,25 @@ def build_router(settings: Settings, db: DB, current_user, conversation) -> APIR
                            bot_token=_store["fernet"].encrypt(tok["access_token"].encode()).decode(),
                            installed_by=user["email"])
         db.link_chat("slack", f"{team}:{person}", user["email"])  # installing proves who they are: linked
-        await send(f"{team}:{person}", f"Linked to {user['email']}. Tell me what you want to test on your site.")
-        return back(request, "connected")
+        welcome = await send(f"{team}:{person}", f"Linked to {user['email']}. Send Hi or tell me what you want to test on your site.")
+        if app_id := tok.get("app_id"):
+            destination = "https://slack.com/app_redirect?" + urlencode({"app": app_id, "team": team})
+        elif channel := welcome.get("channel"):
+            destination = "https://slack.com/app_redirect?" + urlencode({"channel": channel, "team": team})
+        else:
+            destination = None
+        return back(request, "connected", destination)
+
+    @router.get("/auth/slack/chat")
+    async def open_chat(user: dict = Depends(current_user)) -> RedirectResponse:
+        link = db.chat_link("slack", user["email"])
+        if not link:
+            return RedirectResponse("/connect/slack", status_code=302)
+        team, person = link["handle"].split(":", 1)
+        channel = await _dm(team, person)
+        destination = ("https://slack.com/app_redirect?" + urlencode({"channel": channel, "team": team})
+                       if channel else f"https://app.slack.com/client/{quote(team, safe='')}")
+        return RedirectResponse(destination, status_code=302)
 
     @router.post("/api/slack/disconnect")
     def disconnect(user: dict = Depends(current_user)) -> dict:

@@ -83,8 +83,8 @@ def build_router(settings: Settings, db: DB, current_user, conversation) -> APIR
     def base(request: Request) -> str:
         return settings.base_for(request.headers.get("x-forwarded-host") or request.headers.get("host"))
 
-    def back(request: Request, result: str) -> RedirectResponse:
-        resp = RedirectResponse(f"{base(request)}/connect?discord={result}", status_code=302)
+    def back(request: Request, result: str, destination: str | None = None) -> RedirectResponse:
+        resp = RedirectResponse(destination or f"{base(request)}/connect?discord={result}", status_code=302)
         resp.delete_cookie(STATE_COOKIE, path="/")
         return resp
 
@@ -170,8 +170,19 @@ def build_router(settings: Settings, db: DB, current_user, conversation) -> APIR
             return back(request, "failed")
         db.link_chat("discord", who, user["email"])  # installing proves who they are: linked
         await register_command()
-        await send(who, f"Linked to {user['email']}. Type /twig and what you want to change on your site.")
-        return back(request, "connected")
+        dm = await _dm_channel(who)
+        if dm:
+            _where.setdefault(who, dm)
+        await send(who, f"Linked to {user['email']}. Use /twig with Hi to say hello, or tell me what you want to change on your site.")
+        return back(request, "connected", _dm_url(dm) if dm else None)
+
+    @router.get("/auth/discord/chat")
+    async def open_chat(user: dict = Depends(current_user)) -> RedirectResponse:
+        link = db.chat_link("discord", user["email"])
+        if not link:
+            return RedirectResponse("/connect/discord", status_code=302)
+        dm = await _dm_channel(link["handle"])
+        return RedirectResponse(_dm_url(dm) if dm else "https://discord.com/channels/@me", status_code=302)
 
     @router.post("/api/discord/disconnect")
     def disconnect(user: dict = Depends(current_user)) -> dict:
@@ -187,12 +198,19 @@ def _auth() -> dict:
     return {"Authorization": f"Bot {_bot.get('token', '')}"}
 
 
+async def _dm_channel(who: str) -> str | None:
+    r = await channels.http.post(f"{API}/users/@me/channels", headers=_auth(), json={"recipient_id": who})
+    return r.json()["id"] if r.is_success else None
+
+
+def _dm_url(channel: str) -> str:
+    return f"https://discord.com/channels/@me/{quote(channel, safe='')}"
+
+
 async def _channel(who: str) -> str | None:
     """Where /twig was last used, else the person's DM with the bot (they share a server with it)."""
-    if who not in _where:
-        r = await channels.http.post(f"{API}/users/@me/channels", headers=_auth(), json={"recipient_id": who})
-        if r.is_success:
-            _where[who] = r.json()["id"]
+    if who not in _where and (dm := await _dm_channel(who)):
+        _where.setdefault(who, dm)
     return _where.get(who)
 
 
