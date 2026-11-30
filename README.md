@@ -484,6 +484,13 @@ Twig was built for Toggle Wars, the Flagsmith experimentation hackathon run by [
 
 We'd like to hear what you would test on your own site first.
 
+### Built on
+
+- **[opencode](https://opencode.ai)** (MIT): the coding agent our server runs. Twig is the harness around it.
+- **[Flagsmith](https://github.com/Flagsmith/flagsmith)** (BSD-3-Clause): every flag, experiment, result and verdict, plus its own dashboard for shared links.
+
+Full credits and license texts: [`NOTICE.md`](NOTICE.md). Twig itself is proprietary: [`LICENSE`](LICENSE).
+
 ---
 
 ## Docs

@@ -1,6 +1,7 @@
 Twigs — Proprietary License
 
-Copyright (c) 2026 Prakhar Gupta, Medhansh Kapoor and Shreyas Singh
+Copyright (c) 2026 Prakhar Gupta (@prx-my), Medhansh Kapoor (@Medhansh-741),
+Shreyas Singh (@shryssssss-maker) and Shrey (@MrPanda009)
 (the "Twigs team"). All rights reserved.
 
 This repository is public so that it can be judged. Being able to read it
@@ -18,9 +19,9 @@ does not give you any right to use it.
    hackathon's results are announced. This permission then ends. It does not
    allow redistribution, production use, or use in any other product.
 
-3. Third-party components. Files and dependencies made by others keep their
-   own licenses, including the Flagsmith dashboard (BSD-3-Clause) and the font
-   in apps/web/public (SIL Open Font License 1.1, see twig-font-OFL.txt).
+3. Third-party components. Twig is built on opencode (MIT) and Flagsmith
+   (BSD-3-Clause). They, and every other file or dependency made by others,
+   keep their own licenses; see NOTICE.md for credits and full license texts.
    Nothing here limits the rights those licenses give you.
 
 4. GitHub. Viewing and forking this repository on GitHub is allowed only as
