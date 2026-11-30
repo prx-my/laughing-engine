@@ -10,12 +10,19 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Serve `robots.txt` and `sitemap.xml` directly. Allow search, AI retrieval, and AI training crawlers on public pages. Exclude API and authentication endpoints from crawling.
 - [x] Keep login, chat, workspace, dashboard, and legal pages out of search. Apply an HTTP noindex directive to proxied Flagsmith dashboard pages.
 - [x] Verify canonical tags, anonymous HTTP responses, crawler files, and noindex on login in production.
+- [x] Name search, AI search and AI assistant crawlers in `robots.txt` (Googlebot, Bingbot, OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot and others), all allowed on public pages. Cloudflare's managed robots.txt stays off: it would add AI-training blocks.
+- [x] Cloudflare lets every crawler through (checked November 30 as GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Googlebot and Bingbot: 200 on every public page). Crawler Hints is on, so Cloudflare sends IndexNow pings when pages change.
+- [x] Give each public page a `lastmod` in the sitemap (`pageUpdated` in `lib/seo.ts`; bump only the page you change) and its own keywords on top of the shared list.
 
 ## Content and entity
 
 - [x] Use the name Twig consistently and document the relationship between Twig, Flagsmith, and the WeMakeDevs Toggle Wars hackathon.
 - [x] Retain the public project page’s original workflow copy and simulated-traffic disclosure.
 - [x] Add linked JSON-LD for the site, project page, and application. Associate the app with its source code and cite the official event.
+- [x] One shared app entity (`twigApp` in `lib/seo.ts`) on the homepage and project page, with features, screenshots, the source code and, on `/twig`, the four team members. `/how-it-works` has HowTo markup from the same steps the page shows, and the demo video lists its chapters as Clip key moments.
+- [x] GitHub repository: description, homepage and topics set so the repo shows up for A/B testing, Flagsmith and chat-bot searches.
+- [ ] Add a LICENSE file if Twig should count as open source; without one the code is public but not licensed for reuse.
+- [ ] Upload `apps/web/public/brand/twig-social-preview.jpg` as the repository's social preview (Settings → General; GitHub has no API for it).
 - [x] Publish a concise `llms.txt` pointing to canonical public pages and primary sources.
 - [x] Link the project page from the GitHub README.
 - [x] Add the demo’s verified thumbnail, duration, upload timestamp, and VideoObject markup. Include the dedicated watch page in the sitemap with a video entry and add a text walkthrough from the published chapters.

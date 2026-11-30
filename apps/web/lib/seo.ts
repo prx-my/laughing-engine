@@ -11,7 +11,55 @@ export const hackathonUrl = "https://www.wemakedevs.org/hackathons/flagsmith";
 export const flagsmithDocsUrl = "https://docs.flagsmith.com/experimentation";
 export const projectDescription = "Flagsmith runs the experiments. Twig connects it to the messaging apps and website platforms businesses already use, so anyone can start an A/B test with a message.";
 export const publicPagePaths = ["/", projectPath, "/how-it-works", demoPath] as const;
+type PublicPath = (typeof publicPagePaths)[number];
+// when each page's content last changed (sitemap lastmod); bump only the page you change
+export const pageUpdated: Record<PublicPath, string> = {
+  "/": "2026-11-30",
+  [projectPath]: "2026-11-30",
+  "/how-it-works": "2026-11-30",
+  [demoPath]: "2026-11-30",
+};
 export const indexNowKeyPath = "/indexnow-key.txt";
+
+// the searches Twig should come up for; pages add their own in front
+export const keywords = [
+  "Twig", "A/B testing", "A/B testing tool", "split testing", "website A/B testing", "A/B testing from chat",
+  "Shopify A/B testing", "WordPress A/B testing", "WhatsApp", "Slack", "Discord", "Flagsmith",
+  "Flagsmith experimentation", "feature flags", "experimentation", "conversion rate optimization", "AI agent",
+  "Toggle Wars", "WeMakeDevs",
+];
+
+// Twig itself, the same JSON-LD entity on every page that describes it
+export const twigApp = {
+  "@type": "WebApplication",
+  "@id": `${siteUrl}/#twig`,
+  name: siteName,
+  alternateName: "Twig A/B testing",
+  url: `${siteUrl}/`,
+  description: projectDescription,
+  applicationCategory: "BusinessApplication",
+  applicationSubCategory: "A/B testing",
+  operatingSystem: "Web browser",
+  featureList: [
+    "Ask for a website change in plain words from the web app, WhatsApp, Slack or Discord",
+    "Review before and after screenshots of the change before anything goes live",
+    "Run the A/B test with Flagsmith after you approve it",
+    "Read the results in plain language, including when it is too close to call",
+    "Roll out the winning version and remove the losing one from the code",
+    "Works with Git repositories, Shopify stores and WordPress sites",
+  ],
+  keywords: keywords.join(", "),
+  image: `${siteUrl}${projectPath}/opengraph-image`,
+  screenshot: ["workspace-home", "new-project", "connections"].map((name) => `${siteUrl}/brand/twig-${name}-preview.jpg`),
+  sameAs: [repositoryUrl, writeupUrl],
+  subjectOf: {
+    "@type": "SoftwareSourceCode",
+    name: "Twig source code",
+    codeRepository: repositoryUrl,
+    url: repositoryUrl,
+    programmingLanguage: ["TypeScript", "Python"],
+  },
+};
 
 const defaultPublicImage = {
   url: `${projectPath}/opengraph-image`,
@@ -21,14 +69,16 @@ const defaultPublicImage = {
 };
 
 export function publicMetadata(
-  path: (typeof publicPagePaths)[number],
+  path: PublicPath,
   title: string,
   description: string,
   image = defaultPublicImage,
+  pageKeywords: string[] = [],
 ): Metadata {
   return {
     title,
     description,
+    keywords: [...pageKeywords, ...keywords],
     alternates: { canonical: path },
     robots: { index: true, follow: true, "max-image-preview": "large" },
     openGraph: { title, description, url: path, siteName, type: "website", images: [image] },
