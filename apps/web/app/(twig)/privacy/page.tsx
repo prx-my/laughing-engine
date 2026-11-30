@@ -13,7 +13,7 @@ export default function PrivacyPage() {
         <li>Your WhatsApp number if you link it, so the bot knows it&apos;s you.</li>
         <li>Your chats with the agent and the screenshots it takes of your site.</li>
         <li>
-          Visit statistics: which pages are opened, which buttons and links are clicked, how fast pages load,
+          Visit statistics: which pages are opened, which buttons and links are clicked and where on the page, how fast pages load,
           and the browser, device, country and referring site. They are counted without cookies and without
           your name or email, and stay on our own server.
         </li>

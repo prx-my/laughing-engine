@@ -50,9 +50,12 @@ const nextConfig: NextConfig = {
     return [
       { source: "/auth/:path*", destination: `${API}/auth/:path*` },
       { source: "/api/:path*", destination: `${API}/api/:path*` },
-      // only the tracker and its collect endpoint; the dashboard is at stats.vertexfold.com
+      // only the trackers and their endpoints; the dashboard is at stats.vertexfold.com
       { source: "/_t/s.js", destination: `${UMAMI}/script.js` },
       { source: "/_t/api/send", destination: `${UMAMI}/api/send` },
+      { source: "/_t/r.js", destination: `${UMAMI}/recorder.js` },
+      { source: "/_t/api/record", destination: `${UMAMI}/api/record` },
+      { source: "/_t/api/websites/:id/recorder", destination: `${UMAMI}/api/websites/:id/recorder` },
       // Flagsmith's own dashboard, read-only for shared links: its pages and files (the API serves them)
       ...[...dashboardRoutes, "/static/:path*", "/config/:path*", "/version", "/_backend_version"]
         .map((source) => ({ source, destination: `${API}${source}` })),
