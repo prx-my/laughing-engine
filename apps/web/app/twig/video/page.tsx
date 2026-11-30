@@ -1,19 +1,53 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import JsonLd from "@/components/json-ld";
+import { demo } from "@/lib/demo";
+import { demoPath, projectPath, publicMetadata, writeupUrl } from "@/lib/seo";
 import DemoVideo from "../demo-video";
 import "../page.css";
 
-export const metadata: Metadata = {
-  title: "Twig | Project demo",
-};
+export const metadata = publicMetadata(demoPath, "Twig demo | A/B testing from chat with Flagsmith", demo.description);
+
+const chapters = [
+  { time: "0:00", seconds: 0, title: "Test a website by sending a message" },
+  { time: "0:14", seconds: 14, title: "Ask from web chat, WhatsApp, Slack, or Discord" },
+  { time: "0:29", seconds: 29, title: "Turn a request into a change you can preview" },
+  { time: "0:50", seconds: 50, title: "Approve the preview and split traffic with Flagsmith" },
+  { time: "1:06", seconds: 66, title: "Review the experiment and decide whether to wait" },
+  { time: "1:17", seconds: 77, title: "Approve the rollout for everyone" },
+];
 
 export default function TwigVideo() {
   return (
-    <main className="brief-videoPage">
-      <nav aria-label="Video navigation">
-        <Link href="/twig#demo">← Back to Twig</Link>
-      </nav>
-      <DemoVideo />
+    <main className="brief-watch">
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "@id": `${demo.url}#video`,
+        name: demo.name,
+        description: demo.description,
+        thumbnailUrl: demo.thumbnailUrl,
+        uploadDate: demo.uploadDate,
+        duration: demo.duration,
+        embedUrl: demo.embedUrl,
+        mainEntityOfPage: demo.url,
+        sameAs: demo.youtubeUrl,
+      }} />
+      <div className="brief-videoPage">
+        <nav aria-label="Video navigation">
+          <Link href={`${projectPath}#demo`}>← Back to Twig</Link>
+        </nav>
+        <DemoVideo />
+      </div>
+      <section className="brief-videoSummary" aria-labelledby="video-title">
+        <h1 id="video-title">Twig demo: A/B testing from chat</h1>
+        <p>{demo.description} The hackathon signup test used simulated visitors.</p>
+        <ol aria-label="Video chapters">
+          {chapters.map(({ time, seconds, title }) => (
+            <li key={seconds}><a href={`${demo.youtubeUrl}&t=${seconds}s`}>{time} {title}</a></li>
+          ))}
+        </ol>
+        <p><a href={demo.youtubeUrl}>Watch on YouTube</a> · <a href={writeupUrl}>Read the technical write-up on DEV</a></p>
+      </section>
     </main>
   );
 }

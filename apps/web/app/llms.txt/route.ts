@@ -1,6 +1,6 @@
 import {
-  flagsmithDocsUrl, hackathonName, hackathonUrl, projectDescription,
-  projectPath, repositoryUrl, siteUrl,
+  demoPath, flagsmithDocsUrl, hackathonName, hackathonUrl, projectDescription,
+  projectPath, repositoryUrl, siteUrl, writeupUrl,
 } from "@/lib/seo";
 
 export function GET() {
@@ -14,8 +14,10 @@ Twig was built for ${hackathonName}, hosted by WeMakeDevs with Flagsmith. Twig p
 ## Project
 
 - [Twig at Toggle Wars](${siteUrl}${projectPath}): Project overview, hackathon demo, and team.
+- [Twig demo video](${siteUrl}${demoPath}): Video and timestamped walkthrough.
 - [How Twig works](${siteUrl}/how-it-works): From a chat request to a rollout decision.
 - [Source repository](${repositoryUrl}): Code and implementation notes.
+- [Technical write-up on DEV](${writeupUrl}): The simulated signup-form experiment and how Twig reports uncertainty.
 
 ## References
 

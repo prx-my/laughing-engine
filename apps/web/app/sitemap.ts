@@ -1,6 +1,18 @@
 import type { MetadataRoute } from "next";
-import { publicPagePaths, siteUrl } from "@/lib/seo";
+import { demo } from "@/lib/demo";
+import { demoPath, publicPagePaths, siteUrl } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return publicPagePaths.map((path) => ({ url: `${siteUrl}${path}` }));
+  return publicPagePaths.map((path) => ({
+    url: `${siteUrl}${path}`,
+    ...(path === demoPath && {
+      videos: [{
+        title: demo.name,
+        description: demo.description,
+        thumbnail_loc: demo.thumbnailUrl,
+        player_loc: demo.embedUrl,
+        publication_date: demo.uploadDate,
+      }],
+    }),
+  }));
 }

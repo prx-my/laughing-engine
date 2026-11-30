@@ -77,6 +77,9 @@
 .brief-videoPage a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .brief-videoPage a:hover { text-decoration: underline; }
 .brief-videoPage a:focus-visible { outline-color: currentColor; }
+.brief-watch { background: #0d0d0d; color: #f4f4f4; color-scheme: dark; }
+.brief-videoSummary { width: min(640px, calc(100% - 40px)); margin-inline: auto; padding-block: 28px 48px; }
+.brief-videoSummary :focus-visible { outline-color: currentColor; }
 .brief-team, .brief-research { display: flex; flex-direction: column; align-self: stretch; border-top: 1px solid var(--brief-line); padding-top: 20px; }
 .brief-page .brief-people { list-style: none; margin-top: 8px; }
 .brief-people > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--brief-line); }

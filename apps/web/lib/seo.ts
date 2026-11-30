@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 export const siteUrl = "https://twig.vertexfold.com";
 export const siteName = "Twig";
 export const projectPath = "/twig";
+export const demoPath = `${projectPath}/video` as const;
 export const repositoryUrl = "https://github.com/prx-my/laughing-engine";
+export const writeupUrl = "https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2";
 export const hackathonName = "Toggle Wars: The Flagsmith Experimentation Hackathon";
 export const hackathonUrl = "https://www.wemakedevs.org/hackathons/flagsmith";
 export const flagsmithDocsUrl = "https://docs.flagsmith.com/experimentation";
 export const projectDescription = "Flagsmith runs the experiments. Twig connects it to the messaging apps and website platforms businesses already use, so anyone can start an A/B test with a message.";
-export const publicPagePaths = ["/", projectPath, "/how-it-works"] as const;
+export const publicPagePaths = ["/", projectPath, "/how-it-works", demoPath] as const;
 export const indexNowKeyPath = "/indexnow-key.txt";
 
 const defaultPublicImage = {

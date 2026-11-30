@@ -6,10 +6,10 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 
 - [x] Give each marketing page a distinct purpose. The homepage describes Twig, `/twig` documents the Toggle Wars project, and `/how-it-works` explains the experiment workflow.
 - [x] Set indexability, self-referencing canonical URLs, distinct titles and descriptions, and social cards on all three marketing pages.
-- [x] List only the three marketing pages in the sitemap. The homepage links to the workflow page, and the repository README links to the project page.
+- [x] List the three marketing pages and the dedicated demo watch page in the sitemap. The homepage links to the workflow page, and the repository README links to the project page.
 - [x] Serve `robots.txt` and `sitemap.xml` directly. Allow search, AI retrieval, and AI training crawlers on public pages. Exclude API and authentication endpoints from crawling.
-- [x] Keep login, chat, workspace, dashboard, legal, and placeholder-video pages out of search. Apply an HTTP noindex directive to proxied Flagsmith dashboard pages.
-- [x] Verify canonical tags, anonymous HTTP responses, crawler files, and noindex on login and the demo placeholder in production.
+- [x] Keep login, chat, workspace, dashboard, and legal pages out of search. Apply an HTTP noindex directive to proxied Flagsmith dashboard pages.
+- [x] Verify canonical tags, anonymous HTTP responses, crawler files, and noindex on login in production.
 
 ## Content and entity
 
@@ -18,7 +18,8 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Add linked JSON-LD for the site, project page, and application. Associate the app with its source code and cite the official event.
 - [x] Publish a concise `llms.txt` pointing to canonical public pages and primary sources.
 - [x] Link the project page from the GitHub README.
-- [ ] Add the actual video, stable thumbnail, and verified transcript when the team provides the video. Revisit the watch page’s indexing and video markup at that point.
+- [x] Add the demo’s verified thumbnail, duration, upload timestamp, and VideoObject markup. Include the dedicated watch page in the sitemap with a video entry and add a text walkthrough from the published chapters.
+- [ ] Review and publish accessible captions or a full visual transcript with the video owner. YouTube’s automatic transcript is mostly music cues and omits the on-screen workflow.
 - [ ] Add measured outcome numbers only when a public, verifiable result can support them. Keep the simulation label with each result.
 - [ ] Revisit Wikidata if Twig can be described with credible references that meet its notability requirements.
 
@@ -28,7 +29,8 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Verify the public [1200 × 630 social PNG](https://twig.vertexfold.com/twig/opengraph-image) and render it in a browser.
 - [x] Google Search Console processed the sitemap and reported three discovered pages on November 29, 2026. Google queued `/twig` for priority crawling after the indexing request.
 - [x] Submit the three public URLs to IndexNow. HTTP 202 means the submission was accepted and key verification is pending.
-- [x] Verify the Twig property with Bing’s homepage meta tag and submit the sitemap in [Bing Webmaster Tools](https://www.bing.com/webmasters/sitemaps?siteUrl=https%3A%2F%2Ftwig.vertexfold.com). Bing showed **Submitted / Processing** on November 29, 2026.
+- [x] Verify Twig’s property and submit the sitemap to [Bing Webmaster Tools](https://www.bing.com/webmasters/sitemaps?siteUrl=https%3A%2F%2Ftwig.vertexfold.com). On November 30, Bing marked the sitemap **Success** with three URLs discovered and separately accepted a direct request to index `/twig`.
+- [ ] Confirm the demo watch page has been crawled and the video indexed in Search Console.
 - [x] Brave Search accepted the public `/twig` recrawl request on November 29, 2026.
 
 ## Verify and measure
@@ -36,7 +38,7 @@ Keep this checklist tied to what can be verified. An accepted submission means t
 - [x] Check production indexing metadata, canonical URLs, social metadata, JSON-LD syntax, and public discovery endpoints.
 - [x] Record the [November 29 mobile PageSpeed baseline](https://pagespeed.web.dev/analysis/https-twig-vertexfold-com-twig/bv3mfmllb89jljptz0l61p?form_factor=mobile). Performance 90, accessibility 100, best practices 96, SEO 100, lab LCP 0.92 s, and lab CLS 0.09. Field data was unavailable.
 - [ ] Recheck mobile performance in lab and field data after adding the demo video.
-- [ ] Check Search Console URL Inspection for crawl date, indexing status, and Google-selected canonical. Check Bing URL Inspection if available.
+- [x] Check Search Console and Bing URL Inspection. On November 30, Google returned `/twig` for **Twig Flagsmith** even though URL Inspection still showed it as unknown. Bing had yet to discover the URL before accepting the direct indexing request.
 - [ ] Track impressions and clicks for `Twig`, `Twig Flagsmith`, `Twig Toggle Wars`, `Flagsmith WeMakeDevs hackathon project`, and chat-based A/B testing terms. Track the site URL that actually appears for each query.
 - [ ] Look for independent project mentions and links, starting with the organizer’s results or showcase if published. The initial bare `Twig` search surfaced unrelated results including the Symfony template engine.
 - [ ] Sample AI citations for `What is Twig A/B testing?` and `Which projects were built at the WeMakeDevs Flagsmith hackathon?` Record cited URLs and factual accuracy.
