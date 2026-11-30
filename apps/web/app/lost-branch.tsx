@@ -14,7 +14,7 @@ export default function LostBranch({ eyebrow, title, lost, children }: {
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  lost ??= pathname || "this page";
+  lost ??= readable(pathname) || "this page";
 
   return (
     <main className="lost-branch" aria-labelledby="lost-branch-title">
@@ -61,4 +61,13 @@ function Leaf({ angle }: { angle: number }) {
       <path d="M2 0 L23 0" stroke="#7a5230" strokeWidth="0.9" strokeLinecap="round" opacity="0.55" />
     </g>
   );
+}
+
+// "/caf%C3%A9" reads as "/café"; a malformed escape stays as typed
+function readable(path: string) {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
 }
