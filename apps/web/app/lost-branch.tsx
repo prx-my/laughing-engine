@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import TwigTitle from "./twig-title";
 import "./lost-branch.css";
 
@@ -13,8 +12,10 @@ export default function LostBranch({ eyebrow, title, lost, children }: {
   lost?: string;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
-  lost ??= readable(pathname) || "this page";
+  // The 404 is prerendered once (as /_not-found), so the URL asked for is only known in the browser;
+  // the server snapshot keeps hydration matching, then the real path fills in before the label fades up.
+  const here = useSyncExternalStore(subscribe, () => readable(location.pathname), () => "");
+  lost ??= here || "this page";
 
   return (
     <main className="lost-branch" aria-labelledby="lost-branch-title">
@@ -62,6 +63,8 @@ function Leaf({ angle }: { angle: number }) {
     </g>
   );
 }
+
+const subscribe = () => () => {};
 
 // "/caf%C3%A9" reads as "/café"; a malformed escape stays as typed
 function readable(path: string) {
