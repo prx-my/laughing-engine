@@ -31,11 +31,25 @@ const nextConfig: NextConfig = {
   // In dev, chunk names stay the same when their content changes. Cloudflare (the shared
   // tunnel) turns `no-cache` into a 4-hour browser cache, so teammates kept old CSS.
   // `no-store` is passed through as is. Production chunks are content-hashed, so leave them.
+  poweredByHeader: false,
   async headers() {
-    const headers = dashboardRoutes.map((source) => ({
-      source,
-      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-    }));
+    const security = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      // SAMEORIGIN, not DENY: the activity card frames Flagsmith's dashboard from this same origin
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ];
+    if (process.env.NODE_ENV === "production") {
+      security.push({ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" });
+    }
+    const headers = [
+      { source: "/:path*", headers: security },
+      ...dashboardRoutes.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
+    ];
     if (process.env.NODE_ENV !== "production") {
       headers.push({ source: "/_next/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] });
     }
