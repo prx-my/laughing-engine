@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import JsonLd from "@/components/json-ld";
 import {
-  flagsmithDocsUrl, hackathonName, hackathonUrl as eventUrl, projectDescription,
+  flagsmithDocsUrl, hackathonUrl as eventUrl, projectDescription,
   projectPath, publicMetadata, repositoryUrl as sourceUrl, siteName, siteUrl,
 } from "@/lib/seo";
 import DemoVideo from "./demo-video";
@@ -64,7 +64,6 @@ export default function TwigBrief() {
             name: title,
             isPartOf: { "@id": `${siteUrl}/#website` },
             mainEntity: { "@id": `${siteUrl}/#twig` },
-            mentions: { "@type": "Event", name: hackathonName, url: eventUrl, startDate: "2026-11-26", endDate: "2026-11-29" },
           },
           {
             "@type": "WebApplication",
