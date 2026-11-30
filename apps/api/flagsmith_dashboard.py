@@ -28,7 +28,7 @@ DIR = next((d for d in (Path(os.environ.get("FLAGSMITH_DASHBOARD_DIR", "/app/fla
 # what the dashboard may not read, even though the team's key could: secrets and people
 BLOCKED = re.compile(r"(^|/)(api-keys|master-api-keys|webhooks|invites|invite-links|users|groups|user-permissions|"
                      r"user-group-permissions|integrations|subscription|chargebee|usage-data|sso|saml|oauth|"
-                     r"github|slack|mfa|auth)(/|$)")
+                     r"github|slack|mfa|auth)(/|\.|$)")  # "." too: a format suffix like api-keys.json
 VIEWER = {"id": 0, "uuid": "00000000-0000-0000-0000-000000000000", "email": "viewer@twig", "first_name": "Twig",
           "last_name": "viewer", "is_superuser": False, "is_staff": False, "date_joined": None,
           "auth_type": "EMAIL", "is_active": True, "sign_up_type": None, "onboarding": None}
@@ -107,8 +107,9 @@ def build_router(api_key: str, http: httpx.AsyncClient | None = None) -> APIRout
         if not api_key:
             return JSONResponse({"detail": "Flagsmith isn't set up on this server"}, status_code=503)
         clean = path.strip("/")
-        if "%" in clean or ".." in clean:
-            # still encoded after our decode: Flagsmith decodes again, so "api%252Dkeys" would slip past BLOCKED
+        if re.search(r"[%?#;]", clean) or ".." in clean:
+            # still encoded after our decode: Flagsmith decodes again, so "api%252Dkeys" would slip past BLOCKED;
+            # "?" and "#" would cut the path short on the way out, ";" and ".." change what Django routes
             return JSONResponse({"detail": "Not found."}, status_code=404)
         if clean in FAKE and request.method in ("GET", "POST"):  # questions about "the person" a key can't answer
             return JSONResponse(FAKE[clean])

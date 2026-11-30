@@ -55,7 +55,8 @@ def test_secrets_stay_hidden_when_the_path_is_encoded_twice():
     c, seen = client()
     # paths as sent on the wire: uvicorn decodes once ("api%2Dkeys"), and Flagsmith would decode again
     for path in ("environments/k/api%252Dkeys/", "organisations/1/u%2573ers/", "organisations/1/usage%252Ddata/",
-                 "projects/1/..%252F..%252Fusers/"):
+                 "projects/1/..%252F..%252Fusers/", "projects/1/%2E%2E/users/",  # ".." alone, with no "%" left
+                 "environments/k/api-keys%3F/", "environments/k/api-keys%23", "environments/k/api-keys%3Bx/"):
         # TestClient decodes twice (httpx, then Starlette), so add the layer it takes off
         assert c.get(f"/api/v1/{path.replace('%', '%25')}").status_code == 404
     assert not seen
@@ -64,3 +65,9 @@ def test_secrets_stay_hidden_when_the_path_is_encoded_twice():
 def test_a_chat_links_to_its_experiment():
     assert flagsmith_dashboard.experiment_url(5, "key", 7) == "/project/5/environment/key/experiments/7"
     assert flagsmith_dashboard.experiment_url(5, "key", None) == "/project/5/environment/key/experiments"
+
+
+def test_a_format_suffix_does_not_reach_a_secret():
+    c, seen = client()
+    assert c.get("/api/v1/environments/k/api-keys.json").json() == []
+    assert not seen

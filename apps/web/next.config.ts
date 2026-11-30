@@ -28,10 +28,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // gzip holds back the chat's event stream until it closes, so live progress never shows.
   compress: false,
+  poweredByHeader: false,
   // In dev, chunk names stay the same when their content changes. Cloudflare (the shared
   // tunnel) turns `no-cache` into a 4-hour browser cache, so teammates kept old CSS.
   // `no-store` is passed through as is. Production chunks are content-hashed, so leave them.
-  poweredByHeader: false,
   async headers() {
     const security = [
       { key: "X-Content-Type-Options", value: "nosniff" },
