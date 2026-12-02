@@ -2,9 +2,9 @@ import Script from "next/script";
 import ClickStats from "./click-stats";
 import HeatmapLoader from "./heatmap-loader";
 
-// Visit stats: Umami, self-hosted next to the app (deploy/compose.yaml). Dashboard at
-// https://stats.vertexfold.com. The trackers and their events go through this site (/_t/*,
-// next.config.ts). They count page views, every click (click-stats.tsx), page speed
+// Visit stats: the shared, self-hosted Umami at https://stats.prxmy.in (docs/stats.md). The
+// trackers and their events go through this site (/_t/*, answered by a Cloudflare Worker; the
+// next.config.ts rewrites are a fallback). They count page views, every click (click-stats.tsx), page speed
 // (Core Web Vitals), JavaScript errors and where on the page people click (heatmaps,
 // heatmap-loader.tsx; switched on in Umami's website settings, replays off). No cookies.
 const WEBSITE_ID = "190f876e-5809-4ef1-b90e-71cb90e0cc80";

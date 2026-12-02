@@ -44,7 +44,7 @@ It's the real data: your projects and chats on the live server. Connect GitHub, 
 
 Push to `main`. CI runs the API tests and the web build, then deploys to the VPS (`deploy/deploy.sh`: pull, rebuild the container, wait until `/health` answers). By hand on the VPS: `deploy/deploy.sh`. Agent commands against the app's opencode: `deploy/opencode.sh`.
 
-The VPS's `.env` must have every key in `.env.example` that its features need — including `FLAGSMITH_PROJECT_ID` (tests are off without it) and, for Connect Vercel, `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG`. Visit stats need `UMAMI_DB_PASSWORD` and `UMAMI_APP_SECRET` (compose won't start without them; [stats.md](stats.md)).
+The VPS's `.env` must have every key in `.env.example` that its features need — including `FLAGSMITH_PROJECT_ID` (tests are off without it) and, for Connect Vercel, `VERCEL_CLIENT_ID` / `VERCEL_CLIENT_SECRET` / `VERCEL_INTEGRATION_SLUG`. Visit stats need no keys (the shared Umami at stats.prxmy.in; [stats.md](stats.md)).
 
 ## Gotchas
 

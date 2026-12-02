@@ -1,6 +1,8 @@
 # Resume here
 
-Last updated **2026-11-30**. Read this first, then [plan.md](plan.md).
+Last updated **2026-12-02**. Read this first, then [plan.md](plan.md).
+
+**2026-12-02: visit stats moved.** Twig now reports to the shared Umami at https://stats.prxmy.in (same `admin` login, history kept); stats.vertexfold.com redirects there, and the `umami` / `umami-db` services are gone from `deploy/compose.yaml`. Details: [stats.md](stats.md).
 
 **2026-11-30: visit stats.** Umami 3.5.0 runs next to the app (`deploy/compose.yaml`); dashboard at https://stats.vertexfold.com (user `admin`, password `UMAMI_ADMIN_PASSWORD` in the VPS `.env`). The site counts page views, every click, page speed and JavaScript errors through `/_t/*`. Details: [stats.md](stats.md).
 

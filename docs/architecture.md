@@ -12,8 +12,8 @@ internet ─▶ Cloudflare ─▶ cloudflared (container) ─▶ app container o
 
 - **Live:** https://twig.vertexfold.com. One container (`deploy/Dockerfile`, `deploy/start.sh`) plus cloudflared (`deploy/compose.yaml`); no host ports are opened.
 - **Cloudflare (zone `vertexfold.com`, set in the dashboard, not in code):** HTTPS forced, TLS 1.2 minimum, SSL Full (strict), browser cache "respect existing headers". One rate-limit rule: more than 100 requests in 10 s from one IP to `/api/*` or `/auth/*` is blocked for 10 s; `/api/webhooks/*` and `/api/shopify/webhooks` are left out so Meta, Slack, Discord and Shopify never hit it. Security headers (HSTS, nosniff, frame and referrer policy) come from `apps/web/next.config.ts`, so they're on what Next serves; `/api/*` and `/auth/*` answers come straight from FastAPI without them (HSTS still covers the whole host).
-- **Visit stats:** Umami (`umami` + `umami-db` in the same compose file), dashboard at https://stats.vertexfold.com; the site sends page views and clicks through `/_t/*`. See [stats.md](stats.md).
-- **Volumes:** `data` (SQLite, screenshots, dev-server logs), `workspaces` (clones and chat folders), `opencode` (the agent's login and sessions), `umami-db` (visit stats). The repo-root `.env` is mounted read-only.
+- **Visit stats:** the shared Umami at https://stats.prxmy.in, outside this repo (since 2026-12-02); the site sends page views and clicks through `/_t/*`, which a Cloudflare Worker passes on. See [stats.md](stats.md).
+- **Volumes:** `data` (SQLite, screenshots, dev-server logs), `workspaces` (clones and chat folders), `opencode` (the agent's login and sessions). The repo-root `.env` is mounted read-only.
 - **Deploys:** every push to `main` → CI (API tests, web build) → `deploy/deploy.sh` on the VPS over SSH (pull, rebuild, wait for `/health`).
 - Nobody installs anything to use the app; everyone shares the one opencode and its model key.
 

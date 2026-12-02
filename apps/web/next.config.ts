@@ -10,9 +10,11 @@ try {
 // The browser only ever talks to Next. Auth and API calls are forwarded to
 // FastAPI so the session cookie stays on one origin.
 const API = process.env.API_URL ?? "http://127.0.0.1:8000";
-// Visit stats (Umami, deploy/compose.yaml). Its tracker and events go through this site, so ad
-// blockers leave them alone and Umami sees the visitor's Cloudflare headers (IP, country).
-const UMAMI = process.env.UMAMI_URL ?? "http://umami:3000";
+// Visit stats (the shared Umami at stats.prxmy.in, docs/stats.md). On twig.vertexfold.com a
+// Cloudflare Worker answers /_t/* before it reaches this app and passes the visitor's IP on.
+// The rewrites below are only a fallback for when that Worker is gone: stats still arrive, but
+// every visitor then shows the VPS's location.
+const UMAMI = process.env.UMAMI_URL ?? "https://stats.prxmy.in";
 const dashboardRoutes = ["/project/:path*", "/organisation/:path*"];
 
 // The shared tunnel address(es) from PUBLIC_URL, so the dev server serves its assets there too.
@@ -64,7 +66,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/auth/:path*", destination: `${API}/auth/:path*` },
       { source: "/api/:path*", destination: `${API}/api/:path*` },
-      // only the trackers and their endpoints; the dashboard is at stats.vertexfold.com
+      // only the trackers and their endpoints; the dashboard is at stats.prxmy.in
       { source: "/_t/s.js", destination: `${UMAMI}/script.js` },
       { source: "/_t/api/send", destination: `${UMAMI}/api/send` },
       { source: "/_t/r.js", destination: `${UMAMI}/recorder.js` },

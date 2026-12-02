@@ -22,40 +22,10 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}              # only this one value, not the whole .env
     depends_on: [app]
 
-  # Visit stats (Umami). Dashboard: stats.vertexfold.com (a tunnel route to umami:3000).
-  # The site loads the tracker and sends events through Next (/_t/*), so ad blockers and the
-  # visitor's Cloudflare headers (IP, country) work as on a first-party request.
-  umami:
-    image: ghcr.io/umami-software/umami:3.5.0
-    restart: unless-stopped
-    init: true
-    environment:
-      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}@umami-db:5432/umami
-      APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in .env}
-      DISABLE_TELEMETRY: "1"
-      # Cloudflare sends only the country; Umami's bundled GeoLite2 City database also gives
-      # region and city from the visitor's IP (cf-connecting-ip, passed through by Next).
-      SKIP_LOCATION_HEADERS: "1"
-    depends_on:
-      umami-db: { condition: service_healthy }
-
-  umami-db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: umami
-      POSTGRES_USER: umami
-      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}
-    volumes:
-      - umami-db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+  # Visit stats are not in this file: since 2026-12-02 Twig reports to the shared Umami at
+  # stats.prxmy.in, which runs outside this repo (docs/stats.md).
 
 volumes:
   data:
   workspaces:
   opencode:
-  umami-db:
