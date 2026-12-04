@@ -388,6 +388,9 @@ class ExperimentTools:
 
     # ------------------------------------------------------------ tools
 
+    def _others(self, chat: dict, project: dict) -> list[dict]:
+        return [{"test": o["title"] or o["flag"], "flag": o["flag"]} for o in self.db.running_experiments(project["slug"], chat["id"])]
+
     async def setup_experiment(self, chat_id: str, args: dict) -> dict:
         chat, project = self._chat(chat_id)
         fs = self._need()
@@ -419,7 +422,12 @@ class ExperimentTools:
                                 event=goal["event"], metric_id=goal["metric_id"], metrics=metrics, status="ready",
                                 experiment_id=None)  # a new setup starts a new experiment, never an old one
         self._note(chat_id, "Test ready. Visitors see nothing new until it starts")
+        others = self._others(chat, project)
         return {
+            **({"already_running": others, "before_you_build": (
+                "Other tests are running on this site right now (listed in already_running). Two tests on the same part of a "
+                "page spoil each other's numbers. If this change touches what one of them changes, say so in one sentence, "
+                "name that test, and ask whether they want to finish it first (in its own chat) or run both anyway.")} if others else {}),
             "kind": "experiment", "state": "ready", "flag": flag, "variant": variant, "event": goal["event"],
             "metrics": [{"label": m["label"], "role": m["role"]} for m in metrics],
             "environment_key": env["environment_key"],
@@ -444,6 +452,12 @@ class ExperimentTools:
             raise ValueError("call setup_experiment first")
         metrics = self.metrics_of(exp)
         labels = [{"label": m["label"], "role": m["role"]} for m in metrics]
+        others = self._others(chat, project)
+        if others and exp["status"] != "running" and not args.get("also_running_ok"):
+            names = "; ".join(f"\u201c{o['test']}\u201d" for o in others)
+            return {"error": f"Another test is already running on this site: {names}. If it changes the same thing, its numbers "
+                             "and this test's would mix. Finish it first in its own chat, or say to run both anyway.",
+                    "plain": True, "already_running": others}
         if exp["status"] == "running":
             return {"kind": "experiment", "state": "running", "flag": exp["flag"], "variant": exp["variant_key"], "event": exp["event"], "metrics": labels}
         env = await self.environment(project, chat)
@@ -739,7 +753,10 @@ class ExperimentTools:
               self._logged(self.setup_experiment, "Couldn't finish setting up the test in Flagsmith")),
             T("start_experiment",
               "Start the test: half of visitors get the new version, and Flagsmith starts counting. Only after the person approves.",
-              {"type": "object", "properties": {"hypothesis": {"type": "string", "description": "One plain sentence: what should improve and why."}}},
+              {"type": "object", "properties": {
+                  "hypothesis": {"type": "string", "description": "One plain sentence: what should improve and why."},
+                  "also_running_ok": {"type": "boolean", "description":
+                                      "Only true after the person said to run this test alongside the ones already running on the site."}}},
               self._logged(self.start_experiment, "Couldn't start the test in Flagsmith")),
             T("simulate_visitors",
               "Send simulated visitors through the running test (this demo has no real traffic), in rounds a few minutes apart "

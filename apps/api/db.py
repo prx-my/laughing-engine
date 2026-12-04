@@ -350,6 +350,13 @@ class DB:
             conn.execute("insert or replace into flagsmith_envs (project, environment_id, environment_key) values (?, ?, ?)",
                          (project, environment_id, environment_key))
 
+    def running_experiments(self, project: str, but_not: str = "") -> list[dict]:
+        """Tests running right now on this project's site, from any of its chats except `but_not`."""
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(
+                "select experiments.chat_id, experiments.flag, chats.title from experiments join chats on chats.id = experiments.chat_id "
+                "where chats.project = ? and experiments.status = 'running' and experiments.chat_id != ?", (project, but_not))]
+
     def experiment(self, chat_id: str) -> dict | None:
         with self.connect() as conn:
             row = conn.execute("select * from experiments where chat_id = ?", (chat_id,)).fetchone()
