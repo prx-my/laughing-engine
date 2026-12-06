@@ -4,6 +4,8 @@
 
 **Run website A/B tests from chat.** Ask for a change in plain words, approve the preview, and Twig tests it on half your visitors with [Flagsmith](https://www.flagsmith.com) and tells you which version wins.
 
+[![Open in WhatsApp](https://img.shields.io/badge/Open_in_WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/918178465273) [![Add to Slack](https://img.shields.io/badge/Add_to_Slack-4A154B?style=for-the-badge&logo=slack&logoColor=white)](https://twig.vertexfold.com/auth/slack) [![Add to Discord](https://img.shields.io/badge/Add_to_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://twig.vertexfold.com/auth/discord)
+
 **[Watch the demo video](https://youtu.be/EAdA-rVB0zY)** · **[Open Twig](https://twig.vertexfold.com/)** · **[Read the write-up on dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
 
 **TL;DR:** You type "my signup form asks for too much, make it shorter." Twig edits your site on a separate branch, sends you before and after screenshots, asks what the test should count, and waits for your approval. Then it sets up a real Flagsmith experiment, reports the results in plain language, and when you say "ship it", removes the losing version from your code. It works from the web app, WhatsApp, Slack and Discord. Four of us built it in 72 hours for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith).
