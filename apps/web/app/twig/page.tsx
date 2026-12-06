@@ -5,8 +5,11 @@ import {
   flagsmithDocsUrl, hackathonUrl as eventUrl, projectDescription,
   projectPath, publicMetadata, repositoryUrl as sourceUrl, siteUrl, twigApp,
 } from "@/lib/seo";
-import DemoVideo from "./demo-video";
+import DemoPreview from "./demo-preview";
 import "./page.css";
+import "./bento.css";
+import LaunchPost from "./launch-post";
+import { xPostUrl } from "@/lib/evaluation";
 
 const appUrl = `${siteUrl}/`;
 const projectUrl = `${siteUrl}${projectPath}`;
@@ -95,6 +98,7 @@ export default function TwigBrief() {
         </a>
         <nav aria-label="Project navigation" className="brief-navigation">
           <a href="#overview">Overview</a>
+          <a href="#launch">Launch</a>
           <a href="#demo">Demo</a>
           <a href="#hackathon">Hackathon</a>
           <a href="#team">Team</a>
@@ -105,18 +109,14 @@ export default function TwigBrief() {
 
       <main id="main" className="brief-width">
         <div className="brief-opening">
-          <section id="overview" className="brief-summary" aria-labelledby="project-title">
-            <h1 id="project-title">Run website A/B tests from chat.</h1>
-            <p className="brief-description">{projectDescription}</p>
-            <p className="brief-principles"><strong>Test changes to your site or store from Twig, WhatsApp, Slack or Discord.</strong></p>
 
-            <blockquote className="brief-example">“Try a shorter signup form and see if more people sign up.”</blockquote>
-            <p className="brief-workflow">Twig turns the request into a preview. After approval, Flagsmith splits traffic and measures the results. The team can check performance and decide what goes live from the same chat.</p>
-            <div className="brief-projectLinks">
-              <a href={sourceUrl} {...external} className="brief-primary">GitHub repository</a>
-              <a href={appUrl} {...external} className="brief-primary">Open Twig</a>
-              <a href={eventUrl} {...external} className="brief-local">View hackathon</a>
+          <section id="launch" className="brief-launch" aria-labelledby="launch-title">
+            <div className="brief-sectionHeading">
+              <h2 id="launch-title">Launch post</h2>
+              <a href={xPostUrl} {...external} className="brief-fullScreen">Open on X</a>
             </div>
+            <LaunchPost url={xPostUrl} />
+            <p className="brief-launchNote">Live from X: likes, reposts and replies update on every visit.</p>
           </section>
 
           <section id="demo" className="brief-demo" aria-labelledby="demo-title">
@@ -124,7 +124,14 @@ export default function TwigBrief() {
               <h2 id="demo-title">Project demo</h2>
               <Link href="/twig/video" className="brief-fullScreen">Full screen</Link>
             </div>
-            <div className="brief-video"><DemoVideo /></div>
+            <DemoPreview />
+          </section>
+
+          <section className="brief-channels" aria-labelledby="channels-title">
+            <div className="brief-sectionHeading">
+              <h2 id="channels-title">Works with</h2>
+              <Link href="/connect" className="brief-fullScreen">Connect yours</Link>
+            </div>
             <dl className="brief-integrations">
               {integrations.map(({ label, brands }) => (
                 <div key={label}>
@@ -140,9 +147,20 @@ export default function TwigBrief() {
                 </div>
               ))}
             </dl>
-            <p className="brief-example">
-              In the demo, Flagsmith split 401 visitors from Twig&rsquo;s visitor simulator: the current 6-field form got 15 signups from 183 visitors (8.2%), the 3-field form 20 from 218 (9.2%), +11.9% at a 63% chance to be best. Twig said &ldquo;not yet&rdquo;; the team shipped it. <Link href="/twig/video#transcript">Read the transcript</Link> · <a href="https://x.com/_prxmy/status/2127296671000485979" {...external}>See the launch post on X</a>.
-            </p>
+          </section>
+
+          <section id="overview" className="brief-summary" aria-labelledby="project-title">
+            <h1 id="project-title">Run website A/B tests from chat.</h1>
+            <p className="brief-description">{projectDescription}</p>
+            <p className="brief-principles"><strong>Test changes to your site or store from Twig, WhatsApp, Slack or Discord.</strong></p>
+
+            <blockquote className="brief-example">“Try a shorter signup form and see if more people sign up.”</blockquote>
+            <p className="brief-workflow">Twig turns the request into a preview. After approval, Flagsmith splits traffic and measures the results. The team can check performance and decide what goes live from the same chat.</p>
+            <div className="brief-projectLinks">
+              <a href={sourceUrl} {...external} className="brief-primary">GitHub repository</a>
+              <a href={appUrl} {...external} className="brief-primary">Open Twig</a>
+              <a href={eventUrl} {...external} className="brief-local">View hackathon</a>
+            </div>
           </section>
 
           <section id="hackathon" className="brief-research" aria-labelledby="hackathon-title">

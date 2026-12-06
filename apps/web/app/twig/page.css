@@ -53,6 +53,11 @@
 .brief-sectionHeading h2, .brief-team > h2 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
 .brief-page .brief-fullScreen { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--brief-secondary); text-decoration: underline; }
 .brief-video { overflow: hidden; aspect-ratio: 16 / 9; border-radius: 8px; background: #171717; }
+.brief-videoPreview { position: relative; display: grid; width: 100%; height: 100%; place-items: center; }
+.brief-videoPreview img { width: 100%; height: 100%; object-fit: cover; }
+.brief-videoPreview:focus-visible { outline: 2px solid white; outline-offset: -4px; }
+.brief-videoPlay { position: absolute; display: grid; width: 68px; height: 48px; place-items: center; border-radius: 12px; background: #e60000; }
+.brief-videoPlay::after { content: ""; border-block: 9px solid transparent; border-inline-start: 15px solid white; }
 .brief-demo { container-type: inline-size; }
 .brief-integrations {
   display: grid;
