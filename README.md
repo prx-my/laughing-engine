@@ -216,6 +216,16 @@ The Flagsmith card logs each recalculation and counts down to the next one:
 
 ![Shopify test running in Flagsmith, with a countdown to the next update](docs/images/14-shopify-flagsmith-running.jpg)
 
+### WhatsApp
+
+On WhatsApp you text Twig's number like any other contact ([open the chat](https://wa.me/918178465273)). Type the change in plain words and Twig answers straight away:
+
+![WhatsApp: "make my signup form shorter", and Twig replies "On it"](docs/images/11a-whatsapp-ask.jpg)
+
+A minute later the preview arrives in the same thread, with the same three buttons as the web app:
+
+![WhatsApp: the new version, with Looks good, publish / Change something / New change](docs/images/11b-whatsapp-preview-buttons.jpg)
+
 ### Slack and Discord
 
 Slack and Discord are two more windows onto the same chats. On Twig's Connect page, **Add to Slack** installs the bot in your workspace and links it to your Twig account. From then on you talk to Twig in a DM:
