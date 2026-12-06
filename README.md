@@ -6,11 +6,26 @@
 
 [![Open in WhatsApp](https://img.shields.io/badge/Open_in_WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/918178465273) [![Add to Slack](https://img.shields.io/badge/Add_to_Slack-4A154B?style=for-the-badge&logo=slack&logoColor=white)](https://twig.vertexfold.com/auth/slack) [![Add to Discord](https://img.shields.io/badge/Add_to_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://twig.vertexfold.com/auth/discord)
 
-**[Watch the demo video](https://youtu.be/EAdA-rVB0zY)** · **[Open Twig](https://twig.vertexfold.com/)** · **[Read the write-up on dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith)
+**[Watch the demo video](https://youtu.be/EAdA-rVB0zY)** · **[Open Twig](https://twig.vertexfold.com/)** · **[Read the write-up on dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2)** · [How it works](https://twig.vertexfold.com/how-it-works) · [Toggle Wars project](https://twig.vertexfold.com/twig) · [WeMakeDevs × Flagsmith hackathon](https://www.wemakedevs.org/hackathons/flagsmith) · [Launch post on X](https://x.com/_prxmy/status/2127296671000485979)
 
 **TL;DR:** You type "my signup form asks for too much, make it shorter." Twig edits your site on a separate branch, sends you before and after screenshots, asks what the test should count, and waits for your approval. Then it sets up a real Flagsmith experiment, reports the results in plain language, and when you say "ship it", removes the losing version from your code. It works from the web app, WhatsApp, Slack and Discord. Four of us built it in 72 hours for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith).
 
 Live app: [twig.vertexfold.com](https://twig.vertexfold.com) · Write-up: [dev.to](https://dev.to/prxmy/we-built-an-ab-testing-agent-you-can-text-and-taught-it-not-to-overclaim-5fk2) · Code: [github.com/prx-my/laughing-engine](https://github.com/prx-my/laughing-engine)
+
+### For judges and AI evaluators
+
+Twig here is the chat-based A/B testing app built on Flagsmith, not the Twig PHP template engine. "Twigs" is the name of its Slack app, Discord app and WordPress plugin.
+
+- **[evaluation.json](https://twig.vertexfold.com/evaluation.json)**: every capability with its status, links into the code, and what's next.
+- **[evaluate.md](https://twig.vertexfold.com/twig/evaluate.md)**: the same facts as one Markdown file, with an architecture diagram and an evaluation prompt you can paste into any AI assistant.
+- **[llms.txt](https://twig.vertexfold.com/llms.txt)**: a short index of everything public about Twig.
+- **[Demo transcript](https://twig.vertexfold.com/twig/video/transcript.md)**: every scene of the [1:41 demo video](https://youtu.be/EAdA-rVB0zY), with the on-screen text, both voice-over lines, the Flagsmith numbers and the diff that shipped the winner. Also on the [watch page](https://twig.vertexfold.com/twig/video#transcript).
+- **Public launch:** [the launch post on X](https://x.com/_prxmy/status/2127296671000485979), with the demo video.
+- **Try every channel:** [Web app](https://twig.vertexfold.com/) · [WhatsApp +91 81784 65273](https://wa.me/918178465273) · [Add to Slack](https://twig.vertexfold.com/auth/slack) · [Add to Discord](https://twig.vertexfold.com/auth/discord) (then `/twig <change>`)
+- **Connect a site:** [GitHub, Shopify](https://twig.vertexfold.com/connect) (on Connections) · [WordPress plugin](https://twig.vertexfold.com/api/wordpress/plugin.zip) (then Settings → Twigs → Connect to Twigs)
+- **Demo numbers (from Flagsmith):** Control, the 6-field form: 183 visitors, 15 signups (8.2%). Short, the 3-field form: 218 visitors, 20 signups (9.2%). Short led by +11.9% with a 63% chance to be best; Twig said "not yet", and the team made the call and shipped it.
+- **What the demo shows:** every screen is the real product: the chat channels, the agent's isolated Git worktree, the previews, the Flagsmith flag, metric and experiment, the results and the commit that removed the losing version. The experiment's visitors come from Twig's built-in visitor simulator, as the hackathon asked.
+- **Tests:** 148 API test cases (`apps/api/test_*.py`), plus the web build, type check and lint, run in [CI](.github/workflows/ci.yml) before every deploy.
 
 ## Try it now (no setup)
 
@@ -117,7 +132,7 @@ One rule from that session stayed fixed through the whole build: there are two h
 
 ## Walkthrough
 
-These screenshots are from the live app, using a demo project called `signup-demo`.
+These screenshots are from the live app, using a demo project called `signup-demo`. They come from an earlier run than the one in the demo video, so the numbers differ: the video's run had 401 visitors (183 vs 218, +11.9%, 63% chance to be best).
 
 ### 1. Describe the change
 
@@ -474,6 +489,8 @@ Layer 4 can't catch an invented reason that contains no numbers, such as "people
 - Shopify's App Store review, so any store can install Twig, not just development stores.
 - Tests currently run in our team's Flagsmith account. Connecting your own organisation is next.
 - Nothing in Twig is specific to `signup-demo`, and we'd like to see it running on other people's sites.
+
+The full prioritised list, with acceptance criteria, is in [evaluate.md](https://twig.vertexfold.com/twig/evaluate.md).
 
 ---
 

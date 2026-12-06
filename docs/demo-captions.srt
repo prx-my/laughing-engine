@@ -1,0 +1,114 @@
+1
+00:00:00,000 --> 00:00:04,000
+[Twig web app] What should we change?
+
+2
+00:00:04,000 --> 00:00:08,000
+[typed] make my signup form shorter.
+
+3
+00:00:08,000 --> 00:00:11,000
+Twig: On it, working on signup-demo.
+I'll send a preview here.
+
+4
+00:00:11,000 --> 00:00:14,000
+If you can send a text, you can test your website.
+
+5
+00:00:14,000 --> 00:00:17,000
+[on screen] same text. any chat.
+Slack · Discord · WhatsApp
+
+6
+00:00:17,000 --> 00:00:21,000
+Twig: I took out the full name field, so now it just asks
+for email and password. Does this look right? (earlier run)
+
+7
+00:00:21,000 --> 00:00:26,000
+[on screen] connects to your site.
+WordPress plugin · Shopify store · GitHub
+
+8
+00:00:26,000 --> 00:00:29,000
+[GitHub] le/27c6f22d → main: 1 commit, 2 files changed, +42 −3
+
+9
+00:00:29,000 --> 00:00:33,000
+[on screen] brief a developer · build the variant · set up the flag
+· split the traffic · read the results → one text.
+
+10
+00:00:33,000 --> 00:00:38,000
+[Twig] Made a change on its own branch. Your site is untouched.
+
+11
+00:00:38,000 --> 00:00:44,000
+[before → after] Full name, Work email, Password, Company, Phone, Team size
+→ Full name, Work email, Password
+
+12
+00:00:44,000 --> 00:00:50,000
+[on screen] 6 fields. 3 fields. same site.
+
+13
+00:00:50,000 --> 00:00:55,000
+[on screen] twig shows you the change, then waits.
+[click] Looks good, publish it
+
+14
+00:00:55,000 --> 00:00:58,000
+Twig: What should the test count?
+Signups · Started the form · Form errors
+
+15
+00:00:58,000 --> 00:01:01,000
+[on screen] then flagsmith splits the traffic.
+Half of your visitors now see the new version.
+
+16
+00:01:01,000 --> 00:01:05,000
+[Flagsmith] signup_demo__short_form · Control 50% · short 50%
+short +11.9% vs control · 63% chance to be best
+
+17
+00:01:05,000 --> 00:01:06,000
+[on screen] a real flag, in your own flagsmith.
+
+18
+00:01:06,000 --> 00:01:11,000
+[results] Control: 183 visitors, 15 signups, 8.2%
+short: 218 visitors, 20 signups, 9.2%
+
+19
+00:01:11,000 --> 00:01:15,000
+Twig: not yet. (401 visitors from Twig's visitor simulator)
+
+20
+00:01:15,000 --> 00:01:17,000
+[on screen] flagsmith counts. you make the call.
+
+21
+00:01:17,000 --> 00:01:24,000
+Ship the winner. short · +11.9% vs control · 63% chance to be best
+[click] Ship the winner → Winner picked
+
+22
+00:01:24,000 --> 00:01:31,000
+[commit] Shorter signup form for everyone: company and phone
+questions removed · app/signup-form.tsx · −34 +3
+
+23
+00:01:31,000 --> 00:01:34,000
+Twig: The new version now goes to every visitor. The test is finished.
+(web app, Slack, Discord, WhatsApp)
+
+24
+00:01:34,000 --> 00:01:38,000
+Text the idea. Twig tests it. You decide.
+
+25
+00:01:38,000 --> 00:01:41,000
+Text it from Slack · Discord · WhatsApp
+Plugs into GitHub · Shopify · WordPress · Flagsmith

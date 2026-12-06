@@ -10,5 +10,5 @@ export const demo = {
   embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
   thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
   uploadDate: "2026-11-29T21:40:11-08:00",
-  duration: "PT1M42S",
+  duration: "PT1M41S",
 };

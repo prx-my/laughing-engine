@@ -61,7 +61,7 @@ export function Visitors({ card }: { card: Of<"visitors"> }) {
           ? `The first ${card.sent} visitors are in. The rest of the ${card.planned} arrive over the next ${card.minutes_left} minutes, a few at a time, like real traffic.`
           : `${card.sent} visitors went through: ${card.now?.visitors ?? 0} saw the current version, ${card.new?.visitors ?? 0} saw the new one.`}
       </p>
-      {inRounds && <p className="small muted">The numbers fill in on their own, here and on Flagsmith's dashboard. You can close this and come back.</p>}
+      {inRounds && <p className="small muted">The numbers fill in on their own, here and on Flagsmith&rsquo;s dashboard. You can close this and come back.</p>}
     </div>
   );
 }

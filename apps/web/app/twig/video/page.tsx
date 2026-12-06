@@ -2,13 +2,16 @@ import Link from "next/link";
 import JsonLd from "@/components/json-ld";
 import { demo } from "@/lib/demo";
 import { demoPath, projectPath, publicMetadata, twigApp, writeupUrl } from "@/lib/seo";
+import Transcript, { transcriptText } from "@/components/transcript";
+import { transcriptMarkdown } from "@/lib/demo-transcript";
 import DemoVideo from "../demo-video";
 import "../page.css";
+import "./transcript.css";
 
 export const metadata = publicMetadata(demoPath, "Twig demo | A/B testing from chat with Flagsmith", demo.description, undefined,
   ["Twig demo", "A/B testing demo video", "Flagsmith experiment demo"]);
 
-const videoSeconds = 102; // demo.duration, PT1M42S
+const videoSeconds = 101; // demo.duration, PT1M41S
 
 const chapters = [
   { time: "0:00", seconds: 0, title: "Test a website by sending a message" },
@@ -35,6 +38,7 @@ export default function TwigVideo() {
         mainEntityOfPage: demo.url,
         sameAs: demo.youtubeUrl,
         about: { "@id": twigApp["@id"] },
+        transcript: transcriptText(transcriptMarkdown),
         // the chapters as key moments in search results
         hasPart: chapters.map(({ seconds, title }, i) => ({
           "@type": "Clip",
@@ -58,8 +62,15 @@ export default function TwigVideo() {
             <li key={seconds}><a href={`${demo.youtubeUrl}&t=${seconds}s`}>{time} {title}</a></li>
           ))}
         </ol>
-        <p><a href={demo.youtubeUrl}>Watch on YouTube</a> · <a href={writeupUrl}>Read the technical write-up on DEV</a></p>
+        <p><a href={demo.youtubeUrl}>Watch on YouTube</a> · <a href="#transcript">Read the transcript</a> · <a href="https://x.com/_prxmy/status/2127296671000485979">Launch post on X</a> · <a href={writeupUrl}>Read the technical write-up on DEV</a></p>
       </section>
+      <details className="brief-transcriptBlock" id="transcript" open>
+        <summary>Transcript</summary>
+        <p>
+          Everything on screen, scene by scene, and the two voice-over lines. Also available as <a href="/twig/video/transcript.md">Markdown</a>.
+        </p>
+        <Transcript markdown={transcriptMarkdown} />
+      </details>
     </main>
   );
 }

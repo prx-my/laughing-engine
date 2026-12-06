@@ -1,0 +1,15 @@
+/* The demo transcript on the dark watch page; matches .brief-videoSummary's width and rhythm */
+.brief-transcriptBlock { width: min(640px, calc(100% - 40px)); margin-inline: auto; padding-block: 0 64px; border-top: 1px solid #2a2a28; }
+.brief-transcriptBlock > summary { cursor: pointer; padding-block: 20px; font-size: 15px; font-weight: 500; }
+.brief-transcriptBlock > p { color: #a8a8a2; font-size: 14px; line-height: 1.6; }
+.brief-transcript { font-size: 14px; line-height: 1.65; color: #d6d6d0; }
+.brief-transcript h3 { margin: 32px 0 8px; color: #f4f4f4; font-size: 16px; font-weight: 600; scroll-margin-top: 24px; }
+.brief-transcript p, .brief-transcript ul, .brief-transcript table, .brief-transcript pre { margin-block: 8px; }
+.brief-transcript ul { padding-inline-start: 20px; }
+.brief-transcript strong { color: #f4f4f4; font-weight: 500; }
+.brief-transcript em { color: #a8a8a2; }
+.brief-transcript code, .brief-transcript pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+.brief-transcript pre { overflow-x: auto; padding: 12px 14px; border: 1px solid #2a2a28; border-radius: 4px; background: #161616; }
+.brief-transcript table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.brief-transcript th, .brief-transcript td { padding: 6px 14px 6px 0; border-bottom: 1px solid #2a2a28; text-align: start; }
+.brief-transcript a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }

@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/seo";
 
-const rules = { allow: "/", disallow: ["/api/", "/auth/"] };
+// the WordPress plugin download is public, so AI tools can fetch it like any other link
+const rules = { allow: ["/", "/api/wordpress/plugin.zip"], disallow: ["/api/", "/auth/"] };
 
 export default function robots(): MetadataRoute.Robots {
   return {

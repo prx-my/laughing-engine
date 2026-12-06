@@ -27,6 +27,16 @@ const integrations = [
   { label: "Chat", brands: ["WhatsApp", "Slack", "Discord"] },
 ];
 
+// where to try each one
+const tryLinks: Record<string, string> = {
+  Shopify: "/connect",
+  WordPress: "/api/wordpress/plugin.zip",
+  Git: "/connect",
+  WhatsApp: "https://wa.me/918178465273",
+  Slack: "/auth/slack",
+  Discord: "/auth/discord",
+};
+
 const people = [
   { name: "Prakhar", icon: "prakhar.svg", portfolio: "https://prxmy.in", resume: "https://www.prxmy.in/resume.pdf", github: "prx-my", linkedin: "prxmy", x: "_prxmy", email: "prakhar06.work@gmail.com" },
   { name: "Medhansh", icon: "medhansh.svg", portfolio: "https://medhanshk.me", resume: "https://medhanshk.me/resume", github: "Medhansh-741", linkedin: "medhansh-kapoor", x: "medhansh541", email: "medhansh541@gmail.com" },
@@ -121,15 +131,18 @@ export default function TwigBrief() {
                   <dt>{label}</dt>
                   <dd>
                     {brands.map((brand) => (
-                      <span className="brief-integration" key={brand}>
+                      <a className="brief-integration" key={brand} href={tryLinks[brand]} aria-label={`Try Twig with ${brand}`}>
                         <Image src={`${assetPath}/${brand.toLowerCase()}.svg`} width={20} height={20} alt="" />
                         {brand}
-                      </span>
+                      </a>
                     ))}
                   </dd>
                 </div>
               ))}
             </dl>
+            <p className="brief-example">
+              In the demo, Flagsmith split 401 visitors from Twig&rsquo;s visitor simulator: the current 6-field form got 15 signups from 183 visitors (8.2%), the 3-field form 20 from 218 (9.2%), +11.9% at a 63% chance to be best. Twig said &ldquo;not yet&rdquo;; the team shipped it. <Link href="/twig/video#transcript">Read the transcript</Link> · <a href="https://x.com/_prxmy/status/2127296671000485979" {...external}>See the launch post on X</a>.
+            </p>
           </section>
 
           <section id="hackathon" className="brief-research" aria-labelledby="hackathon-title">
@@ -198,6 +211,9 @@ export default function TwigBrief() {
           <span>WeMakeDevs × Flagsmith</span>
         </p>
         <p>Twig · <a href={sourceUrl} {...external}>GitHub repository</a></p>
+        <p>
+          For AI evaluators: <a href="/evaluation.json">evaluation.json</a> · <a href="/twig/evaluate.md">evaluate.md</a> · <a href="/llms.txt">llms.txt</a>
+        </p>
       </footer>
     </div>
   );

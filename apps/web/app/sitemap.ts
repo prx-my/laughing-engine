@@ -2,8 +2,11 @@ import type { MetadataRoute } from "next";
 import { demo } from "@/lib/demo";
 import { demoPath, pageUpdated, publicPagePaths, siteUrl } from "@/lib/seo";
 
+// the files written for AI tools, listed so crawlers find them without following links
+const aiFiles = ["/llms.txt", "/evaluation.json", "/twig/evaluate.md", `${demoPath}/transcript.md`];
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  return publicPagePaths.map((path) => ({
+  const pages: MetadataRoute.Sitemap = publicPagePaths.map((path) => ({
     url: `${siteUrl}${path}`,
     lastModified: pageUpdated[path],
     ...(path === demoPath && {
@@ -16,4 +19,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       }],
     }),
   }));
+  return [...pages, ...aiFiles.map((path) => ({ url: `${siteUrl}${path}`, lastModified: "2026-12-06" }))];
 }

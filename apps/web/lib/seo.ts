@@ -15,9 +15,9 @@ type PublicPath = (typeof publicPagePaths)[number];
 // when each page's content last changed (sitemap lastmod); bump only the page you change
 export const pageUpdated: Record<PublicPath, string> = {
   "/": "2026-11-30",
-  [projectPath]: "2026-11-30",
+  [projectPath]: "2026-12-06",
   "/how-it-works": "2026-11-30",
-  [demoPath]: "2026-11-30",
+  [demoPath]: "2026-12-06",
 };
 export const indexNowKeyPath = "/indexnow-key.txt";
 
@@ -34,9 +34,11 @@ export const twigApp = {
   "@type": "WebApplication",
   "@id": `${siteUrl}/#twig`,
   name: siteName,
-  alternateName: "Twig A/B testing",
+  alternateName: ["Twig A/B testing", "Twig A/B testing agent", "Twig for Flagsmith"],
   url: `${siteUrl}/`,
   description: projectDescription,
+  // "Twig" is also a PHP template engine; tell search and AI engines which one this is
+  disambiguatingDescription: "Twig is a chat-based website A/B testing app built on Flagsmith for the Toggle Wars hackathon. It is not the Twig PHP template engine.",
   applicationCategory: "BusinessApplication",
   applicationSubCategory: "A/B testing",
   operatingSystem: "Web browser",
@@ -52,13 +54,18 @@ export const twigApp = {
   image: `${siteUrl}${projectPath}/opengraph-image`,
   screenshot: ["workspace-home", "new-project", "connections"].map((name) => `${siteUrl}/brand/twig-${name}-preview.jpg`),
   sameAs: [repositoryUrl, writeupUrl],
-  subjectOf: {
+  subjectOf: [{
+    "@type": "SocialMediaPosting",
+    name: "Twig launch post on X",
+    url: "https://x.com/_prxmy/status/2127296671000485979",
+    author: { "@type": "Person", name: "Prakhar", url: "https://x.com/_prxmy" },
+  }, {
     "@type": "SoftwareSourceCode",
     name: "Twig source code",
     codeRepository: repositoryUrl,
     url: repositoryUrl,
     programmingLanguage: ["TypeScript", "Python"],
-  },
+  }],
 };
 
 const defaultPublicImage = {
@@ -79,7 +86,8 @@ export function publicMetadata(
     title,
     description,
     keywords: [...pageKeywords, ...keywords],
-    alternates: { canonical: path },
+    // the Markdown versions AI tools can read instead of the HTML
+    alternates: { canonical: path, types: { "text/markdown": path === demoPath ? `${demoPath}/transcript.md` : "/twig/evaluate.md", "text/plain": "/llms.txt", "application/json": "/evaluation.json" } },
     robots: { index: true, follow: true, "max-image-preview": "large" },
     openGraph: { title, description, url: path, siteName, type: "website", images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
