@@ -26,7 +26,18 @@
 
 /* X's widget brings its own frame; keep it flush and let the note sit at the bottom */
 .brief-launch .twitter-tweet { margin: 0 !important; }
-.brief-launch > blockquote.twitter-tweet { padding: 16px; border: 1px solid var(--brief-line); border-radius: 12px; font-size: 14px; }
+/* shown until X's widget replaces it, and kept where X is blocked */
+.brief-tweet { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--brief-line); border-radius: 12px; font-size: 15px; line-height: 1.4; }
+.brief-tweet p { margin: 0; }
+.brief-tweetHead { display: flex; align-items: baseline; gap: 6px; }
+.brief-tweetName { font-weight: 600; }
+.brief-tweetHandle { color: var(--brief-secondary); font-size: 14px; }
+.brief-tweetLogo { width: 18px; height: 18px; margin-left: auto; align-self: center; fill: currentColor; }
+.brief-tweetMedia { display: block; overflow: hidden; border-radius: 12px; border: 1px solid var(--brief-line); }
+.brief-tweetMedia img { display: block; width: 100%; height: auto; }
+.brief-tweetFoot { display: flex; align-items: center; justify-content: space-between; color: var(--brief-secondary); font-size: 13px; }
+.brief-page .brief-tweetFoot a { padding: 6px 14px; border: 1px solid var(--brief-line); border-radius: 999px; color: var(--brief-text); font-weight: 500; }
+.brief-page .brief-tweetFoot a:hover { background: #efefeb; }
 .brief-launchNote { margin-top: auto; padding-top: 12px; color: var(--brief-secondary); font-size: 13px; line-height: 20px; }
 
 .brief-channels .brief-integrations { margin: 0; }
